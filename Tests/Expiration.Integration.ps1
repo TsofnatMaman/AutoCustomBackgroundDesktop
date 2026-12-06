@@ -28,7 +28,9 @@ try {
 function Poll-RemoteConfig { return $false }
 function Poll-Img { return $false }
 function Test-ImageFile { return $false }
-Export-ModuleMember -Function Poll-RemoteConfig, Poll-Img, Test-ImageFile
+function Get-SafeImageRelativePath { param([string]$ImagePath) return ($ImagePath -replace '\\', '/') }
+function Test-PathUnderRoot { param([string]$Path, [string]$Root) return $true }
+Export-ModuleMember -Function Poll-RemoteConfig, Poll-Img, Test-ImageFile, Get-SafeImageRelativePath, Test-PathUnderRoot
 '@ | Set-Content -LiteralPath (Join-Path $src 'Modules\Downloads.psm1') -Encoding UTF8
 
         $config = @{

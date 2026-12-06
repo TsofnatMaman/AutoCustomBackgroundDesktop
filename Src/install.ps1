@@ -107,13 +107,50 @@ function Extract-Zip {
     }
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+    # Refuse archives whose entries would be written outside the destination.
+    $destinationFull = [System.IO.Path]::GetFullPath($Destination).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+    try {
+        foreach ($entry in $archive.Entries) {
+            $entryFull = [System.IO.Path]::GetFullPath((Join-Path $Destination $entry.FullName))
+            if (-not $entryFull.StartsWith($destinationFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+                throw "Unsafe ZIP entry path: $($entry.FullName)"
+            }
+        }
+    }
+    finally {
+        $archive.Dispose()
+    }
+
     [System.IO.Compression.ZipFile]::ExtractToDirectory($ZipPath, $Destination)
+}
+
+# Delete a tree without following junctions/symlinks: the install folder lives in a
+# user-writable profile, but this may run elevated.
+function Remove-TreeSafely {
+    param([string]$Path)
+
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+    if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+        if ($item.PSIsContainer) { [System.IO.Directory]::Delete($item.FullName, $false) }
+        else { [System.IO.File]::Delete($item.FullName) }
+    }
+    elseif ($item.PSIsContainer) {
+        foreach ($child in Get-ChildItem -LiteralPath $item.FullName -Force -ErrorAction Stop) {
+            Remove-TreeSafely -Path $child.FullName
+        }
+        Remove-Item -LiteralPath $item.FullName -Force -ErrorAction Stop
+    }
+    else {
+        Remove-Item -LiteralPath $item.FullName -Force -ErrorAction Stop
+    }
 }
 
 function Get-Repo {
     Write-Log "===== INSTALL STARTED =====" "Info" $logFile
 
-    $zipPath = Join-Path $env:TEMP "wallpaper.zip"
+    $zipPath = Join-Path $env:TEMP ("wallpaper_" + [guid]::NewGuid().ToString("N") + ".zip")
     $stagingPath = Join-Path $env:TEMP ("wallpaper_extract_" + [guid]::NewGuid().ToString())
 
     Write-Log "Downloading ZIP..." "Info" $logFile
@@ -140,7 +177,9 @@ function Get-Repo {
     $innerFolder = Get-ChildItem $stagingPath -Directory | Select-Object -First 1
     if ($innerFolder) {
         try {
-            Remove-Item "$localPath\*" -Recurse -Force -ErrorAction Stop
+            foreach ($existing in Get-ChildItem -LiteralPath $localPath -Force -ErrorAction Stop) {
+                Remove-TreeSafely -Path $existing.FullName
+            }
         }
         catch {
             Write-Log "Failed to clear existing installation!" "Error" $logFile
@@ -161,12 +200,25 @@ function Get-Repo {
 
 # config ScheduledTask to run in $cfg.wallpaper.time that runs the daily_run every day. when possible, for example, if the computer is off, it will run when it turns on and the user logs in. also runs on battery mode.
 function Set-ScheduledTask {
-    Import-Module (Join-Path $localPath "Src\Modules\Config.psm1") -WarningAction SilentlyContinue
     $configFilePath = Join-Path $localPath "Src\config.json"
 
     Write-Log "Get configuration..." "Info" $logFile
 
-    $cfg = Get-Config $configFilePath $logFile
+    # Do not Import-Module anything from the downloaded tree here: this process may
+    # be elevated, and downloaded module code must only ever run as the limited user.
+    if (-not (Test-Path -LiteralPath $configFilePath)) {
+        throw "Config File Path ($configFilePath) not provided or does not exist."
+    }
+    $cfg = Get-Content -LiteralPath $configFilePath -Raw | ConvertFrom-Json
+    Write-Log "Configuration loaded successfully" "Info" $logFile
+
+    if ([string]$cfg.system.taskName -notmatch '^[A-Za-z0-9._-]{1,64}$') {
+        throw "Invalid system.taskName in configuration."
+    }
+    $parsedTime = [datetime]::MinValue
+    if (-not [datetime]::TryParse([string]$cfg.wallpaper.time, [ref]$parsedTime)) {
+        throw "Invalid wallpaper.time in configuration."
+    }
     
     Write-Log "Creating scheduled task..." "Info" $logFile
     # $action = New-ScheduledTaskAction `

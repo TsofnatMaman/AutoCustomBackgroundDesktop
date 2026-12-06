@@ -209,3 +209,69 @@ Describe "Poll-Img" {
         Poll-Img -cfg $cfg -Path "C:\test.jpg" | Should -Be $false
     }
 }
+
+Describe "Get-SafeImageRelativePath" {
+    It "Normalizes valid relative image paths" {
+        Get-SafeImageRelativePath -ImagePath "backgrounds\1.jpg" | Should -Be "backgrounds/1.jpg"
+        Get-SafeImageRelativePath -ImagePath "/images/bg.PNG" | Should -Be "images/bg.PNG"
+    }
+
+    It "Rejects unsafe or unsupported values: <Value>" -TestCases @(
+        @{ Value = "../x.jpg" },
+        @{ Value = "a/../../x.jpg" },
+        @{ Value = "C:\Users\me\x.jpg" },
+        @{ Value = "a/b.jpg?x=1" },
+        @{ Value = "a/b%2e.jpg" },
+        @{ Value = "a/b.ps1" },
+        @{ Value = "a/b.jpg." },
+        @{ Value = "" }
+    ) {
+        param($Value)
+        Get-SafeImageRelativePath -ImagePath $Value | Should -BeNullOrEmpty
+    }
+}
+
+Describe "Test-PathUnderRoot" {
+    It "Accepts paths inside the root and rejects escapes" {
+        Test-PathUnderRoot -Path "C:\app\cache\a.jpg" -Root "C:\app" | Should -Be $true
+        Test-PathUnderRoot -Path "C:\app\cache\..\..\x.jpg" -Root "C:\app" | Should -Be $false
+        Test-PathUnderRoot -Path "C:\app2\x.jpg" -Root "C:\app" | Should -Be $false
+    }
+}
+
+Describe "Test-JsonConfigFile hardening" {
+    BeforeEach {
+        $script:good = @{
+            system    = @{ taskName = "Task" }
+            github    = @{ username = "user"; repository = "repo"; branch = "feat/x"; imagePath = "backgrounds/1.jpg" }
+            wallpaper = @{ targetDate = "2030-01-01"; text = "{days}"; time = "00:30" }
+        }
+    }
+
+    It "Accepts a valid config" {
+        $p = Join-Path $TestDrive "ok.json"
+        $script:good | ConvertTo-Json -Depth 5 | Set-Content $p
+        Test-JsonConfigFile -Path $p | Should -Be $true
+    }
+
+    It "Rejects a path-traversing imagePath" {
+        $p = Join-Path $TestDrive "bad.json"
+        $script:good.github.imagePath = "..\..\x.jpg"
+        $script:good | ConvertTo-Json -Depth 5 | Set-Content $p
+        Test-JsonConfigFile -Path $p | Should -Be $false
+    }
+
+    It "Rejects a config that points at another repository" {
+        $p = Join-Path $TestDrive "pivot.json"
+        $script:good.github.username = "attacker"
+        $script:good | ConvertTo-Json -Depth 5 | Set-Content $p
+        Test-JsonConfigFile -Path $p -Expected @{ username = "user"; repository = "repo"; taskName = "Task" } | Should -Be $false
+    }
+
+    It "Rejects a changed taskName" {
+        $p = Join-Path $TestDrive "task.json"
+        $script:good.system.taskName = "Other"
+        $script:good | ConvertTo-Json -Depth 5 | Set-Content $p
+        Test-JsonConfigFile -Path $p -Expected @{ username = "user"; repository = "repo"; taskName = "Task" } | Should -Be $false
+    }
+}

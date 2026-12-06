@@ -125,9 +125,24 @@ catch {
     }
 
     # ===== Image Handling =====
-    $imgPath = $cfg.github.imagePath
-    $imgPathDefault = Join-Path $appDir $imgPath
-    $outImgDefault = Join-Path $appDir "cache\$imgPath"
+    # imagePath comes from a remotely updatable config: normalize it and make sure
+    # both derived paths stay inside the app folder before touching the disk.
+    $imgPath = Get-SafeImageRelativePath -ImagePath $cfg.github.imagePath
+    $imgPathDefault = $null
+    $outImgDefault = Join-Path $appDir "cache\countdown-output.jpg"
+
+    if ($imgPath) {
+        $candidateSource = Join-Path $appDir $imgPath
+        $candidateOutput = Join-Path $appDir "cache\$imgPath"
+        if ((Test-PathUnderRoot -Path $candidateSource -Root $appDir) -and (Test-PathUnderRoot -Path $candidateOutput -Root (Join-Path $appDir 'cache'))) {
+            $imgPathDefault = $candidateSource
+            $outImgDefault = $candidateOutput
+        }
+    }
+
+    if (-not $imgPathDefault) {
+        Write-Log -Message "github.imagePath is unsafe or unsupported. Ignoring it and using existing/last valid image." -Level "Warning" -LogFile $logFile
+    }
 
     $lastValidDir = Join-Path $appDir "cache\last-valid"
     $lastValidImage = Join-Path $lastValidDir "base.jpg"
@@ -136,7 +151,10 @@ catch {
         New-Item -ItemType Directory -Path $lastValidDir -Force | Out-Null
     }
 
-    $imgDownloadOk = Poll-Img -cfg $cfg -Path $imgPathDefault -LogFile $logFile
+    $imgDownloadOk = $false
+    if ($imgPathDefault) {
+        $imgDownloadOk = Poll-Img -cfg $cfg -Path $imgPathDefault -LogFile $logFile
+    }
 
     if (-not $imgDownloadOk) {
         Write-Log -Message "Image refresh failed. Will try existing/last valid image." -Level "Warning" -LogFile $logFile
@@ -144,7 +162,7 @@ catch {
 
     $baseImageToUse = $null
 
-    if ((Test-Path $imgPathDefault) -and (Test-ImageFile -Path $imgPathDefault)) {
+    if ($imgPathDefault -and (Test-Path $imgPathDefault) -and (Test-ImageFile -Path $imgPathDefault)) {
         $baseImageToUse = $imgPathDefault
         Copy-Item -Path $imgPathDefault -Destination $lastValidImage -Force
         Write-Log -Message "Using current clean image and saved it as last valid image: $imgPathDefault" -Level "Info" -LogFile $logFile

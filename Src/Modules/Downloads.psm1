@@ -16,8 +16,80 @@ function Get-RemoteBaseUrl {
     return "https://raw.githubusercontent.com/$($cfg.github.username)/$($cfg.github.repository)/$($cfg.github.branch)"
 }
 
-function Test-JsonConfigFile {
+# Limits for remotely supplied files. The remote repository is not trusted to
+# stay within sane bounds, so refuse anything unreasonably large.
+$script:MaxConfigBytes = 262144        # 256 KB
+$script:MaxImageBytes  = 52428800      # 50 MB
+$script:MaxImagePixels = 120000000     # ~120 megapixels
+
+# Identity of the installed configuration that remote updates must not change.
+$script:PinnedConfigIdentity = $null
+
+function Get-SafeImageRelativePath {
+    # Returns a normalized, forward-slash relative path for github.imagePath, or
+    # $null when the value could escape its folder or alter the download URL.
+    param([string]$ImagePath)
+
+    if ([string]::IsNullOrWhiteSpace($ImagePath)) { return $null }
+
+    $p = $ImagePath -replace '\\', '/'
+    $p = $p -replace '^[/]+', ''
+
+    if ($p -match '\.\.') { return $null }
+    if ($p -match '[:*?"<>|#%\x00-\x1f]') { return $null }
+
+    $segments = @($p -split '/' | Where-Object { $_ -ne '' -and $_ -ne '.' })
+    if ($segments.Count -eq 0) { return $null }
+
+    foreach ($segment in $segments) {
+        # Windows silently strips trailing dots/spaces, which can defeat checks.
+        if ($segment -ne $segment.Trim() -or $segment.EndsWith('.')) { return $null }
+    }
+
+    $normalized = $segments -join '/'
+    if ($normalized -notmatch '\.(jpg|jpeg|png|bmp)$') { return $null }
+
+    return $normalized
+}
+
+function Test-PathUnderRoot {
+    param([string]$Path, [string]$Root)
+
+    try {
+        $full = [System.IO.Path]::GetFullPath($Path)
+        $rootFull = [System.IO.Path]::GetFullPath($Root).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+        return $full.StartsWith($rootFull, [System.StringComparison]::OrdinalIgnoreCase)
+    }
+    catch {
+        return $false
+    }
+}
+
+function Get-ConfigIdentity {
+    # Reads the fields of an existing local config that a remote update may not change.
     param([string]$Path)
+
+    try {
+        if ([string]::IsNullOrWhiteSpace($Path) -or -not (Test-Path -LiteralPath $Path)) { return $null }
+        $local = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
+        if (-not $local.github.username -or -not $local.github.repository) { return $null }
+
+        return @{
+            username   = [string]$local.github.username
+            repository = [string]$local.github.repository
+            taskName   = [string]$local.system.taskName
+        }
+    }
+    catch {
+        return $null
+    }
+}
+
+function Test-JsonConfigFile {
+    param(
+        [string]$Path,
+        $Expected = $null
+    )
 
     try {
         $cfg = Get-Content $Path -Raw | ConvertFrom-Json
@@ -29,6 +101,27 @@ function Test-JsonConfigFile {
         if (-not $cfg.wallpaper.targetDate) { return $false }
         if (-not $cfg.wallpaper.text) { return $false }
         if (-not $cfg.wallpaper.time) { return $false }
+
+        # These values are interpolated into URLs, so restrict them to GitHub's grammar.
+        if ([string]$cfg.github.username -notmatch '^[A-Za-z0-9][A-Za-z0-9-]{0,38}$') { return $false }
+        if ([string]$cfg.github.repository -notmatch '^[A-Za-z0-9._-]{1,100}$') { return $false }
+        if ([string]$cfg.github.branch -notmatch '^[A-Za-z0-9._/-]{1,255}$') { return $false }
+        if ([string]$cfg.github.branch -match '\.\.') { return $false }
+        if (-not (Get-SafeImageRelativePath -ImagePath ([string]$cfg.github.imagePath))) { return $false }
+        if ($cfg.wallpaper.text -isnot [string]) { return $false }
+
+        $parsedDate = [datetime]::MinValue
+        if (-not [datetime]::TryParse([string]$cfg.wallpaper.targetDate, [ref]$parsedDate)) { return $false }
+
+        if ($cfg.system -and $cfg.system.taskName -and [string]$cfg.system.taskName -notmatch '^[A-Za-z0-9._-]{1,64}$') { return $false }
+
+        # A remote update must not redirect the installation to another
+        # repository or rename the scheduled task it was installed with.
+        if ($Expected) {
+            if ([string]$cfg.github.username -ine $Expected.username) { return $false }
+            if ([string]$cfg.github.repository -ine $Expected.repository) { return $false }
+            if ($Expected.taskName -and [string]$cfg.system.taskName -ine $Expected.taskName) { return $false }
+        }
 
         return $true
     }
@@ -52,7 +145,7 @@ function Test-ImageFile {
         $fs = [System.IO.File]::OpenRead($Path)
         $img = [System.Drawing.Image]::FromStream($fs, $true, $true)
 
-        return ($img.Width -gt 0 -and $img.Height -gt 0)
+        return ($img.Width -gt 0 -and $img.Height -gt 0 -and ([long]$img.Width * [long]$img.Height) -le $script:MaxImagePixels)
     }
     catch {
         return $false
@@ -69,7 +162,8 @@ function Poll-Remote {
         [string]$Path,
         [string]$LogFile = $null,
         [int]$TimeoutSec = 60,
-        [scriptblock]$Validate = $null
+        [scriptblock]$Validate = $null,
+        [long]$MaxBytes = 0
     )
 
     $tempPath = $null
@@ -90,6 +184,10 @@ function Poll-Remote {
 
         Write-Log -Message "Downloading latest file from: $RemoteUrl" -Level "Info" -LogFile $LogFile
         Invoke-WebRequest -Uri $RemoteUrl -Headers $headers -OutFile $tempPath -TimeoutSec $TimeoutSec -ErrorAction Stop
+
+        if ($MaxBytes -gt 0 -and (Get-Item -LiteralPath $tempPath).Length -gt $MaxBytes) {
+            throw "Downloaded file exceeds the maximum allowed size ($MaxBytes bytes)"
+        }
 
         if ($Validate -and -not (& $Validate $tempPath)) {
             throw "Downloaded file failed validation"
@@ -125,11 +223,18 @@ function Poll-RemoteConfig {
         $Path = "$env:APPDATA\.wallpaper_countdown\Src\config.json"
     }
 
-    return Poll-Remote `
-        -RemoteUrl $RemoteConfigUrl `
-        -Path $Path `
-        -LogFile $LogFile `
-        -Validate { param($p) Test-JsonConfigFile -Path $p }
+    $script:PinnedConfigIdentity = Get-ConfigIdentity -Path $Path
+    try {
+        return Poll-Remote `
+            -RemoteUrl $RemoteConfigUrl `
+            -Path $Path `
+            -LogFile $LogFile `
+            -MaxBytes $script:MaxConfigBytes `
+            -Validate { param($p) Test-JsonConfigFile -Path $p -Expected $script:PinnedConfigIdentity }
+    }
+    finally {
+        $script:PinnedConfigIdentity = $null
+    }
 }
 
 function Poll-Img {
@@ -147,11 +252,10 @@ function Poll-Img {
         return $false
     }
 
-    $imgPath = $imgPath -replace '\\', '/'
-    $imgPath = $imgPath -replace '^[/]+', ''
+    $imgPath = Get-SafeImageRelativePath -ImagePath $imgPath
 
-    if ($imgPath -match '\.\.') {
-        Write-Log -Message "imagePath contains unsafe path traversal" -Level "Warning" -LogFile $LogFile
+    if (-not $imgPath) {
+        Write-Log -Message "imagePath is unsafe or not a supported image path" -Level "Warning" -LogFile $LogFile
         return $false
     }
 
@@ -167,7 +271,8 @@ function Poll-Img {
         -RemoteUrl $ImgRemoteUrl `
         -Path $Path `
         -LogFile $LogFile `
+        -MaxBytes $script:MaxImageBytes `
         -Validate { param($p) Test-ImageFile -Path $p }
 }
 
-Export-ModuleMember -Function Get-RemoteBaseUrl, Poll-RemoteConfig, Poll-Img, Test-ImageFile
+Export-ModuleMember -Function Get-RemoteBaseUrl, Poll-RemoteConfig, Poll-Img, Test-ImageFile, Get-SafeImageRelativePath, Test-PathUnderRoot
