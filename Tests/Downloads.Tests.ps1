@@ -239,39 +239,41 @@ Describe "Test-PathUnderRoot" {
     }
 }
 
-Describe "Test-JsonConfigFile hardening" {
-    BeforeEach {
-        $script:good = @{
-            system    = @{ taskName = "Task" }
-            github    = @{ username = "user"; repository = "repo"; branch = "feat/x"; imagePath = "backgrounds/1.jpg" }
-            wallpaper = @{ targetDate = "2030-01-01"; text = "{days}"; time = "00:30" }
+InModuleScope "Downloads" {
+    Describe "Test-JsonConfigFile hardening" {
+        BeforeEach {
+            $script:good = @{
+                system    = @{ taskName = "Task" }
+                github    = @{ username = "user"; repository = "repo"; branch = "feat/x"; imagePath = "backgrounds/1.jpg" }
+                wallpaper = @{ targetDate = "2030-01-01"; text = "{days}"; time = "00:30" }
+            }
         }
-    }
 
-    It "Accepts a valid config" {
-        $p = Join-Path $TestDrive "ok.json"
-        $script:good | ConvertTo-Json -Depth 5 | Set-Content $p
-        Test-JsonConfigFile -Path $p | Should -Be $true
-    }
+        It "Accepts a valid config" {
+            $p = Join-Path $TestDrive "ok.json"
+            $script:good | ConvertTo-Json -Depth 5 | Set-Content $p
+            Test-JsonConfigFile -Path $p | Should -Be $true
+        }
 
-    It "Rejects a path-traversing imagePath" {
-        $p = Join-Path $TestDrive "bad.json"
-        $script:good.github.imagePath = "..\..\x.jpg"
-        $script:good | ConvertTo-Json -Depth 5 | Set-Content $p
-        Test-JsonConfigFile -Path $p | Should -Be $false
-    }
+        It "Rejects a path-traversing imagePath" {
+            $p = Join-Path $TestDrive "bad.json"
+            $script:good.github.imagePath = "..\..\x.jpg"
+            $script:good | ConvertTo-Json -Depth 5 | Set-Content $p
+            Test-JsonConfigFile -Path $p | Should -Be $false
+        }
 
-    It "Rejects a config that points at another repository" {
-        $p = Join-Path $TestDrive "pivot.json"
-        $script:good.github.username = "attacker"
-        $script:good | ConvertTo-Json -Depth 5 | Set-Content $p
-        Test-JsonConfigFile -Path $p -Expected @{ username = "user"; repository = "repo"; taskName = "Task" } | Should -Be $false
-    }
+        It "Rejects a config that points at another repository" {
+            $p = Join-Path $TestDrive "pivot.json"
+            $script:good.github.username = "attacker"
+            $script:good | ConvertTo-Json -Depth 5 | Set-Content $p
+            Test-JsonConfigFile -Path $p -Expected @{ username = "user"; repository = "repo"; taskName = "Task" } | Should -Be $false
+        }
 
-    It "Rejects a changed taskName" {
-        $p = Join-Path $TestDrive "task.json"
-        $script:good.system.taskName = "Other"
-        $script:good | ConvertTo-Json -Depth 5 | Set-Content $p
-        Test-JsonConfigFile -Path $p -Expected @{ username = "user"; repository = "repo"; taskName = "Task" } | Should -Be $false
+        It "Rejects a changed taskName" {
+            $p = Join-Path $TestDrive "task.json"
+            $script:good.system.taskName = "Other"
+            $script:good | ConvertTo-Json -Depth 5 | Set-Content $p
+            Test-JsonConfigFile -Path $p -Expected @{ username = "user"; repository = "repo"; taskName = "Task" } | Should -Be $false
+        }
     }
 }
