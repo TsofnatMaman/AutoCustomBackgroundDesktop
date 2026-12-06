@@ -5,15 +5,20 @@ on:
     branches:
       - '**'
 
+# Metadata sync only makes sense on the repository's default branch. Running it
+# on feature branches rewrote config.json to point at the branch itself, and
+# merging such a branch would make every installed client follow it.
+
 jobs:
   update-files:
+    if: ${{ github.ref_name == github.event.repository.default_branch }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 

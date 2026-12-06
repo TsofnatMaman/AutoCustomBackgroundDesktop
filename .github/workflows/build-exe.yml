@@ -15,8 +15,10 @@ on:
       - completed
   workflow_dispatch:
 
+# Least privilege: the job that runs third-party code (ps2exe) has read-only
+# access. Only the separate publish job below can push to the repository.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build-exe-${{ github.event.workflow_run.head_branch || github.ref_name }}
@@ -26,19 +28,39 @@ jobs:
   build:
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: windows-latest
+    permissions:
+      contents: read
+    outputs:
+      built_sha: ${{ steps.rev.outputs.sha }}
+      branch: ${{ steps.rev.outputs.branch }}
+      artifact: ${{ steps.rev.outputs.artifact }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.workflow_run.head_branch || github.ref }}
+          persist-credentials: false
+
+      - name: Record built revision
+        id: rev
+        shell: pwsh
+        env:
+          PUBLISH_BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+        run: |
+          $sha = (git rev-parse HEAD).Trim()
+          "sha=$sha" >> $env:GITHUB_OUTPUT
+          "branch=$env:PUBLISH_BRANCH" >> $env:GITHUB_OUTPUT
+          "artifact=release-exes-${{ github.run_id }}-${{ github.run_attempt }}" >> $env:GITHUB_OUTPUT
 
       - name: Install ps2exe module
         shell: pwsh
         run: |
+          # Pinned: an unpinned PSGallery install would let a compromised new
+          # release inject code into the installer binaries.
           Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-          Install-Module -Name ps2exe -Scope CurrentUser -Force -AllowClobber
-          Import-Module ps2exe -Force
+          Install-Module -Name ps2exe -RequiredVersion 1.0.18 -Scope CurrentUser -Force -AllowClobber
+          Import-Module ps2exe -RequiredVersion 1.0.18 -Force
 
       - name: Validate PowerShell syntax
         shell: pwsh
@@ -77,17 +99,54 @@ jobs:
           Move-Item -Path .\install.exe -Destination .\release\install.exe -Force
           Move-Item -Path .\uninstall.exe -Destination .\release\uninstall.exe -Force
 
+      - name: Upload EXE artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.rev.outputs.artifact }}
+          path: |
+            release/install.exe
+            release/uninstall.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.build.outputs.branch }}
+          fetch-depth: 0
+
+      - name: Download built EXE files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ needs.build.outputs.artifact }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/exes"
+          gh run download "${{ github.run_id }}" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT" -D "$RUNNER_TEMP/exes"
+          ls -R "$RUNNER_TEMP/exes"
+
       - name: Commit release EXE files
         shell: pwsh
         env:
-          PUBLISH_BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+          PUBLISH_BRANCH: ${{ needs.build.outputs.branch }}
+          BUILT_FROM: ${{ needs.build.outputs.built_sha }}
+          EXE_DIR: ${{ runner.temp }}/exes
         run: |
           $ErrorActionPreference = 'Stop'
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config user.name "github-actions[bot]"
           $branch = $env:PUBLISH_BRANCH
           if (-not $branch) { throw 'Missing branch name' }
-          $builtFrom = (git rev-parse HEAD).Trim()
+          $builtFrom = $env:BUILT_FROM
+          if ($builtFrom -notmatch '^[0-9a-f]{40}$') { throw 'Invalid built revision' }
           $sources = @('Src/install.ps1', 'Src/uninstall.ps1', '.github/workflows/build-exe.yml')
 
           for ($attempt = 1; $attempt -le 5; $attempt++) {
@@ -101,10 +160,13 @@ jobs:
             }
             if ($LASTEXITCODE -ne 0) { throw 'Failed to compare source revisions' }
 
-            # Keep the generated EXEs in the working tree, update history and
-            # stage only release outputs; do not overwrite unrelated changes.
-            git reset --mixed "origin/$branch"
-            if ($LASTEXITCODE -ne 0) { throw 'Failed to update local index' }
+            # Update history to the remote tip, then stage only the release
+            # outputs; do not overwrite unrelated changes.
+            git reset --hard "origin/$branch"
+            if ($LASTEXITCODE -ne 0) { throw 'Failed to update working tree' }
+            New-Item -ItemType Directory -Path release -Force | Out-Null
+            Copy-Item -LiteralPath (Join-Path $env:EXE_DIR 'install.exe') -Destination release/install.exe -Force
+            Copy-Item -LiteralPath (Join-Path $env:EXE_DIR 'uninstall.exe') -Destination release/uninstall.exe -Force
             git add -f -- release/install.exe release/uninstall.exe
             if ($LASTEXITCODE -ne 0) { throw 'Failed to stage release binaries' }
             git diff --cached --quiet
@@ -124,13 +186,3 @@ jobs:
             Start-Sleep -Seconds (2 * $attempt)
           }
           throw 'Push rejected after 5 retries'
-
-      - name: Upload EXE artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: exes-${{ github.ref_name }}-${{ github.sha }}
-          path: |
-            release/install.exe
-            release/uninstall.exe
-          if-no-files-found: error
-          retention-days: 30
