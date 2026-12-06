@@ -103,7 +103,7 @@ function Test-JsonConfigFile {
         if (-not $cfg.wallpaper.time) { return $false }
 
         # These values are interpolated into URLs, so restrict them to GitHub's grammar.
-        if ([string]$cfg.github.username -notmatch '^[A-Za-z0-9][A-Za-z0-9-]{0,38}$') { return $false }
+        if ([string]$cfg.github.username -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$') { return $false }
         if ([string]$cfg.github.repository -notmatch '^[A-Za-z0-9._-]{1,100}$') { return $false }
         if ([string]$cfg.github.branch -notmatch '^[A-Za-z0-9._/-]{1,255}$') { return $false }
         if ([string]$cfg.github.branch -match '\.\.') { return $false }

@@ -109,8 +109,76 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  publish:
+  # Authenticode signing runs in its own job so the certificate is never exposed to
+  # the job that executes third-party build tooling. Without the CODESIGN_* secrets
+  # the binaries pass through unsigned and the build still succeeds.
+  sign:
     needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    env:
+      CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
+      CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
+    outputs:
+      artifact: ${{ steps.names.outputs.signed }}
+
+    steps:
+      - name: Artifact names
+        id: names
+        shell: pwsh
+        run: |
+          "signed=signed-exes-${{ github.run_id }}-${{ github.run_attempt }}" >> $env:GITHUB_OUTPUT
+
+      - name: Download built EXE files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ needs.build.outputs.artifact }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path exes -Force | Out-Null
+          gh run download "${{ github.run_id }}" --repo "$env:GITHUB_REPOSITORY" -n "$env:ARTIFACT" -D exes
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to download build artifact' }
+          Get-ChildItem -Recurse exes | Select-Object FullName
+
+      - name: Authenticode-sign EXE files (when a certificate is configured)
+        shell: pwsh
+        run: |
+          if (-not $env:CODESIGN_PFX_BASE64) {
+            Write-Host 'No CODESIGN_PFX_BASE64 secret configured; leaving binaries unsigned.'
+            exit 0
+          }
+          $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw 'signtool.exe not found on the runner' }
+          $pfx = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CODESIGN_PFX_BASE64))
+          try {
+            foreach ($exe in 'install.exe', 'uninstall.exe') {
+              $path = Join-Path (Resolve-Path exes) $exe
+              & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:CODESIGN_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $path
+              if ($LASTEXITCODE -ne 0) { throw "Signing failed for $exe" }
+              & $signtool.FullName verify /pa $path
+              if ($LASTEXITCODE -ne 0) { throw "Signature verification failed for $exe" }
+            }
+          }
+          finally {
+            Remove-Item -LiteralPath $pfx -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Upload signed EXE files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.names.outputs.signed }}
+          path: |
+            exes/install.exe
+            exes/uninstall.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: [build, sign]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -126,12 +194,34 @@ jobs:
       - name: Download built EXE files
         env:
           GH_TOKEN: ${{ github.token }}
-          ARTIFACT: ${{ needs.build.outputs.artifact }}
+          ARTIFACT: ${{ needs.sign.outputs.artifact }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/exes"
           gh run download "${{ github.run_id }}" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT" -D "$RUNNER_TEMP/exes"
           ls -R "$RUNNER_TEMP/exes"
+
+      - name: Build and sign release manifest (when a signing key is configured)
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          PUBLISH_BRANCH: ${{ needs.build.outputs.branch }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RELEASE_SIGNING_KEY:-}" ]; then
+            echo 'No RELEASE_SIGNING_KEY secret configured; skipping manifest signing.'
+            exit 0
+          fi
+          git fetch origin "refs/heads/${PUBLISH_BRANCH}:refs/remotes/origin/${PUBLISH_BRANCH}"
+          git reset --hard "origin/${PUBLISH_BRANCH}"
+          commit="$(git rev-parse HEAD)"
+          umask 077
+          key="$RUNNER_TEMP/release-key.pem"
+          printf '%s\n' "$RELEASE_SIGNING_KEY" > "$key"
+          python3 scripts/release_manifest.py build --root . --commit "$commit" --out "$RUNNER_TEMP/payload.json"
+          openssl dgst -sha256 -sign "$key" -out "$RUNNER_TEMP/payload.sig" "$RUNNER_TEMP/payload.json"
+          shred -u "$key" 2>/dev/null || rm -f "$key"
+          python3 scripts/release_manifest.py assemble --payload "$RUNNER_TEMP/payload.json" --sig "$RUNNER_TEMP/payload.sig" --out "$RUNNER_TEMP/manifest.json"
+          cp "$RUNNER_TEMP/manifest.json" "$RUNNER_TEMP/exes/manifest.json"
 
       - name: Commit release EXE files
         shell: pwsh
@@ -169,6 +259,12 @@ jobs:
             Copy-Item -LiteralPath (Join-Path $env:EXE_DIR 'uninstall.exe') -Destination release/uninstall.exe -Force
             git add -f -- release/install.exe release/uninstall.exe
             if ($LASTEXITCODE -ne 0) { throw 'Failed to stage release binaries' }
+            $manifestFile = Join-Path $env:EXE_DIR 'manifest.json'
+            if (Test-Path -LiteralPath $manifestFile) {
+              Copy-Item -LiteralPath $manifestFile -Destination release/manifest.json -Force
+              git add -f -- release/manifest.json
+              if ($LASTEXITCODE -ne 0) { throw 'Failed to stage release manifest' }
+            }
             git diff --cached --quiet
             if ($LASTEXITCODE -eq 0) {
               Write-Host 'Release files already match the remote branch.'

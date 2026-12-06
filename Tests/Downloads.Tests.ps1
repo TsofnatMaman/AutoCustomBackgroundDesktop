@@ -255,6 +255,13 @@ InModuleScope "Downloads" {
             Test-JsonConfigFile -Path $p | Should -Be $true
         }
 
+        It "Accepts an enterprise-managed username with an underscore" {
+            $p = Join-Path $TestDrive "emu.json"
+            $script:good.github.username = "jdoe_corp"
+            $script:good | ConvertTo-Json -Depth 5 | Set-Content $p
+            Test-JsonConfigFile -Path $p | Should -Be $true
+        }
+
         It "Rejects a path-traversing imagePath" {
             $p = Join-Path $TestDrive "bad.json"
             $script:good.github.imagePath = "..\..\x.jpg"

@@ -4,6 +4,13 @@ $githubBranchName = 'main'
 
 $RepoUrl = "https://github.com/$githubUsername/$githubRepoName/archive/refs/heads/$githubBranchName.zip"
 
+# Release signing (see docs/RELEASE_SIGNING.md). When a public key is set here, the
+# installer only installs the exact commit named in the signed release manifest and
+# checks the SHA-256 of every executable file under Src/ before installing anything.
+# Leave empty until the signing key has been generated; an empty value keeps the
+# previous behaviour (unverified download of the branch ZIP) and logs a warning.
+$releasePublicKeyXml = ''
+
 # PS2EXE runs this script in a PowerShell runspace. The user's local
 # execution policy may be Restricted even though the EXE itself can start.
 # Allow only this installer process to load the downloaded .psm1 modules.
@@ -147,15 +154,113 @@ function Remove-TreeSafely {
     }
 }
 
+# --- Release integrity -------------------------------------------------------
+# These run inside the (possibly elevated) installer EXE and must not depend on
+# any downloaded file.
+function Get-VerifiedManifestPayload {
+    param(
+        [string]$PublicKeyXml,
+        [string]$ManifestJson
+    )
+
+    $manifest = $ManifestJson | ConvertFrom-Json
+    if (-not $manifest.payload -or -not $manifest.signature) {
+        throw 'Release manifest is malformed.'
+    }
+
+    $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
+    try {
+        $rsa.FromXmlString($PublicKeyXml)
+        $data = [System.Text.Encoding]::UTF8.GetBytes([string]$manifest.payload)
+        $signature = [Convert]::FromBase64String([string]$manifest.signature)
+        $valid = $rsa.VerifyData($data, 'SHA256', $signature)
+    }
+    finally {
+        $rsa.Dispose()
+    }
+    if (-not $valid) { throw 'Release manifest signature is invalid.' }
+
+    $payload = [string]$manifest.payload | ConvertFrom-Json
+    if ($payload.version -ne 1) { throw 'Unsupported release manifest version.' }
+    if ([string]$payload.source_commit -notmatch '^[0-9a-f]{40}$') { throw 'Release manifest has an invalid source commit.' }
+    if (-not $payload.files) { throw 'Release manifest lists no files.' }
+    return $payload
+}
+
+function Assert-TreeMatchesManifest {
+    param(
+        $Payload,
+        [string]$Root
+    )
+
+    $rootFull = [System.IO.Path]::GetFullPath($Root).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+    $expected = @{}
+    foreach ($entry in $Payload.files.PSObject.Properties) {
+        $relative = ([string]$entry.Name).Replace('/', '\')
+        $expected[$relative.ToLowerInvariant()] = ([string]$entry.Value).ToLowerInvariant()
+
+        $full = [System.IO.Path]::GetFullPath((Join-Path $Root $relative))
+        if (-not $full.StartsWith($rootFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "Manifest path escapes the install tree: $($entry.Name)"
+        }
+        if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
+            throw "File listed in the release manifest is missing: $($entry.Name)"
+        }
+        $actual = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actual -ne ([string]$entry.Value).ToLowerInvariant()) {
+            throw "Hash mismatch for $($entry.Name)"
+        }
+    }
+
+    # Nothing executable may exist under Src\ without being covered by the manifest.
+    $executable = @('.ps1', '.psm1', '.psd1', '.vbs', '.exe', '.dll', '.bat', '.cmd', '.js', '.wsf')
+    $srcRoot = Join-Path $Root 'Src'
+    if (Test-Path -LiteralPath $srcRoot) {
+        foreach ($file in Get-ChildItem -LiteralPath $srcRoot -Recurse -File -Force) {
+            if ($executable -contains $file.Extension.ToLowerInvariant()) {
+                $relative = $file.FullName.Substring($rootFull.Length).ToLowerInvariant()
+                if (-not $expected.ContainsKey($relative)) {
+                    throw "Unexpected executable file not covered by the release manifest: $relative"
+                }
+            }
+        }
+    }
+}
+
 function Get-Repo {
     Write-Log "===== INSTALL STARTED =====" "Info" $logFile
 
     $zipPath = Join-Path $env:TEMP ("wallpaper_" + [guid]::NewGuid().ToString("N") + ".zip")
     $stagingPath = Join-Path $env:TEMP ("wallpaper_extract_" + [guid]::NewGuid().ToString())
 
+    $downloadUrl = $RepoUrl
+    $verifiedPayload = $null
+    if (-not [string]::IsNullOrWhiteSpace($releasePublicKeyXml)) {
+        Write-Log "Verifying signed release manifest..." "Info" $logFile
+        $manifestPath = Join-Path $env:TEMP ("wallpaper_manifest_" + [guid]::NewGuid().ToString("N") + ".json")
+        try {
+            $manifestUrl = "https://raw.githubusercontent.com/$githubUsername/$githubRepoName/$githubBranchName/release/manifest.json"
+            Invoke-WebRequest -Uri $manifestUrl -OutFile $manifestPath -Headers @{ "Cache-Control" = "no-cache" } -ErrorAction Stop
+            if ((Get-Item -LiteralPath $manifestPath).Length -gt 1048576) { throw "Release manifest is unreasonably large." }
+            $verifiedPayload = Get-VerifiedManifestPayload -PublicKeyXml $releasePublicKeyXml -ManifestJson (Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8)
+        }
+        catch {
+            Write-Log "Release verification failed: $($_.Exception.Message)" "Error" $logFile
+            throw "Release verification failed: $($_.Exception.Message)"
+        }
+        finally {
+            Remove-Item -LiteralPath $manifestPath -Force -ErrorAction SilentlyContinue
+        }
+        # Install the exact signed commit, not whatever the branch points to now.
+        $downloadUrl = "https://github.com/$githubUsername/$githubRepoName/archive/$($verifiedPayload.source_commit).zip"
+    }
+    else {
+        Write-Log "WARNING: no release public key configured; downloaded code is NOT verified." "Warning" $logFile
+    }
+
     Write-Log "Downloading ZIP..." "Info" $logFile
     try {
-        Invoke-WebRequest -Uri $RepoUrl -OutFile $zipPath -ErrorAction Stop
+        Invoke-WebRequest -Uri $downloadUrl -OutFile $zipPath -ErrorAction Stop
     }
     catch {
         Write-Log "Download failed!" "Error" $logFile
@@ -175,6 +280,22 @@ function Get-Repo {
     }
 
     $innerFolder = Get-ChildItem $stagingPath -Directory | Select-Object -First 1
+
+    if ($verifiedPayload) {
+        # Verify before the existing installation is touched.
+        try {
+            if (-not $innerFolder) { throw "Archive has no content." }
+            Assert-TreeMatchesManifest -Payload $verifiedPayload -Root $innerFolder.FullName
+            Write-Log "Release integrity verified for commit $($verifiedPayload.source_commit)." "Info" $logFile
+        }
+        catch {
+            Write-Log "Release verification failed: $($_.Exception.Message)" "Error" $logFile
+            Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
+            Remove-Item $stagingPath -Recurse -Force -ErrorAction SilentlyContinue
+            throw "Release verification failed: $($_.Exception.Message)"
+        }
+    }
+
     if ($innerFolder) {
         try {
             foreach ($existing in Get-ChildItem -LiteralPath $localPath -Force -ErrorAction Stop) {

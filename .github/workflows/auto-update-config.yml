@@ -23,7 +23,7 @@ jobs:
           fetch-depth: 0
 
       - name: Test repository metadata safety
-        run: python3 -m unittest discover -s Tests -p 'test_repo_metadata_security.py' -v
+        run: python3 -m unittest discover -s Tests -p 'test_*.py' -v
 
       - name: Sync repository metadata safely
         id: sync
