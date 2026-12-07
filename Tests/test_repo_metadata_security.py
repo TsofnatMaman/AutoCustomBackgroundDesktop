@@ -60,5 +60,26 @@ class MetadataSecurityTests(unittest.TestCase):
         self.assertEqual((self.root / "Src" / "config.json").read_bytes(), original)
 
 
+    def test_fork_without_signing_secret_clears_public_key(self):
+        install = self.root / "Src" / "install.ps1"
+        install.write_text(
+            '$githubUsername = "old"\n$githubRepoName = "old"\n$githubBranchName = "main"\n'
+            "$releasePublicKeyXml = '<RSAKeyValue>abc</RSAKeyValue>'\n",
+            encoding="utf-8-sig",
+        )
+        sync_metadata(self.root, "fork/repo", "main", signing_configured=False)
+        self.assertIn("$releasePublicKeyXml = ''", install.read_text(encoding="utf-8-sig"))
+
+    def test_upstream_with_signing_secret_keeps_public_key(self):
+        install = self.root / "Src" / "install.ps1"
+        install.write_text(
+            '$githubUsername = "old"\n$githubRepoName = "old"\n$githubBranchName = "main"\n'
+            "$releasePublicKeyXml = '<RSAKeyValue>abc</RSAKeyValue>'\n",
+            encoding="utf-8-sig",
+        )
+        sync_metadata(self.root, "owner/repo", "main", signing_configured=True)
+        self.assertIn("<RSAKeyValue>abc", install.read_text(encoding="utf-8-sig"))
+
+
 if __name__ == "__main__":
     unittest.main()
