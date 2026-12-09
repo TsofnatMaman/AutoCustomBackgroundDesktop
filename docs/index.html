@@ -69,6 +69,7 @@
   .links { display: flex; gap: .2rem; margin-inline-start: auto; }
   .links a { color: rgba(255,255,255,.85); text-decoration: none; font-size: .93rem; font-weight: 600; padding: .35rem .75rem; border-radius: 999px; transition: background .2s, color .2s; }
   .links a:hover { background: rgba(255,255,255,.14); color: #fff; }
+  .links a[aria-current="page"] { background: rgba(255,255,255,.2); color: #fff; }
   nav .lang { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: .3rem .9rem; font: inherit; font-size: .88rem; cursor: pointer; }
   nav .lang:hover { background: rgba(255,255,255,.22); }
   nav .mini { padding: .45rem 1rem; border-radius: 999px; font-size: .9rem; }
@@ -176,9 +177,8 @@
   #view-encrypt { display: none; }
   html.is-enc #view-encrypt { display: block; }
   html.is-enc #view-home { display: none; }
-  html.is-enc .links { display: none; }
   .only-enc { display: none; }
-  html.is-enc .only-enc { display: flex; margin-inline-start: auto; }
+  html.is-enc .only-enc { display: none; }
   .only-enc a { color: rgba(255,255,255,.9); text-decoration: none; font-size: .93rem; font-weight: 700; padding: .35rem .9rem; border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28); }
   .only-enc a:hover { background: rgba(255,255,255,.22); }
   .ehero .ewrap-in { max-width: 48rem; margin: 0 auto; padding: 3rem 1.2rem 5.5rem; }
@@ -233,7 +233,7 @@
   #view-encrypt input[type=file] { max-width: 100%; }
   #view-encrypt input[type=file]::file-selector-button { font: inherit; font-weight: 600; margin-inline-end: .7rem; padding: .45rem .8rem; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card-solid); color: var(--ink); cursor: pointer; }
   #view-encrypt details .inner { padding-top: .8rem; }
-  #view-encrypt .efoot { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 2.5rem; padding: 1.6rem 0 2.4rem; border-top: 1px solid var(--line); }
+  #view-encrypt .efoot { text-align: center; color: var(--muted); font-size: .85rem; margin: 2.5rem 0 0; }
   [hidden] { display: none !important; }
   @media (max-width: 30rem) { .ebrand img { width: 80px; } #view-encrypt .estep { column-gap: .75rem; padding: 1rem; } #view-encrypt .enum { width: 2.2rem; height: 2.2rem; } }
 
@@ -245,6 +245,7 @@
   @media (max-width: 480px) { .brand span { display: none; } }
   @media (max-width: 820px) {
     .links { display: none; } nav .lang { margin-inline-start: auto; }
+    html.is-enc .only-enc { display: flex; }
     .hero-grid { grid-template-columns: 1fr; padding-bottom: 4.5rem; }
     .stagebox { min-height: 0; order: -1; } .logo3d { width: min(70%, 18rem); }
     .chip.c1 { inset-inline-start: 0; } .chip.c2 { inset-inline-end: 0; } .chip.c3 { display: none; }
@@ -284,7 +285,7 @@
   <div class="wrap">
     <a class="brand" href="#top"><img src="logo.webp" alt=""><span data-t="brand"></span></a>
     <div class="links">
-      <a href="#what" data-t="nav1"></a><a href="#demo" data-t="nav2"></a><a href="#start" data-t="nav3"></a><a href="#encrypt" data-t="nav4"></a><a href="#faq" data-t="nav5"></a>
+      <a href="#what" data-t="nav1"></a><a href="#demo" data-t="nav2"></a><a href="#start" data-t="nav3"></a><a href="#encrypt" id="nav-enc" data-t="nav4"></a><a href="#faq" data-t="nav5"></a>
     </div>
     <div class="only-enc"><a href="#top" data-t="e_home"></a></div>
     <button class="lang" id="lang" type="button"></button>
@@ -497,7 +498,13 @@
   <details><summary data-t="e_faq2_q"></summary><p data-t="e_faq2_a"></p></details>
   <details><summary data-t="e_faq3_q"></summary><p data-t="e_faq3_a"></p></details>
   <details><summary data-t="e_faq4_q"></summary><p data-t="e_faq4_a"></p></details>
-  <p class="efoot"><span data-t-html="e_footer"></span><br><a href="#top" data-t="e_back"></a></p>
+  <p class="efoot" data-t-html="e_footer"></p>
+  <footer>
+    <img src="logo.webp" alt="">
+    <a href="https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop" data-t="ft_repo"></a>·
+    <a href="#top" data-t="e_home"></a>·
+    <a href="https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/blob/main/README.md" data-t="ft_docs"></a>
+  </footer>
 </main>
 </div><!-- /view-encrypt -->
 
@@ -1030,12 +1037,14 @@ $("decfile").addEventListener("change", async (e) => {
 /* ---------- Router: two screens, one page. "#encrypt" shows the encryption screen ---------- */
 const HOME_TITLE = document.title;
 let lastEnc = document.documentElement.classList.contains("is-enc");
+if (lastEnc) $("nav-enc").setAttribute("aria-current", "page");
 function setTitle() { document.title = lastEnc ? et("title") + " · " + t("brand") : HOME_TITLE; }
 function route() {
   const h = location.hash, enc = h === "#encrypt";
   const switched = enc !== lastEnc;
   lastEnc = enc;
   document.documentElement.classList.toggle("is-enc", enc);
+  if (enc) $("nav-enc").setAttribute("aria-current", "page"); else $("nav-enc").removeAttribute("aria-current");
   setTitle();
   if (!switched) return;
   if (enc) scrollTo(0, 0);
