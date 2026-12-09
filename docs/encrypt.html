@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Nothing is ever sent anywhere: this page may not open network connections. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>הצפנת תמונות לרקע · Encrypt wallpaper images</title>
+<link rel="icon" href="data:image/png;base64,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">
+<style>
+  :root {
+    --bg: #f3f6fc; --card: #ffffff; --ink: #0e1a3b; --muted: #55627f; --line: #d9e1f0;
+    --blue: #1463e6; --blue-d: #0d4fc0; --on-blue: #ffffff; --navy: #0b2a6b;
+    --orange: #e8590c; --orange-bg: #fff3e8; --good: #12783b; --good-bg: #e7f6ed; --bad: #b42318; --bad-bg: #fdecea;
+    --shadow: 0 1px 2px rgba(14,26,59,.06), 0 8px 24px rgba(14,26,59,.07);
+    --radius: 18px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0a1226; --card: #121c3a; --ink: #e9efff; --muted: #a2b2d8; --line: #25335a;
+      --blue: #5b95ff; --blue-d: #7ba9ff; --on-blue: #06122e; --navy: #0b2a6b;
+      --orange: #ff9a52; --orange-bg: #2b1c14; --good: #5fd48b; --good-bg: #11291d; --bad: #ff8a80; --bad-bg: #331616;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", "Heebo", "Arial Hebrew", Arial, sans-serif; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; direction: ltr; unicode-bidi: isolate; font-size: .9em; background: color-mix(in srgb, var(--blue) 12%, transparent); padding: .1em .4em; border-radius: .35em; }
+  strong { font-weight: 700; }
+
+  /* ---------- Hero ---------- */
+  .hero { color: #fff; background:
+      radial-gradient(60rem 22rem at 100% -20%, rgba(255,106,19,.55), transparent 60%),
+      radial-gradient(50rem 24rem at 0% 120%, rgba(123,63,228,.55), transparent 60%),
+      linear-gradient(135deg, #0b2a6b 0%, #1463e6 100%); }
+  .hero-inner { max-width: 46rem; margin: 0 auto; padding: 1.4rem 1rem 3.6rem; position: relative; }
+  .lang { position: absolute; inset-block-start: 1rem; inset-inline-start: 1rem; }
+  .lang button { background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: .3rem .9rem; font: inherit; font-size: .9rem; cursor: pointer; }
+  .lang button:hover { background: rgba(255,255,255,.26); }
+  .brand { display: flex; align-items: center; gap: 1rem; margin-top: 2.2rem; }
+  .brand img { width: 84px; height: 84px; flex: none; filter: drop-shadow(0 8px 14px rgba(0,0,0,.35)); }
+  h1 { font-size: clamp(1.6rem, 5vw, 2.2rem); line-height: 1.2; margin: 0 0 .35rem; letter-spacing: -.01em; }
+  .subtitle { margin: 0; opacity: .92; max-width: 34rem; }
+  .privacy { display: inline-flex; align-items: center; gap: .5rem; margin-top: 1.1rem; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: .35rem .9rem; font-size: .92rem; }
+  .privacy svg { flex: none; }
+
+  /* ---------- Layout ---------- */
+  main { max-width: 46rem; margin: -2.2rem auto 0; padding: 0 1rem 2rem; position: relative; }
+  ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; gap: 1rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.2rem 1.2rem 1.3rem; }
+  .step { counter-increment: step; display: grid; grid-template-columns: auto 1fr; column-gap: 1rem; transition: opacity .2s; }
+  .num { grid-row: 1 / span 2; width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: var(--on-blue); background: var(--blue); }
+  .num::before { content: counter(step); }
+  .step[data-done="true"] .num { background: var(--good); }
+  .step[data-done="true"] .num::before { content: "✓"; color: #fff; }
+  .step h2 { font-size: 1.18rem; margin: .1rem 0 0; line-height: 1.3; }
+  .step .body { grid-column: 2; margin-top: .35rem; min-width: 0; }
+  .lead { margin: 0 0 .8rem; color: var(--muted); }
+  .step.locked .lockable { opacity: .45; pointer-events: none; filter: grayscale(.4); }
+
+  /* ---------- Controls ---------- */
+  label.field { display: block; font-weight: 700; margin-bottom: .35rem; }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; }
+  input[type=password], input[type=text] { flex: 1 1 14rem; min-width: 0; padding: .7rem .85rem; border: 1.5px solid var(--line); border-radius: 12px; font: 1.05rem ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .04em; direction: ltr; text-align: left; background: var(--bg); color: var(--ink); }
+  input:focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 55%, transparent); border-color: var(--blue); }
+  button, .btn { font: inherit; cursor: pointer; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: .65rem 1rem; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); text-decoration: none; font-weight: 600; transition: transform .05s, background .15s, border-color .15s; }
+  .btn:hover { border-color: var(--blue); }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+  .btn.primary:hover { background: var(--blue-d); border-color: var(--blue-d); }
+  .btn.accent { background: var(--orange); border-color: var(--orange); color: #fff; }
+  .btn.accent:hover { filter: brightness(1.07); }
+  .btn.small { padding: .4rem .8rem; border-radius: 10px; font-size: .95rem; }
+  :is(button, a, summary, .drop):focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 60%, transparent); outline-offset: 2px; }
+  .hint { margin: .5rem 0 0; font-size: .92rem; color: var(--muted); }
+  .meter { display: flex; align-items: center; gap: .6rem; margin-top: .6rem; font-size: .9rem; }
+  .meter .bar { flex: 1; height: .45rem; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .meter .bar i { display: block; height: 100%; width: 0; background: var(--bad); transition: width .2s, background .2s; }
+  .meter[data-level="ok"] .bar i { background: var(--orange); }
+  .meter[data-level="strong"] .bar i { background: var(--good); }
+  .meter span { min-width: 7.5rem; color: var(--muted); }
+  .callout { display: flex; gap: .6rem; margin-top: .9rem; padding: .7rem .85rem; border-radius: 12px; background: var(--orange-bg); border: 1px solid color-mix(in srgb, var(--orange) 40%, transparent); font-size: .94rem; }
+  .callout.info { background: color-mix(in srgb, var(--blue) 10%, transparent); border-color: color-mix(in srgb, var(--blue) 35%, transparent); }
+  .callout svg { flex: none; margin-top: .15rem; }
+
+  .drop { display: block; text-align: center; border: 2px dashed color-mix(in srgb, var(--blue) 45%, var(--line)); border-radius: 16px; padding: 1.6rem 1rem; cursor: pointer; background: color-mix(in srgb, var(--blue) 5%, transparent); transition: background .15s, border-color .15s; }
+  .drop:hover, .drop.over { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 12%, transparent); }
+  .drop b { display: block; font-size: 1.05rem; }
+  .drop small { color: var(--muted); }
+  .drop svg { margin-bottom: .3rem; color: var(--blue); }
+  .locked-note { display: none; margin: .5rem 0 0; font-size: .92rem; color: var(--orange); font-weight: 600; }
+  .step.locked .locked-note { display: block; }
+
+  .status { min-height: 1.3rem; margin-top: .7rem; font-weight: 600; white-space: pre-line; }
+  .status.good { color: var(--good); } .status.bad { color: var(--bad); }
+  ul.files { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .5rem; }
+  ul.files li { display: flex; align-items: center; justify-content: space-between; gap: .7rem; padding: .65rem .8rem; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  ul.files .meta { min-width: 0; }
+  ul.files .name { display: block; direction: ltr; text-align: start; unicode-bidi: plaintext; font-weight: 600; overflow-wrap: anywhere; }
+  ul.files .size { display: block; direction: ltr; unicode-bidi: isolate; text-align: start; font-size: .85rem; color: var(--muted); }
+  .empty { color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; padding: .9rem; text-align: center; }
+  .actions { margin-top: .8rem; display: flex; justify-content: flex-end; }
+
+  ol.how { margin: 0 0 .2rem; padding-inline-start: 1.3rem; }
+  ol.how li { margin: .25rem 0; padding-inline-start: .2rem; }
+  ol.how li::marker { color: var(--blue); font-weight: 700; }
+
+  img.preview { display: block; max-width: 100%; max-height: 20rem; margin-top: .8rem; border-radius: 12px; border: 1px solid var(--line); }
+  input[type=file] { max-width: 100%; }
+  input[type=file]::file-selector-button { font: inherit; font-weight: 600; margin-inline-end: .7rem; padding: .45rem .8rem; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+
+  details.card { padding: 0; margin-top: 1rem; }
+  details > summary { cursor: pointer; padding: 1rem 1.2rem; font-weight: 700; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: .6rem; border-radius: var(--radius); }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::after { content: "▾"; color: var(--blue); transition: transform .15s; }
+  details[open] > summary::after { transform: rotate(180deg); }
+  details .inner { padding: 0 1.2rem 1.2rem; }
+  .faq details { border-top: 1px solid var(--line); }
+  .faq details:first-of-type { border-top: 0; }
+  .faq summary { padding: .85rem 0; font-weight: 600; }
+  .faq p { margin: 0 0 .9rem; color: var(--muted); }
+  .faq-title { margin: 1.6rem 0 .2rem; font-size: 1.1rem; }
+  footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 1.2rem 1rem 2.2rem; }
+  [hidden] { display: none !important; }
+  @media (max-width: 30rem) {
+    .brand img { width: 64px; height: 64px; }
+    .step { column-gap: .75rem; }
+    .num { width: 2.1rem; height: 2.1rem; }
+    .card { padding: 1rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="lang"><button id="lang" type="button"></button></div>
+    <div class="brand">
+      <img src="data:image/png;base64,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" alt="" width="84" height="84">
+      <div>
+        <h1 data-i18n="title"></h1>
+        <p class="subtitle" data-i18n="subtitle"></p>
+      </div>
+    </div>
+    <div class="privacy">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      <span data-i18n="privacy"></span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <ol class="steps">
+
+    <!-- 1. Key -->
+    <li class="card step" id="step1" data-done="false">
+      <span class="num" aria-hidden="true"></span>
+      <h2 data-i18n="s1_title"></h2>
+      <div class="body">
+        <p class="lead" data-i18n="s1_desc"></p>
+        <label class="field" for="key" data-i18n="key_label"></label>
+        <div class="row">
+          <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="keyhint">
+          <button class="btn" id="toggle" type="button" aria-pressed="false"></button>
+          <button class="btn" id="copy" type="button"></button>
+        </div>
+        <div class="row" style="margin-top:.6rem"><button class="btn primary" id="gen" type="button"></button></div>
+        <div class="meter" id="meter" data-level="short" aria-live="polite"><div class="bar"><i id="meter-bar"></i></div><span id="meter-text"></span></div>
+        <p class="hint" id="keyhint" data-i18n="key_hint"></p>
+        <div class="callout" role="note">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+          <span data-i18n-html="key_warn"></span>
+        </div>
+      </div>
+    </li>
+
+    <!-- 2. Images -->
+    <li class="card step locked" id="step2" data-done="false">
+      <span class="num" aria-hidden="true"></span>
+      <h2 data-i18n="s2_title"></h2>
+      <div class="body">
+        <p class="lead" data-i18n="s2_desc"></p>
+        <div class="lockable">
+          <div class="drop" id="drop" tabindex="0" role="button">
+            <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+            <b data-i18n="drop_main"></b>
+            <small data-i18n-html="drop_sub"></small>
+          </div>
+          <input id="files" type="file" accept=".jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp" multiple hidden>
+        </div>
+        <p class="locked-note" data-i18n="drop_locked"></p>
+        <div class="status" id="enc-status" role="status" aria-live="polite"></div>
+      </div>
+    </li>
+
+    <!-- 3. Download -->
+    <li class="card step" id="step3" data-done="false">
+      <span class="num" aria-hidden="true"></span>
+      <h2 data-i18n="s3_title"></h2>
+      <div class="body">
+        <div class="empty" id="empty" data-i18n="s3_empty"></div>
+        <ul class="files" id="enc-out"></ul>
+        <div class="actions" id="enc-actions" hidden><button class="btn accent" id="dl-all" type="button"></button></div>
+      </div>
+    </li>
+
+    <!-- 4. Upload -->
+    <li class="card step" id="step4">
+      <span class="num" aria-hidden="true"></span>
+      <h2 data-i18n="s4_title"></h2>
+      <div class="body">
+        <ol class="how">
+          <li data-i18n-html="s4_1"></li>
+          <li data-i18n-html="s4_2"></li>
+          <li data-i18n-html="s4_3"></li>
+          <li data-i18n-html="s4_4"></li>
+        </ol>
+        <div class="callout info" role="note">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <span><span data-i18n-html="s4_only"></span><br><span id="config-note"></span></span>
+        </div>
+      </div>
+    </li>
+
+    <!-- 5. Share key -->
+    <li class="card step" id="step5">
+      <span class="num" aria-hidden="true"></span>
+      <h2 data-i18n="s5_title"></h2>
+      <div class="body"><p class="lead" style="margin:0" data-i18n="s5_desc"></p></div>
+    </li>
+  </ol>
+
+  <details class="card" id="check">
+    <summary data-i18n="check_title"></summary>
+    <div class="inner">
+      <p class="lead" data-i18n-html="check_desc"></p>
+      <input id="decfile" type="file" accept=".enc">
+      <div class="status" id="dec-status" role="status" aria-live="polite"></div>
+      <img class="preview" id="preview" alt="" hidden>
+    </div>
+  </details>
+
+  <h2 class="faq-title" data-i18n="faq_title"></h2>
+  <div class="card faq" style="padding:.4rem 1.2rem">
+    <details><summary data-i18n="faq1_q"></summary><p data-i18n="faq1_a"></p></details>
+    <details><summary data-i18n="faq2_q"></summary><p data-i18n="faq2_a"></p></details>
+    <details><summary data-i18n="faq3_q"></summary><p data-i18n="faq3_a"></p></details>
+    <details><summary data-i18n="faq4_q"></summary><p data-i18n="faq4_a"></p></details>
+  </div>
+</main>
+<footer data-i18n-html="footer"></footer>
+
+<script>
+"use strict";
+
+// <crypto>
+// Format "WPE1" - keep in sync with Src/Modules/Crypto.psm1 and Src/install.ps1.
+//   "WPE1" | salt(16) | iv(16) | AES-256-CBC ciphertext | HMAC-SHA256 tag(32) over everything before it
+// Keys: PBKDF2-HMAC-SHA256(password UTF-8, salt, 200000) -> 64 bytes = AES key(32) + HMAC key(32).
+const WPE_MAGIC = new Uint8Array([0x57, 0x50, 0x45, 0x31]);
+const WPE_ITERATIONS = 200000;
+const WPE_HEADER = 4 + 16 + 16;
+const WPE_TAG = 32;
+
+function wpeNormalizeKey(key) {
+  return String(key).trim().normalize("NFC");
+}
+
+async function wpeDeriveKeys(key, salt, usage) {
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(wpeNormalizeKey(key)), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: WPE_ITERATIONS }, material, 512));
+  const aes = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-CBC", false, usage.aes);
+  const mac = await crypto.subtle.importKey("raw", bits.slice(32), { name: "HMAC", hash: "SHA-256" }, false, usage.mac);
+  return { aes, mac };
+}
+
+async function wpeEncrypt(plain, key) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(16));
+  const keys = await wpeDeriveKeys(key, salt, { aes: ["encrypt"], mac: ["sign"] });
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-CBC", iv }, keys.aes, plain));
+  const out = new Uint8Array(WPE_HEADER + cipher.length + WPE_TAG);
+  out.set(WPE_MAGIC, 0);
+  out.set(salt, 4);
+  out.set(iv, 20);
+  out.set(cipher, WPE_HEADER);
+  const tag = new Uint8Array(await crypto.subtle.sign("HMAC", keys.mac, out.subarray(0, WPE_HEADER + cipher.length)));
+  out.set(tag, WPE_HEADER + cipher.length);
+  return out;
+}
+
+// Returns the plain bytes, or throws an Error whose message is "format" or "key".
+async function wpeDecrypt(data, key) {
+  if (data.length < WPE_HEADER + 16 + WPE_TAG || (data.length - WPE_HEADER - WPE_TAG) % 16 !== 0) throw new Error("format");
+  for (let i = 0; i < 4; i++) if (data[i] !== WPE_MAGIC[i]) throw new Error("format");
+  const salt = data.slice(4, 20);
+  const iv = data.slice(20, 36);
+  const keys = await wpeDeriveKeys(key, salt, { aes: ["decrypt"], mac: ["verify"] });
+  const end = data.length - WPE_TAG;
+  const ok = await crypto.subtle.verify("HMAC", keys.mac, data.slice(end), data.subarray(0, end));
+  if (!ok) throw new Error("key");
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-CBC", iv }, keys.aes, data.subarray(WPE_HEADER, end)));
+}
+// </crypto>
+
+const I18N = {
+  "he": {
+    "title": "הצפנת תמונות לרקע",
+    "subtitle": "מצפינים את התמונות לפני ההעלאה ל-GitHub, כך שרק מי שיש לו את קוד הגישה יוכל לראות אותן.",
+    "privacy": "הכול קורה בדפדפן שלכם. אף תמונה ואף קוד לא נשלחים לשום מקום.",
+    "lang_btn": "English",
+    "s1_title": "בחרו קוד גישה",
+    "s1_desc": "הקוד פותח את התמונות. את אותו קוד תמסרו למי שמתקין את התוכנה.",
+    "key_label": "קוד גישה",
+    "btn_gen": "צור קוד חזק",
+    "btn_copy": "העתקה",
+    "btn_copied": "הועתק ✓",
+    "btn_show": "הצגה",
+    "btn_hide": "הסתרה",
+    "key_hint": "לפחות 12 תווים. הכי קל ובטוח ללחוץ על \"צור קוד חזק\".",
+    "key_warn": "<strong>שמרו את הקוד במקום בטוח</strong> (למשל במנהל סיסמאות). בלעדיו אי אפשר לשחזר את התמונות. לעולם אל תעלו אותו ל-GitHub.",
+    "strength_short": "קצר מדי ({n}/12)",
+    "strength_ok": "מתאים",
+    "strength_strong": "חזק",
+    "s2_title": "הוסיפו תמונות",
+    "s2_desc": "ההצפנה מתבצעת כאן ועכשיו. זה לוקח שנייה או שתיים לכל תמונה.",
+    "drop_main": "גררו לכאן תמונות, או לחצו לבחירה",
+    "drop_sub": "קבצי <bdi>JPG</bdi>, <bdi>PNG</bdi> או <bdi>BMP</bdi>, עד <bdi>49MB</bdi> לקובץ",
+    "drop_locked": "הזינו קוד גישה (לפחות 12 תווים) כדי להמשיך",
+    "s3_title": "הורידו את הקבצים המוצפנים",
+    "s3_empty": "הקבצים המוצפנים יופיעו כאן.",
+    "btn_download": "הורדה",
+    "btn_download_all": "הורדת הכול",
+    "s4_title": "העלו ל-GitHub",
+    "s4_1": "פתחו את הריפו ב-GitHub ועברו לענף הרצוי.",
+    "s4_2": "היכנסו לתיקייה <code>backgrounds</code>.",
+    "s4_3": "לחצו <strong><bdi>Add file ← Upload files</bdi></strong> וגררו לשם את קבצי ה-<code>.enc</code>.",
+    "s4_4": "לחצו <strong>Commit changes</strong>.",
+    "s4_only": "העלו רק את קבצי ה-<code>.enc</code>. אל תעלו את התמונה המקורית.",
+    "s4_config": "ב-<code>Src/config.json</code> משאירים את <code>imagePath</code> עם השם המקורי, למשל: {example}. התוכנה מוסיפה בעצמה את הסיומת <code>.enc</code>.",
+    "s5_title": "שלחו את הקוד",
+    "s5_desc": "העבירו את קוד הגישה למי שמתקין, בהודעה פרטית. בהתקנה, או בהרצה הראשונה אחרי שמעלים תמונות מוצפנות, תופיע בקשה להזין אותו. זה קורה פעם אחת בלבד.",
+    "check_title": "בדיקה (לא חובה): האם הקוד מתאים לקובץ?",
+    "check_desc": "בחרו קובץ <code>.enc</code> ובדקו שהקוד שהזנתם למעלה פותח אותו.",
+    "faq_title": "שאלות נפוצות",
+    "faq1_q": "איבדתי את הקוד, מה עושים?",
+    "faq1_a": "אי אפשר לשחזר אותו. יוצרים קוד חדש, מצפינים מחדש את התמונות, מעלים אותן ומוסרים את הקוד החדש.",
+    "faq2_q": "מה נשאר גלוי ב-GitHub?",
+    "faq2_a": "שמות הקבצים, הגודל ותאריך ההעלאה. רק תוכן התמונה מוצפן.",
+    "faq3_q": "אפשר להשתמש באותו קוד לכמה תמונות?",
+    "faq3_a": "כן, אבל מי שמחזיק בקוד פותח את כולן. מומלץ קוד נפרד לכל אירוע.",
+    "faq4_q": "ומה עם תמונות שכבר הועלו בלי הצפנה?",
+    "faq4_a": "הן נשארות גלויות בהיסטוריית הריפו גם אחרי שמוחקים אותן.",
+    "footer": "<bdi>AES-256-CBC + HMAC-SHA256</bdi>, מפתח שנגזר ב-<bdi>PBKDF2</bdi> (200,000 סבבים). הדף עובד גם בלי אינטרנט.",
+    "st_need_key": "הזינו קוד באורך 12 תווים לפחות, או לחצו על \"צור קוד חזק\".",
+    "st_no_images": "לא נבחרו תמונות נתמכות (JPG, PNG, BMP).",
+    "st_encrypting": "מצפין {i}/{n}: {name}",
+    "st_done": "הוצפנו {n} קבצים. עברו לשלב הבא והורידו אותם.",
+    "st_done_one": "הוצפן קובץ אחד. עברו לשלב הבא והורידו אותו.",
+    "st_skipped": "לא הוצפנו (גדול מדי או שגיאה): {names}",
+    "st_gen": "נוצר קוד חדש. העתיקו ושמרו אותו לפני שממשיכים.",
+    "st_copy_fail": "ההעתקה נכשלה. סמנו את הקוד והעתיקו ידנית.",
+    "dec_need_key": "הזינו קודם את קוד הגישה בשלב 1.",
+    "dec_checking": "בודק...",
+    "dec_ok": "הקוד נכון והקובץ תקין.",
+    "dec_bad": "הקוד שגוי או שהקובץ פגום.",
+    "dec_format": "זה לא קובץ מוצפן של התוכנה.",
+    "dec_big": "הקובץ גדול מדי."
+  },
+  "en": {
+    "title": "Encrypt wallpaper images",
+    "subtitle": "Encrypt your images before uploading them to GitHub, so only people who have the access key can view them.",
+    "privacy": "Everything happens in your browser. No image and no key is ever sent anywhere.",
+    "lang_btn": "עברית",
+    "s1_title": "Choose an access key",
+    "s1_desc": "The key unlocks the images. You will give the same key to whoever installs the app.",
+    "key_label": "Access key",
+    "btn_gen": "Generate strong key",
+    "btn_copy": "Copy",
+    "btn_copied": "Copied ✓",
+    "btn_show": "Show",
+    "btn_hide": "Hide",
+    "key_hint": "At least 12 characters. The easiest and safest way is to press \"Generate strong key\".",
+    "key_warn": "<strong>Keep the key somewhere safe</strong> (for example a password manager). Without it the images cannot be recovered. Never upload it to GitHub.",
+    "strength_short": "Too short ({n}/12)",
+    "strength_ok": "Good",
+    "strength_strong": "Strong",
+    "s2_title": "Add images",
+    "s2_desc": "Encryption happens right here, right now. It takes a second or two per image.",
+    "drop_main": "Drop images here, or click to choose",
+    "drop_sub": "<bdi>JPG</bdi>, <bdi>PNG</bdi> or <bdi>BMP</bdi>, up to <bdi>49 MB</bdi> each",
+    "drop_locked": "Enter an access key (at least 12 characters) to continue",
+    "s3_title": "Download the encrypted files",
+    "s3_empty": "The encrypted files will appear here.",
+    "btn_download": "Download",
+    "btn_download_all": "Download all",
+    "s4_title": "Upload to GitHub",
+    "s4_1": "Open the repository on GitHub and switch to the right branch.",
+    "s4_2": "Open the <code>backgrounds</code> folder.",
+    "s4_3": "Click <strong>Add file → Upload files</strong> and drop the <code>.enc</code> files there.",
+    "s4_4": "Click <strong>Commit changes</strong>.",
+    "s4_only": "Upload only the <code>.enc</code> files. Never upload the original image.",
+    "s4_config": "In <code>Src/config.json</code> keep <code>imagePath</code> as the original name, for example: {example}. The app adds the <code>.enc</code> extension itself.",
+    "s5_title": "Send the key",
+    "s5_desc": "Give the access key to whoever installs the app, in a private message. During installation, or on the first run after encrypted images are uploaded, the app asks for it. This happens only once.",
+    "check_title": "Check (optional): does the key fit a file?",
+    "check_desc": "Choose an <code>.enc</code> file and confirm that the key you entered above opens it.",
+    "faq_title": "Frequently asked questions",
+    "faq1_q": "I lost the key. What now?",
+    "faq1_a": "It cannot be recovered. Create a new key, re-encrypt the images, upload them and hand out the new key.",
+    "faq2_q": "What stays visible on GitHub?",
+    "faq2_a": "File names, sizes and upload dates. Only the content of the image is encrypted.",
+    "faq3_q": "Can I use one key for several images?",
+    "faq3_a": "Yes, but anyone with the key opens all of them. Use a separate key per event.",
+    "faq4_q": "What about images already uploaded without encryption?",
+    "faq4_a": "They stay visible in the repository history even after you delete them.",
+    "footer": "<bdi>AES-256-CBC + HMAC-SHA256</bdi>, key derived with <bdi>PBKDF2</bdi> (200,000 rounds). This page also works offline.",
+    "st_need_key": "Enter a key of at least 12 characters, or press \"Generate strong key\".",
+    "st_no_images": "No supported images selected (JPG, PNG, BMP).",
+    "st_encrypting": "Encrypting {i}/{n}: {name}",
+    "st_done": "Encrypted {n} files. Continue to the next step and download them.",
+    "st_done_one": "Encrypted 1 file. Continue to the next step and download it.",
+    "st_skipped": "Not encrypted (too large or error): {names}",
+    "st_gen": "New key created. Copy and save it before you continue.",
+    "st_copy_fail": "Copy failed. Select the key and copy it manually.",
+    "dec_need_key": "Enter the access key in step 1 first.",
+    "dec_checking": "Checking...",
+    "dec_ok": "The key is correct and the file is intact.",
+    "dec_bad": "Wrong key or damaged file.",
+    "dec_format": "This is not a file encrypted by this tool.",
+    "dec_big": "File too large."
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+const MIN_KEY = 12;
+const MAX_BYTES = 49 * 1024 * 1024; // the app refuses downloads above 50 MB
+let lang = "he";
+let results = [];          // { name, size, url }
+let keyShown = false;
+let copied = false;
+let downloaded = false;
+
+function t(key, params) {
+  let s = I18N[lang][key] ?? key;
+  if (params) for (const [k, v] of Object.entries(params)) s = s.split("{" + k + "}").join(v);
+  return s;
+}
+
+// Status lines remember their message so a language switch can re-render them.
+function setStatus(el, key, params, kind) {
+  el._msg = key ? { key, params, kind } : null;
+  renderStatus(el);
+}
+function renderStatus(el) {
+  const m = el._msg;
+  el.textContent = m ? t(m.key, m.params) : "";
+  el.className = "status" + (m && m.kind ? " " + m.kind : "");
+}
+
+function keyLength() { return wpeNormalizeKey($("key").value).length; }
+function keyOk() { return keyLength() >= MIN_KEY; }
+
+function updateKeyUi() {
+  const n = keyLength();
+  const level = n >= 20 ? "strong" : n >= MIN_KEY ? "ok" : "short";
+  $("meter").dataset.level = level;
+  $("meter-bar").style.width = Math.min(100, Math.round((n / 20) * 100)) + "%";
+  $("meter-text").textContent = level === "short" ? t("strength_short", { n }) : t(level === "strong" ? "strength_strong" : "strength_ok");
+  $("step1").dataset.done = String(level !== "short");
+  $("step2").classList.toggle("locked", level === "short");
+  $("drop").setAttribute("aria-disabled", String(level === "short"));
+  $("drop").tabIndex = level === "short" ? -1 : 0;
+  $("toggle").textContent = t(keyShown ? "btn_hide" : "btn_show");
+  $("toggle").setAttribute("aria-pressed", String(keyShown));
+  $("copy").textContent = t(copied ? "btn_copied" : "btn_copy");
+  $("gen").textContent = t("btn_gen");
+}
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "he" ? "rtl" : "ltr";
+  document.title = t("title");
+  document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-html]").forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
+  $("lang").textContent = t("lang_btn");
+  $("lang").lang = lang === "he" ? "en" : "he";
+  $("drop").setAttribute("aria-label", t("drop_main"));
+  document.querySelectorAll(".status").forEach(renderStatus);
+  updateKeyUi();
+  renderResults();
+}
+$("lang").addEventListener("click", () => { lang = lang === "he" ? "en" : "he"; applyLang(); });
+
+// ----- Key -----
+$("key").addEventListener("input", updateKeyUi);
+$("toggle").addEventListener("click", () => { keyShown = !keyShown; $("key").type = keyShown ? "text" : "password"; updateKeyUi(); });
+
+function generateKey() {
+  // 20 characters from a 32-symbol alphabet (no 0, O, 1, I look-alikes) = 100 bits.
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(20));
+  let out = "";
+  for (let i = 0; i < 20; i++) {
+    out += alphabet[bytes[i] & 31]; // 256 is a multiple of 32, so no modulo bias
+    if (i % 5 === 4 && i < 19) out += "-";
+  }
+  return out;
+}
+$("gen").addEventListener("click", () => {
+  $("key").value = generateKey();
+  keyShown = true; $("key").type = "text";
+  updateKeyUi();
+  setStatus($("enc-status"), "st_gen", null, "");
+});
+$("copy").addEventListener("click", async () => {
+  if (!$("key").value) return;
+  try {
+    await navigator.clipboard.writeText($("key").value);
+    copied = true; updateKeyUi();
+    setTimeout(() => { copied = false; updateKeyUi(); }, 1800);
+  } catch {
+    $("key").select();
+    setStatus($("enc-status"), "st_copy_fail", null, "bad");
+  }
+});
+
+// ----- Encrypt -----
+const drop = $("drop");
+const openPicker = () => { if (keyOk()) $("files").click(); };
+drop.addEventListener("click", openPicker);
+drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPicker(); } });
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); if (keyOk()) drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => { if (keyOk()) encryptFiles([...e.dataTransfer.files]); });
+$("files").addEventListener("change", (e) => { encryptFiles([...e.target.files]); e.target.value = ""; });
+
+function formatSize(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.ceil(n / 1024) + " KB"; }
+
+function renderResults() {
+  const list = $("enc-out");
+  list.textContent = "";
+  for (const r of results) {
+    const li = document.createElement("li");
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = r.name + ".enc";
+    const size = document.createElement("span");
+    size.className = "size";
+    size.textContent = formatSize(r.size);
+    meta.append(name, size);
+    const a = document.createElement("a");
+    a.className = "btn small primary dl";
+    a.href = r.url;
+    a.download = r.name + ".enc";
+    a.textContent = t("btn_download");
+    li.append(meta, a);
+    list.append(li);
+  }
+  $("empty").hidden = results.length > 0;
+  $("enc-actions").hidden = results.length < 2;
+  $("dl-all").textContent = t("btn_download_all");
+  $("step2").dataset.done = String(results.length > 0);
+  $("step3").dataset.done = String(downloaded && results.length > 0);
+  const example = results.length ? "backgrounds/" + results[0].name : "backgrounds/1.jpg";
+  $("config-note").innerHTML = t("s4_config", { example: "<code>" + example.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])) + "</code>" });
+}
+
+async function encryptFiles(files) {
+  const status = $("enc-status");
+  if (!keyOk()) { setStatus(status, "st_need_key", null, "bad"); $("key").focus(); return; }
+  const key = wpeNormalizeKey($("key").value);
+
+  const images = files.filter((f) => /\.(jpe?g|png|bmp)$/i.test(f.name));
+  if (!images.length) { setStatus(status, "st_no_images", null, "bad"); return; }
+
+  results.splice(0).forEach((r) => URL.revokeObjectURL(r.url));
+  downloaded = false;
+  renderResults();
+
+  const skipped = [];
+  let index = 0;
+  for (const file of images) {
+    index++;
+    if (file.size > MAX_BYTES) { skipped.push(file.name); continue; }
+    setStatus(status, "st_encrypting", { i: index, n: images.length, name: file.name }, "");
+    try {
+      const encrypted = await wpeEncrypt(new Uint8Array(await file.arrayBuffer()), key);
+      const url = URL.createObjectURL(new Blob([encrypted], { type: "application/octet-stream" }));
+      results.push({ name: file.name, size: encrypted.length, url });
+      renderResults();
+    } catch (err) {
+      skipped.push(file.name);
+    }
+  }
+
+  if (results.length) {
+    setStatus(status, results.length === 1 ? "st_done_one" : "st_done", { n: results.length }, "good");
+    $("step3").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+  } else {
+    setStatus(status, "st_skipped", { names: skipped.join(", ") }, "bad");
+  }
+  if (results.length && skipped.length) {
+    status.textContent += "\n" + t("st_skipped", { names: skipped.join(", ") });
+    status._msg = null;
+  }
+}
+
+$("enc-out").addEventListener("click", (e) => { if (e.target.closest("a.dl")) { downloaded = true; $("step3").dataset.done = "true"; } });
+
+$("dl-all").addEventListener("click", async () => {
+  for (const a of document.querySelectorAll("#enc-out a.dl")) {
+    a.click();
+    await new Promise((r) => setTimeout(r, 300)); // browsers drop rapid-fire downloads
+  }
+});
+
+// ----- Check (decrypt for verification only) -----
+let previewUrl = null;
+$("decfile").addEventListener("change", async (e) => {
+  const status = $("dec-status");
+  const img = $("preview");
+  const file = e.target.files[0];
+  img.hidden = true;
+  if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+  if (!file) { setStatus(status, null); return; }
+
+  if (!keyOk()) { setStatus(status, "dec_need_key", null, "bad"); e.target.value = ""; return; }
+  if (file.size > MAX_BYTES + 1024) { setStatus(status, "dec_big", null, "bad"); return; }
+
+  setStatus(status, "dec_checking", null, "");
+  try {
+    const plain = await wpeDecrypt(new Uint8Array(await file.arrayBuffer()), wpeNormalizeKey($("key").value));
+    const type = /\.png\.enc$/i.test(file.name) ? "image/png" : /\.bmp\.enc$/i.test(file.name) ? "image/bmp" : "image/jpeg";
+    previewUrl = URL.createObjectURL(new Blob([plain], { type }));
+    img.src = previewUrl;
+    img.hidden = false;
+    setStatus(status, "dec_ok", null, "good");
+  } catch (err) {
+    setStatus(status, err.message === "format" ? "dec_format" : "dec_bad", null, "bad");
+  }
+});
+
+applyLang();
+</script>
+</body>
+</html>

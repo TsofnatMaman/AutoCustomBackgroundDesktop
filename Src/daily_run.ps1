@@ -1,5 +1,7 @@
 Import-Module "$PSScriptRoot/Modules/Logging.psm1"
 Import-Module "$PSScriptRoot/Modules/Config.psm1"
+Import-Module "$PSScriptRoot/Modules/Crypto.psm1"
+Import-Module "$PSScriptRoot/Modules/KeyPrompt.psm1"
 Import-Module "$PSScriptRoot/Modules/Downloads.psm1"
 Import-Module "$PSScriptRoot/Modules/Countdown.psm1"
 Import-Module "$PSScriptRoot/Modules/Image.psm1"
@@ -151,9 +153,65 @@ catch {
         New-Item -ItemType Directory -Path $lastValidDir -Force | Out-Null
     }
 
+    # Optional image decryption key, entered once during installation. The
+    # installer may hand it over as a pending file; protect it for this user first.
+    $imageKey = $null
+    try {
+        $keyPath = Join-Path $appDir "key.dat"
+        $null = Import-WpePendingKey -PendingPath (Join-Path $appDir "key.pending") -KeyPath $keyPath -LogFile $logFile
+        $imageKey = Get-WpeKey -Path $keyPath -LogFile $logFile
+    }
+    catch {
+        Write-Log -Message "Image key unavailable: $($_.Exception.Message)" -Level "Warning" -LogFile $logFile
+    }
+
     $imgDownloadOk = $false
     if ($imgPathDefault) {
-        $imgDownloadOk = Poll-Img -cfg $cfg -Path $imgPathDefault -LogFile $logFile
+        $imgDownloadOk = Poll-Img -cfg $cfg -Path $imgPathDefault -LogFile $logFile -Key $imageKey
+    }
+
+    # Encrypted images were published after installation, or the key changed: the
+    # download failed although "<imagePath>.enc" exists. Ask for the key at most once
+    # a day, in this user's session, and keep it only if it really decrypts the image.
+    if (-not $imgDownloadOk -and $imgPathDefault) {
+        try {
+            $promptFlag = Join-Path $appDir "cache\key-prompt.txt"
+            $recentlyAsked = (Test-Path -LiteralPath $promptFlag) -and
+                ((Get-Date) - (Get-Item -LiteralPath $promptFlag).LastWriteTime).TotalHours -lt 20
+
+            if (-not $recentlyAsked -and (Test-RemoteEncryptedImage -cfg $cfg -LogFile $logFile)) {
+                Set-Content -LiteralPath $promptFlag -Value (Get-Date -Format s) -ErrorAction SilentlyContinue
+                $note = ""
+                for ($attempt = 1; $attempt -le 3 -and -not $imgDownloadOk; $attempt++) {
+                    $typedKey = Read-WpeKeyDialog -Note $note
+                    if (-not $typedKey) { break }
+                    if (Poll-Img -cfg $cfg -Path $imgPathDefault -LogFile $logFile -Key $typedKey) {
+                        Save-WpeKey -Path (Join-Path $appDir "key.dat") -Key $typedKey
+                        $imageKey = $typedKey
+                        $imgDownloadOk = $true
+                        Write-Log -Message "New image key accepted and stored." -Level "Info" -LogFile $logFile
+                    }
+                    else {
+                        $note = "הקוד שגוי, נסו שוב.`nWrong key, please try again."
+                    }
+                }
+            }
+        }
+        catch {
+            Write-Log -Message "Key prompt failed: $($_.Exception.Message)" -Level "Warning" -LogFile $logFile
+        }
+    }
+
+    # Offline first run: decrypt the encrypted copy that came with the installer.
+    if (-not $imgDownloadOk -and $imageKey -and $imgPathDefault -and -not (Test-Path -LiteralPath $imgPathDefault) -and (Test-Path -LiteralPath "$imgPathDefault.enc")) {
+        try {
+            Unprotect-WpeFile -InputPath "$imgPathDefault.enc" -OutputPath $imgPathDefault -Key $imageKey
+            Write-Log -Message "Decrypted the installed copy of the image." -Level "Info" -LogFile $logFile
+        }
+        catch {
+            Remove-Item -LiteralPath $imgPathDefault -Force -ErrorAction SilentlyContinue
+            Write-Log -Message "Could not decrypt the installed image copy: $($_.Exception.Message)" -Level "Warning" -LogFile $logFile
+        }
     }
 
     if (-not $imgDownloadOk) {

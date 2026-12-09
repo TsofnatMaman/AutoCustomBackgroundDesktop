@@ -1,4 +1,5 @@
 Import-Module "$PSScriptRoot/Logging.psm1"
+Import-Module "$PSScriptRoot/Crypto.psm1"
 
 function Get-RemoteBaseUrl {
     param($cfg)
@@ -163,10 +164,15 @@ function Poll-Remote {
         [string]$LogFile = $null,
         [int]$TimeoutSec = 60,
         [scriptblock]$Validate = $null,
-        [long]$MaxBytes = 0
+        [long]$MaxBytes = 0,
+        # When set, the download is an encrypted file ("WPE1", see Crypto.psm1) that
+        # is decrypted with this key first. Validation and the final move then apply
+        # to the decrypted file, so a wrong key or damaged download changes nothing.
+        [string]$DecryptKey = $null
     )
 
     $tempPath = $null
+    $transformedPath = $null
 
     try {
         $dir = Split-Path $Path -Parent
@@ -189,17 +195,30 @@ function Poll-Remote {
             throw "Downloaded file exceeds the maximum allowed size ($MaxBytes bytes)"
         }
 
-        if ($Validate -and -not (& $Validate $tempPath)) {
+        $finalSource = $tempPath
+        if (-not [string]::IsNullOrWhiteSpace($DecryptKey)) {
+            $transformedPath = "$Path.$([guid]::NewGuid().ToString('N')).dec.tmp"
+            Unprotect-WpeFile -InputPath $tempPath -OutputPath $transformedPath -Key $DecryptKey
+            $finalSource = $transformedPath
+        }
+
+        if ($Validate -and -not (& $Validate $finalSource)) {
             throw "Downloaded file failed validation"
         }
 
-        Move-Item -Force $tempPath $Path
+        Move-Item -Force $finalSource $Path
+        if ($finalSource -ne $tempPath -and (Test-Path -LiteralPath $tempPath)) {
+            Remove-Item -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue
+        }
         Write-Log -Message "File refreshed successfully at: $Path" -Level "Info" -LogFile $LogFile
         return $true
     }
     catch {
         if ($tempPath -and (Test-Path $tempPath)) {
             Remove-Item $tempPath -Force -ErrorAction SilentlyContinue
+        }
+        if ($transformedPath -and (Test-Path $transformedPath)) {
+            Remove-Item $transformedPath -Force -ErrorAction SilentlyContinue
         }
 
         Write-Log -Message "Download failed or invalid file. Keeping existing file: $Path. Error: $($_.Exception.Message)" -Level "Warning" -LogFile $LogFile
@@ -242,7 +261,9 @@ function Poll-Img {
         $cfg,
         [string]$ImgRemoteUrl = $null,
         [string]$Path = $null,
-        [string]$LogFile = $null
+        [string]$LogFile = $null,
+        # Decryption key for "<imagePath>.enc" files; empty means plain images only.
+        [string]$Key = $null
     )
 
     $imgPath = $cfg.github.imagePath
@@ -267,6 +288,20 @@ function Poll-Img {
         $Path = "$env:APPDATA\.wallpaper_countdown\Src\$imgPath"
     }
 
+    if (-not [string]::IsNullOrWhiteSpace($Key)) {
+        # Encrypted images are published as "<name>.enc" next to where the plain
+        # image would be. The plain image path is still tried afterwards, so
+        # branches that do not use encryption keep working.
+        $encryptedOk = Poll-Remote `
+            -RemoteUrl "$ImgRemoteUrl.enc" `
+            -Path $Path `
+            -LogFile $LogFile `
+            -MaxBytes $script:MaxImageBytes `
+            -DecryptKey $Key `
+            -Validate { param($p) Test-ImageFile -Path $p }
+        if ($encryptedOk) { return $true }
+    }
+
     return Poll-Remote `
         -RemoteUrl $ImgRemoteUrl `
         -Path $Path `
@@ -275,4 +310,28 @@ function Poll-Img {
         -Validate { param($p) Test-ImageFile -Path $p }
 }
 
-Export-ModuleMember -Function Get-RemoteBaseUrl, Poll-RemoteConfig, Poll-Img, Test-ImageFile, Get-SafeImageRelativePath, Test-PathUnderRoot
+function Test-RemoteEncryptedImage {
+    # True when "<imagePath>.enc" exists on the remote. Together with a failed
+    # image download this means a key is missing or no longer matches.
+    param(
+        $cfg,
+        [string]$ImgRemoteUrl = $null,
+        [string]$LogFile = $null
+    )
+
+    try {
+        $imgPath = Get-SafeImageRelativePath -ImagePath ([string]$cfg.github.imagePath)
+        if (-not $imgPath) { return $false }
+        if ([string]::IsNullOrWhiteSpace($ImgRemoteUrl)) {
+            $ImgRemoteUrl = "$(Get-RemoteBaseUrl -cfg $cfg)/$imgPath"
+        }
+
+        $response = Invoke-WebRequest -Uri "$ImgRemoteUrl.enc" -Method Head -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop
+        return ([int]$response.StatusCode -eq 200)
+    }
+    catch {
+        return $false
+    }
+}
+
+Export-ModuleMember -Function Get-RemoteBaseUrl, Poll-RemoteConfig, Poll-Img, Test-RemoteEncryptedImage, Test-ImageFile, Get-SafeImageRelativePath, Test-PathUnderRoot
