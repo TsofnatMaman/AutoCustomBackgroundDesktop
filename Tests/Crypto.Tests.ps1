@@ -3,14 +3,14 @@ Import-Module "$PSScriptRoot/../Src/Modules/Crypto.psm1" -Force
 Describe "Crypto (WPE1 format)" {
     BeforeAll {
         $script:key = "correct horse battery staple"
-        # Produced by the code inside docs/encrypt.html (the browser side), with
+        # Produced by the code inside docs/index.html (the browser side), with
         # surrounding spaces around the key to prove they are ignored.
         $script:fixture = Join-Path $PSScriptRoot "fixtures/wpe1-sample.enc"
         $script:expectedText = "wallpaper-test-vector-" + [string]::new([char[]](0x05E9, 0x05DC, 0x05D5, 0x05DD))
     }
 
     Context "Interoperability with the browser encryptor" {
-        It "decrypts a file made by docs/encrypt.html" {
+        It "decrypts a file made by docs/index.html" {
             $plain = Unprotect-WpeBytes -Data ([System.IO.File]::ReadAllBytes($script:fixture)) -Key $script:key
             [System.Text.Encoding]::UTF8.GetString($plain) | Should -Be $script:expectedText
         }
