@@ -32,12 +32,20 @@
   .center p { font-size: 28px; margin: 0; opacity: .92; }
   .center .url { margin-top: 18px; display: inline-block; font-size: 26px; font-weight: 800; padding: 8px 24px; border-radius: 99px; background: linear-gradient(135deg,#ff8a2b,#ff6a13 45%,#ff4f8b 130%); }
 
-  /* ---- browser window ---- */
-  .browser { position: absolute; left: 64px; top: 56px; width: 1152px; height: 516px; background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 30px 70px rgba(0,0,0,.55); direction: ltr; }
-  .bar { height: 42px; background: #e7ecf6; display: flex; align-items: center; gap: 8px; padding: 0 14px; }
-  .bar i { width: 12px; height: 12px; border-radius: 50%; background: #ff6159; } .bar i:nth-child(2) { background: #ffbd2e; } .bar i:nth-child(3) { background: #28c940; }
-  .url { margin-left: 14px; flex: 1; background: #fff; border-radius: 99px; padding: 3px 16px; font-size: 15px; color: #55627f; font-family: ui-monospace, Consolas, monospace; }
-  .page { position: relative; height: 474px; background: #fff; overflow: hidden; font-size: 17px; }
+  /* ---- browser window (Windows style: tabs, caption buttons on the right) ---- */
+  .browser { position: absolute; left: 64px; top: 40px; width: 1152px; height: 540px; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 30px 70px rgba(0,0,0,.55); direction: ltr; font-family: "Segoe UI", system-ui, sans-serif; }
+  .bar { background: #dfe5f1; }
+  .tabs-row { height: 36px; display: flex; align-items: flex-end; padding-left: 10px; gap: 6px; }
+  .tab { background: #f7f9fd; border-radius: 9px 9px 0 0; height: 30px; width: 230px; padding: 0 12px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #222; }
+  .tab .fav { width: 14px; height: 14px; border-radius: 3px; background: linear-gradient(135deg,#1463e6,#ff6a13); flex: none; } .tab .tt { flex: 1; white-space: nowrap; overflow: hidden; } .tab .x { font-size: 12px; opacity: .7; }
+  .plus { padding: 0 8px 7px; font-size: 18px; color: #3a4668; }
+  .wc { margin-left: auto; display: flex; align-self: flex-start; height: 34px; }
+  .wc b { width: 46px; display: grid; place-items: center; font-weight: 400; font-size: 13px; color: #222; font-family: "Segoe UI Symbol", system-ui, sans-serif; }
+  .wc .sq::before { content: ""; width: 10px; height: 10px; border: 1.3px solid #222; display: block; }
+  .wc .cl { background: #e81123; color: #fff; }
+  .addr { height: 40px; background: #f7f9fd; display: flex; align-items: center; gap: 16px; padding: 0 14px; color: #55627f; font-size: 16px; border-bottom: 1px solid #d6dcea; }
+  .url { flex: 1; background: #eaeff8; border-radius: 99px; padding: 3px 16px; font-size: 14px; color: #3a4668; font-family: ui-monospace, Consolas, monospace; white-space: nowrap; overflow: hidden; }
+  .page { position: relative; height: 464px; background: #fff; overflow: hidden; font-size: 17px; }
   .head { background: #f3f5fa; border-bottom: 1px solid #d6dcea; padding: 14px 26px 0; }
   .crumb { font-size: 22px; display: flex; align-items: center; gap: 10px; }
   .crumb b { color: #1463e6; } .crumb .pub { font-size: 12px; border: 1px solid #aab4ca; border-radius: 99px; padding: 0 9px; color: #55627f; }
@@ -69,8 +77,8 @@
   .flyfile { position: absolute; display: flex; gap: 10px; align-items: center; background: #fff; border: 1px solid #c4ccdf; border-radius: 10px; padding: 6px 12px; box-shadow: 0 10px 24px rgba(0,0,0,.25); font-weight: 700; z-index: 6; transition: transform .9s cubic-bezier(.45,.05,.2,1), opacity .3s; }
 
   /* config editor */
-  .editor { display: grid; grid-template-columns: 1fr 420px; height: 474px; }
-  .code { background: #0d1530; color: #dbe6ff; font: 14.5px/1.5 ui-monospace, Consolas, monospace; padding: 12px 0; overflow: hidden; }
+  .editor { display: grid; grid-template-columns: 1fr 420px; height: 464px; }
+  .code { background: #0d1530; color: #dbe6ff; font: 14px/1.46 ui-monospace, Consolas, monospace; padding: 12px 0; overflow: hidden; }
   .ln { padding: 0 16px 0 52px; position: relative; white-space: pre; transition: background .25s; }
   .ln::before { content: attr(data-n); position: absolute; left: 12px; color: #5f719f; width: 26px; text-align: right; }
   .ln.hl { background: rgba(255,184,28,.2); box-shadow: inset 4px 0 0 #ffb81c; }
@@ -102,16 +110,20 @@
   .wptxt { position: absolute; left: 0; right: 0; bottom: 20%; text-align: center; }
   .wptxt span { display: inline-block; background: rgba(0,0,0,.42); padding: 6px 28px; border-radius: 14px; color: #fff; font-weight: 800; font-size: 46px; text-shadow: 0 3px 8px rgba(0,0,0,.6); direction: rtl; }
   .wptxt b { color: var(--sun); }
-  .dicons { position: absolute; left: 26px; top: 22px; display: grid; gap: 22px; z-index: 2; } .dicons i { display: block; width: 52px; height: 52px; border-radius: 10px; background: rgba(255,255,255,.35); }
-  .taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; background: rgba(8,12,28,.85); display: flex; justify-content: center; align-items: center; gap: 10px; z-index: 3; } .taskbar i { width: 28px; height: 28px; border-radius: 6px; background: rgba(255,255,255,.3); }
+  .dicons { position: absolute; left: 14px; top: 14px; display: grid; gap: 14px; z-index: 2; }
+  .taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: rgba(20,26,48,.82); backdrop-filter: blur(10px); display: flex; justify-content: center; align-items: center; gap: 12px; z-index: 3; }
+  .taskbar i { width: 28px; height: 28px; border-radius: 7px; background: rgba(255,255,255,.28); }
+  .taskbar .start { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 24px; height: 24px; } .taskbar .start u { background: #4cc2ff; border-radius: 1px; display: block; }
+  .taskbar .tray { position: absolute; right: 14px; top: 3px; color: #fff; font-size: 12px; line-height: 1.25; text-align: right; font-family: "Segoe UI", system-ui, sans-serif; opacity: .95; }
+  .ic2 { width: 74px; text-align: center; color: #fff; font-size: 12px; text-shadow: 0 1px 3px rgba(0,0,0,.8); font-family: "Segoe UI", system-ui, sans-serif; } .ic2 i { display: block; margin: 0 auto 3px; width: 44px; height: 44px; border-radius: 8px; background: rgba(255,255,255,.38); }
   .instwin { position: absolute; left: 50%; top: 46%; width: 520px; transform: translate(-50%, -50%) scale(.95); background: #f6f8fd; border-radius: 12px; box-shadow: 0 24px 60px rgba(0,0,0,.6); overflow: hidden; opacity: 0; visibility: hidden; transition: all .35s; z-index: 4; }
   .instwin.on { opacity: 1; visibility: visible; transform: translate(-50%, -50%); }
-  .instwin .tb { background: #dfe6f5; padding: 8px 14px; font-weight: 700; font-size: 15px; } .instwin .bd { padding: 18px 22px; }
+  .instwin .tb { background: #f1f4fb; padding: 0 0 0 14px; font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: space-between; height: 32px; border-bottom: 1px solid #d6dcea; font-family: "Segoe UI", system-ui, sans-serif; } .instwin .tb .wc { height: 32px; } .instwin .tb .wc b { width: 44px; } .instwin .bd { padding: 18px 22px; }
   .pb { height: 12px; background: #dbe3f5; border-radius: 9px; overflow: hidden; margin: 12px 0; } .pb i { display: block; height: 100%; width: 0; background: var(--sunrise); transition: width 3.4s linear; }
   .stp { font-size: 16px; color: #55627f; padding: 2px 0; display: flex; gap: 8px; } .stp.ok { color: #12783b; font-weight: 700; } .stp .d { width: 18px; text-align: center; }
   .dl { position: absolute; top: 12px; right: 12px; background: #fff; color: #0e1a3b; border-radius: 12px; padding: 10px 16px; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.4); opacity: 0; transition: opacity .3s; z-index: 6; }
   .dl.on { opacity: 1; }
-  .dfile { position: absolute; left: 26px; top: 100px; width: 90px; text-align: center; color: #fff; font-size: 14px; opacity: 0; transition: opacity .4s; z-index: 2; }
+  .dfile { position: absolute; left: 14px; top: 170px; width: 74px; text-align: center; color: #fff; font-size: 14px; opacity: 0; transition: opacity .4s; z-index: 2; }
   .dfile .ic { width: 54px; height: 54px; border-radius: 10px; margin: 0 auto 4px; background: linear-gradient(135deg,#1463e6,#7b3fe4); display: grid; place-items: center; font-weight: 900; font-size: 13px; }
   .dfile.on { opacity: 1; }
   .dfile.sel .ic { box-shadow: 0 0 0 4px rgba(255,184,28,.8); }
@@ -145,12 +157,12 @@
 
   <!-- 1 what you get -->
   <section class="scene" id="s-demo">
-    <div class="desk" style="inset: 40px 140px 130px"><div class="wp on"><svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><use href="#scene"/></svg></div><div class="dicons"><i></i><i></i></div><div class="wptxt"><span>...עוד <b id="demo-n">10</b> ימים</span></div><div class="taskbar"><i></i><i></i><i></i></div></div>
+    <div class="desk" style="inset: 40px 140px 130px"><div class="wp on"><svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><use href="#scene"/></svg></div><div class="dicons"><div class="ic2"><i></i>Recycle Bin</div><div class="ic2"><i></i>This PC</div></div><div class="wptxt"><span>...עוד <b id="demo-n">10</b> ימים</span></div><div class="taskbar"><span class="start"><u></u><u></u><u></u><u></u></span><i></i><i></i><i></i><i></i><div class="tray">ENG<br>00:30</div></div></div>
   </section>
 
   <!-- 2 fork -->
   <section class="scene" id="s-fork">
-    <div class="browser"><div class="bar"><i></i><i></i><i></i><div class="url" id="fk-url">github.com/TsofnatMaman/AutoCustomBackgroundDesktop</div></div>
+    <div class="browser"><div class="bar"><div class="tabs-row"><div class="tab"><span class="fav"></span><span class="tt">GitHub</span><span class="x">&#10005;</span></div><span class="plus">+</span><div class="wc"><b>&#8212;</b><b class="sq"></b><b class="cl">&#10005;</b></div></div><div class="addr"><span>&#8592;</span><span>&#8594;</span><span>&#10227;</span><div class="url" id="fk-url">github.com/TsofnatMaman/AutoCustomBackgroundDesktop</div></div></div>
       <div class="page">
         <div class="head"><div class="crumb"><span id="fk-owner">TsofnatMaman</span> / <b>AutoCustomBackgroundDesktop</b><span class="pub">Public</span><span class="forked" id="fk-from" style="display:none">forked from TsofnatMaman/AutoCustomBackgroundDesktop</span></div>
           <div class="tabs"><span class="act">Code</span><span>Actions</span><span>Settings</span></div></div>
@@ -166,7 +178,7 @@
 
   <!-- 3 upload -->
   <section class="scene" id="s-upload">
-    <div class="browser"><div class="bar"><i></i><i></i><i></i><div class="url">github.com/your-name/AutoCustomBackgroundDesktop/upload/my-event/backgrounds</div></div>
+    <div class="browser"><div class="bar"><div class="tabs-row"><div class="tab"><span class="fav"></span><span class="tt">GitHub</span><span class="x">&#10005;</span></div><span class="plus">+</span><div class="wc"><b>&#8212;</b><b class="sq"></b><b class="cl">&#10005;</b></div></div><div class="addr"><span>&#8592;</span><span>&#8594;</span><span>&#10227;</span><div class="url">github.com/your-name/AutoCustomBackgroundDesktop/upload/my-event/backgrounds</div></div></div>
       <div class="page">
         <div class="head"><div class="crumb"><span>your-name</span> / <b>AutoCustomBackgroundDesktop</b> / <span>backgrounds</span></div><div class="tabs"><span class="act">Code</span><span>Actions</span><span>Settings</span></div></div>
         <div class="toolbar"><div class="gbtn">⎇ my-event ▾</div><div class="push"><div class="gbtn" id="up-add">Add file ▾</div></div></div>
@@ -181,8 +193,8 @@
 
   <!-- 4 config -->
   <section class="scene" id="s-config">
-    <div class="browser"><div class="bar"><i></i><i></i><i></i><div class="url">github.com/your-name/AutoCustomBackgroundDesktop/blob/my-event/Src/config.json</div></div>
-      <div class="page" style="height:474px">
+    <div class="browser"><div class="bar"><div class="tabs-row"><div class="tab"><span class="fav"></span><span class="tt">GitHub</span><span class="x">&#10005;</span></div><span class="plus">+</span><div class="wc"><b>&#8212;</b><b class="sq"></b><b class="cl">&#10005;</b></div></div><div class="addr"><span>&#8592;</span><span>&#8594;</span><span>&#10227;</span><div class="url">github.com/your-name/AutoCustomBackgroundDesktop/blob/my-event/Src/config.json</div></div></div>
+      <div class="page" style="height:464px">
         <div class="editor">
           <div class="code" id="cfg-code">
 <div class="ln" data-n="1">{</div>
@@ -219,7 +231,7 @@
 
   <!-- 5 actions -->
   <section class="scene" id="s-actions">
-    <div class="browser"><div class="bar"><i></i><i></i><i></i><div class="url">github.com/your-name/AutoCustomBackgroundDesktop/actions</div></div>
+    <div class="browser"><div class="bar"><div class="tabs-row"><div class="tab"><span class="fav"></span><span class="tt">GitHub</span><span class="x">&#10005;</span></div><span class="plus">+</span><div class="wc"><b>&#8212;</b><b class="sq"></b><b class="cl">&#10005;</b></div></div><div class="addr"><span>&#8592;</span><span>&#8594;</span><span>&#10227;</span><div class="url">github.com/your-name/AutoCustomBackgroundDesktop/actions</div></div></div>
       <div class="page">
         <div class="head"><div class="crumb"><span>your-name</span> / <b>AutoCustomBackgroundDesktop</b></div><div class="tabs"><span>Code</span><span class="act">Actions</span><span>Settings</span></div></div>
         <div class="banner" id="ac-banner"><span style="flex:1">Workflows aren't being run on this forked repository. Review them and enable to start using GitHub Actions.</span><span class="gbtn green" id="ac-enable">I understand my workflows, go ahead and enable them</span></div>
@@ -232,7 +244,7 @@
 
   <!-- 6 download -->
   <section class="scene" id="s-download">
-    <div class="browser"><div class="bar"><i></i><i></i><i></i><div class="url" id="dl-url">github.com/your-name/AutoCustomBackgroundDesktop/tree/my-event/release</div></div>
+    <div class="browser"><div class="bar"><div class="tabs-row"><div class="tab"><span class="fav"></span><span class="tt">GitHub</span><span class="x">&#10005;</span></div><span class="plus">+</span><div class="wc"><b>&#8212;</b><b class="sq"></b><b class="cl">&#10005;</b></div></div><div class="addr"><span>&#8592;</span><span>&#8594;</span><span>&#10227;</span><div class="url" id="dl-url">github.com/your-name/AutoCustomBackgroundDesktop/tree/my-event/release</div></div></div>
       <div class="page">
         <div class="head"><div class="crumb"><span>your-name</span> / <b>AutoCustomBackgroundDesktop</b> / <span>release</span></div><div class="tabs"><span class="act">Code</span><span>Actions</span><span>Settings</span></div></div>
         <div id="dl-list"><div class="row">📦 <b id="dl-install">install.exe</b><span class="m">updated by Build EXE</span></div><div class="row">📦 uninstall.exe</div></div>
@@ -246,17 +258,17 @@
     <div class="desk" id="desk">
       <div class="wp" id="wp1"><svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><use href="#scene"/></svg><div class="wptxt"><span>...עוד <b>10</b> ימים</span></div></div>
       <div class="wp hue2" id="wp2"><svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><use href="#scene"/></svg><div class="wptxt"><span>...עוד <b>9</b> ימים</span></div></div>
-      <div class="dicons"><i></i><i></i></div>
+      <div class="dicons"><div class="ic2"><i></i>Recycle Bin</div><div class="ic2"><i></i>This PC</div></div>
       <div class="dfile" id="dfile"><div class="ic">EXE</div>install.exe</div>
-      <div class="instwin" id="inst"><div class="tb">install.exe</div><div class="bd"><b style="font-size:19px" id="inst-t">Installing…</b><div class="pb"><i id="inst-bar"></i></div>
+      <div class="instwin" id="inst"><div class="tb"><span>install.exe</span><div class="wc"><b>&#8212;</b><b class="cl">&#10005;</b></div></div><div class="bd"><b style="font-size:19px" id="inst-t">Installing…</b><div class="pb"><i id="inst-bar"></i></div>
         <div class="stp" id="is1"><span class="d">○</span>Download the repository ZIP</div><div class="stp" id="is2"><span class="d">○</span>Extract to %APPDATA%\.wallpaper_countdown</div><div class="stp" id="is3"><span class="d">○</span>Register the scheduled task</div><div class="stp" id="is4"><span class="d">○</span>Run the first update</div></div></div>
-      <div class="taskbar"><i></i><i></i><i></i></div>
+      <div class="taskbar"><span class="start"><u></u><u></u><u></u><u></u></span><i></i><i></i><i></i><i></i><div class="tray">ENG<br>00:30</div></div>
     </div>
   </section>
 
   <!-- 8 change image later -->
   <section class="scene" id="s-change">
-    <div class="browser"><div class="bar"><i></i><i></i><i></i><div class="url">github.com/your-name/AutoCustomBackgroundDesktop/edit/my-event/Src/config.json</div></div>
+    <div class="browser"><div class="bar"><div class="tabs-row"><div class="tab"><span class="fav"></span><span class="tt">GitHub</span><span class="x">&#10005;</span></div><span class="plus">+</span><div class="wc"><b>&#8212;</b><b class="sq"></b><b class="cl">&#10005;</b></div></div><div class="addr"><span>&#8592;</span><span>&#8594;</span><span>&#10227;</span><div class="url">github.com/your-name/AutoCustomBackgroundDesktop/edit/my-event/Src/config.json</div></div></div>
       <div class="page">
         <div class="head"><div class="crumb"><span>your-name</span> / <b>AutoCustomBackgroundDesktop</b> / <span>Src</span> / <b>config.json</b></div><div class="tabs"><span class="act">Code</span><span>Actions</span><span>Settings</span></div></div>
         <div class="code" style="height:230px;padding-top:12px">
@@ -271,7 +283,7 @@
 
   <!-- 9 encrypt -->
   <section class="scene" id="s-enc">
-    <div class="browser"><div class="bar"><i></i><i></i><i></i><div class="url">tsofnatmaman.github.io/AutoCustomBackgroundDesktop/encrypt.html</div></div>
+    <div class="browser"><div class="bar"><div class="tabs-row"><div class="tab"><span class="fav"></span><span class="tt">Countdown Wallpaper</span><span class="x">&#10005;</span></div><span class="plus">+</span><div class="wc"><b>&#8212;</b><b class="sq"></b><b class="cl">&#10005;</b></div></div><div class="addr"><span>&#8592;</span><span>&#8594;</span><span>&#10227;</span><div class="url">tsofnatmaman.github.io/AutoCustomBackgroundDesktop/#encrypt</div></div></div>
       <div class="page" style="background:#f3f6fc">
         <div class="head" style="background:linear-gradient(135deg,#0b2a6b,#1463e6);color:#fff;border:0;padding-bottom:16px"><div class="crumb" style="font-size:26px">🔒 הצפנת תמונות לרקע</div><div style="opacity:.9;margin-top:4px;direction:rtl">הכול קורה בדפדפן שלכם. אף תמונה ואף קוד לא נשלחים לשום מקום.</div></div>
         <div class="encbox" style="direction:rtl">

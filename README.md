@@ -99,7 +99,7 @@ The repository can stay public while the images are unreadable to everyone who d
 
 **For the person who uploads images**
 
-1. Open the encryption page: <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/encrypt.html>
+1. Open the encryption page: <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/#encrypt>
 2. Click **Generate** to create a key, then copy and save it. Without the key the images cannot be recovered. Never commit the key.
 3. Drop your images on the page and download the `.enc` files. Nothing leaves your computer; the page cannot open network connections.
 4. Upload the `.enc` files to `backgrounds/` (for example with **Add file → Upload files** on GitHub). Do **not** upload the original images.

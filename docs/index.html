@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ספירה לאחור על הרקע · Countdown Wallpaper for Windows</title>
 <meta name="description" content="רקע שולחן עבודה ומסך נעילה שמתעדכנים כל יום ומראים כמה ימים נשארו עד האירוע שלכם. חינם, שקט, ואפשר להסתיר את התמונות בהצפנה.">
 <meta name="theme-color" content="#0a1d4d">
+<script>if (location.hash === "#encrypt") document.documentElement.classList.add("is-enc");</script>
 <link rel="icon" type="image/webp" href="logo.webp">
 <style>
   /* Palette taken from the logo: Windows blue, calendar orange, sunrise yellow, mountain purple/pink, navy outline */
@@ -15,6 +16,7 @@
     --orange: #ff6a13; --orange-d: #e8590c; --sun: #ffb81c; --purple: #7b3fe4; --pink: #ff4f8b;
     --sunrise: linear-gradient(100deg, #1463e6 0%, #7b3fe4 38%, #ff4f8b 68%, #ff6a13 88%, #ffb81c 100%);
     --bg: #f4f7fd; --card: rgba(255,255,255,.78); --card-solid: #fff; --ink: #0e1a3b; --muted: #55627f; --line: rgba(20,60,140,.14);
+    --good: #12783b; --bad: #b42318; --orange-bg: #fff3e8; --on-blue: #fff;
     --link: #1463e6; --code-bg: #0a1535; --code-ink: #dbe6ff;
     --shadow: 0 1px 2px rgba(14,26,59,.06), 0 14px 40px rgba(20,60,140,.12);
     --glow-a: rgba(20,99,230,.18); --glow-b: rgba(255,106,19,.16);
@@ -23,6 +25,7 @@
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #070f24; --card: rgba(18,30,66,.62); --card-solid: #101c3f; --ink: #eaf0ff; --muted: #a6b5da; --line: rgba(130,170,255,.16);
+      --good: #5fd48b; --bad: #ff8a80; --orange-bg: #2b1c14; --on-blue: #06122e;
       --link: #7ab0ff; --code-bg: #050b1c; --code-ink: #cfe0ff;
       --shadow: 0 1px 2px rgba(0,0,0,.4), 0 14px 40px rgba(0,0,0,.45);
       --glow-a: rgba(20,99,230,.28); --glow-b: rgba(255,106,19,.14);
@@ -166,6 +169,74 @@
   details[open] summary::after { transform: rotate(45deg); }
   details p { margin: .7rem 0 0; color: var(--muted); }
 
+
+  /* ---------- Encryption screen (same page, same URL: #encrypt) ---------- */
+  .btn.small { padding: .4rem .8rem; border-radius: 10px; font-size: .95rem; }
+  .btn.accent { border: 0; color: #fff; background: linear-gradient(135deg, #ff8a2b, #ff6a13 45%, #ff4f8b 130%); box-shadow: 0 8px 22px rgba(255,106,19,.4); }
+  #view-encrypt { display: none; }
+  html.is-enc #view-encrypt { display: block; }
+  html.is-enc #view-home { display: none; }
+  html.is-enc .links { display: none; }
+  .only-enc { display: none; }
+  html.is-enc .only-enc { display: flex; margin-inline-start: auto; }
+  .only-enc a { color: rgba(255,255,255,.9); text-decoration: none; font-size: .93rem; font-weight: 700; padding: .35rem .9rem; border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28); }
+  .only-enc a:hover { background: rgba(255,255,255,.22); }
+  .ehero .ewrap-in { max-width: 48rem; margin: 0 auto; padding: 3rem 1.2rem 5.5rem; }
+  .ebrand { display: flex; align-items: center; gap: 1.3rem; margin: 0 0 1rem; }
+  .ebrand img { width: 112px; flex: none; filter: drop-shadow(0 14px 22px rgba(0,0,0,.45)); animation: float 6s ease-in-out infinite; }
+  .ehero h1 { font-size: clamp(1.8rem, 5.2vw, 2.9rem); line-height: 1.1; margin: 0 0 .4rem; letter-spacing: -.03em; font-weight: 900; }
+  .ehero .elead-h { margin: 0; opacity: .93; max-width: 34rem; font-size: 1.08rem; }
+  .ehero .pill { margin: .4rem 0 0; }
+  .ewrap { max-width: 48rem; margin: -3.2rem auto 0; padding: 0 1.2rem 1rem; position: relative; z-index: 2; }
+  #view-encrypt .ewrap h2.etitle { font-size: 1.3rem; margin: 2.4rem 0 .8rem; }
+  #view-encrypt ol.esteps { list-style: none; margin: 0; padding: 0; counter-reset: es; display: grid; gap: 1rem; }
+  #view-encrypt .estep { counter-increment: es; display: grid; grid-template-columns: auto 1fr; column-gap: 1rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.3rem; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  #view-encrypt .enum { grid-row: 1 / span 2; width: 2.7rem; height: 2.7rem; border-radius: 50%; display: grid; place-items: center; font-weight: 900; color: #fff; background: linear-gradient(135deg, var(--blue), var(--purple)); box-shadow: 0 8px 20px rgba(20,99,230,.35); }
+  #view-encrypt .enum::before { content: counter(es); }
+  #view-encrypt .estep:nth-child(even) .enum { background: linear-gradient(135deg, var(--orange), var(--pink)); box-shadow: 0 8px 20px rgba(255,106,19,.35); }
+  #view-encrypt .estep[data-done="true"] .enum { background: var(--good); box-shadow: none; }
+  #view-encrypt .estep[data-done="true"] .enum::before { content: "✓"; }
+  #view-encrypt .estep h3 { font-size: 1.2rem; margin: .15rem 0 0; line-height: 1.3; }
+  #view-encrypt .estep .body { grid-column: 2; margin-top: .4rem; min-width: 0; }
+  #view-encrypt .elead { margin: 0 0 .8rem; color: var(--muted); }
+  #view-encrypt .estep.locked .lockable { opacity: .45; pointer-events: none; filter: grayscale(.4); }
+  #view-encrypt label.field { display: block; font-weight: 700; margin-bottom: .35rem; }
+  #view-encrypt .erow { display: flex; gap: .5rem; flex-wrap: wrap; }
+  #view-encrypt input[type=password], #view-encrypt input[type=text] { flex: 1 1 14rem; min-width: 0; padding: .7rem .85rem; border: 1.5px solid var(--line); border-radius: 12px; font: 1.05rem ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .04em; direction: ltr; text-align: left; background: var(--bg); color: var(--ink); }
+  #view-encrypt input:focus-visible { outline: 3px solid color-mix(in srgb, var(--sky) 70%, transparent); border-color: var(--blue); }
+  #view-encrypt .hint { margin: .5rem 0 0; font-size: .92rem; color: var(--muted); }
+  #view-encrypt .meter { display: flex; align-items: center; gap: .6rem; margin-top: .6rem; font-size: .9rem; }
+  #view-encrypt .meter .mbar { flex: 1; height: .45rem; border-radius: 999px; background: var(--line); overflow: hidden; }
+  #view-encrypt .meter .mbar i { display: block; height: 100%; width: 0; background: var(--bad); transition: width .2s, background .2s; }
+  #view-encrypt .meter[data-level="ok"] .mbar i { background: var(--orange); }
+  #view-encrypt .meter[data-level="strong"] .mbar i { background: var(--good); }
+  #view-encrypt .meter span { min-width: 7.5rem; color: var(--muted); }
+  #view-encrypt .callout { display: flex; gap: .6rem; margin-top: .9rem; padding: .75rem .9rem; border-radius: 12px; background: var(--orange-bg); border: 1px solid color-mix(in srgb, var(--orange) 40%, transparent); font-size: .94rem; }
+  #view-encrypt .callout.info { background: color-mix(in srgb, var(--blue) 10%, transparent); border-color: color-mix(in srgb, var(--blue) 35%, transparent); }
+  #view-encrypt .callout svg { flex: none; margin-top: .15rem; }
+  #view-encrypt .drop { display: block; text-align: center; border: 2px dashed color-mix(in srgb, var(--blue) 45%, var(--line)); border-radius: 16px; padding: 1.7rem 1rem; cursor: pointer; background: color-mix(in srgb, var(--blue) 5%, transparent); transition: background .15s, border-color .15s; }
+  #view-encrypt .drop:hover, #view-encrypt .drop.over { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 12%, transparent); }
+  #view-encrypt .drop b { display: block; font-size: 1.05rem; } #view-encrypt .drop small { color: var(--muted); } #view-encrypt .drop svg { margin-bottom: .3rem; color: var(--blue); }
+  #view-encrypt .locked-note { display: none; margin: .5rem 0 0; font-size: .92rem; color: var(--orange); font-weight: 600; }
+  #view-encrypt .estep.locked .locked-note { display: block; }
+  #view-encrypt .status { min-height: 1.3rem; margin-top: .7rem; font-weight: 600; white-space: pre-line; }
+  #view-encrypt .status.good { color: var(--good); } #view-encrypt .status.bad { color: var(--bad); }
+  #view-encrypt ul.files { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .5rem; }
+  #view-encrypt ul.files li { display: flex; align-items: center; justify-content: space-between; gap: .7rem; padding: .65rem .8rem; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  #view-encrypt ul.files .meta { min-width: 0; }
+  #view-encrypt ul.files .name { display: block; direction: ltr; text-align: start; unicode-bidi: plaintext; font-weight: 600; overflow-wrap: anywhere; }
+  #view-encrypt ul.files .size { display: block; direction: ltr; unicode-bidi: isolate; text-align: start; font-size: .85rem; color: var(--muted); }
+  #view-encrypt .empty { color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; padding: .9rem; text-align: center; }
+  #view-encrypt .actions { margin-top: .8rem; display: flex; justify-content: flex-end; }
+  #view-encrypt ol.how { margin: 0 0 .2rem; padding-inline-start: 1.3rem; } #view-encrypt ol.how li { margin: .25rem 0; padding-inline-start: .2rem; } #view-encrypt ol.how li::marker { color: var(--blue); font-weight: 700; }
+  #view-encrypt img.preview { display: block; max-width: 100%; max-height: 20rem; margin-top: .8rem; border-radius: 12px; border: 1px solid var(--line); }
+  #view-encrypt input[type=file] { max-width: 100%; }
+  #view-encrypt input[type=file]::file-selector-button { font: inherit; font-weight: 600; margin-inline-end: .7rem; padding: .45rem .8rem; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card-solid); color: var(--ink); cursor: pointer; }
+  #view-encrypt details .inner { padding-top: .8rem; }
+  #view-encrypt .efoot { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 2.5rem; padding: 1.6rem 0 2.4rem; border-top: 1px solid var(--line); }
+  [hidden] { display: none !important; }
+  @media (max-width: 30rem) { .ebrand img { width: 80px; } #view-encrypt .estep { column-gap: .75rem; padding: 1rem; } #view-encrypt .enum { width: 2.2rem; height: 2.2rem; } }
+
   /* ---------- Footer ---------- */
   footer { margin-top: 5rem; padding: 2.2rem 0 2.6rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .92rem; text-align: center; }
   footer img { width: 3rem; display: block; margin: 0 auto .6rem; }
@@ -213,13 +284,15 @@
   <div class="wrap">
     <a class="brand" href="#top"><img src="logo.webp" alt=""><span data-t="brand"></span></a>
     <div class="links">
-      <a href="#what" data-t="nav1"></a><a href="#demo" data-t="nav2"></a><a href="#start" data-t="nav3"></a><a href="#private" data-t="nav4"></a><a href="#faq" data-t="nav5"></a>
+      <a href="#what" data-t="nav1"></a><a href="#demo" data-t="nav2"></a><a href="#start" data-t="nav3"></a><a href="#encrypt" data-t="nav4"></a><a href="#faq" data-t="nav5"></a>
     </div>
+    <div class="only-enc"><a href="#top" data-t="e_home"></a></div>
     <button class="lang" id="lang" type="button"></button>
     <a class="btn primary mini" href="https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/raw/main/release/install.exe" data-t="cta_dl_s"></a>
   </div>
 </nav>
 
+<div id="view-home">
 <header class="hero" id="top">
   <div class="wrap hero-grid">
     <div>
@@ -229,7 +302,7 @@
       <div class="cta">
         <a class="btn primary" href="https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/raw/main/release/install.exe" data-t="cta_dl"></a>
         <a class="btn glass" href="#demo" data-t="cta_demo"></a>
-        <a class="btn glass" href="encrypt.html" data-t="cta_enc"></a>
+        <a class="btn glass" href="#encrypt" data-t="cta_enc"></a>
       </div>
       <ul class="trust"><li data-t="b1"></li><li data-t="b2"></li><li data-t="b3"></li></ul>
     </div>
@@ -310,7 +383,7 @@
         <h2 data-t="enc_h"></h2>
         <p data-t="enc_p"></p>
       </div>
-      <a class="btn primary" href="encrypt.html" data-t="enc_btn"></a>
+      <a class="btn primary" href="#encrypt" data-t="enc_btn"></a>
     </div>
   </section>
 
@@ -328,10 +401,105 @@
   <footer>
     <img src="logo.webp" alt="">
     <a href="https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop" data-t="ft_repo"></a>·
-    <a href="encrypt.html" data-t="ft_enc"></a>·
+    <a href="#encrypt" data-t="ft_enc"></a>·
     <a href="https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/blob/main/README.md" data-t="ft_docs"></a>
   </footer>
 </main>
+</div><!-- /view-home -->
+<div id="view-encrypt">
+<header class="hero ehero">
+  <div class="ewrap-in">
+    <div class="ebrand"><img src="logo.webp" alt="" width="112" height="112"><div><h1 data-t="e_title"></h1><p class="elead-h" data-t="e_subtitle"></p></div></div>
+    <span class="pill">🔒 <span data-t="e_privacy"></span></span>
+  </div>
+  <svg class="wave" viewBox="0 0 1440 56" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="M0 56V28C240 -6 480 -6 720 20s480 28 720 0v36z"/></svg>
+</header>
+<main class="ewrap">
+  <ol class="esteps">
+    <li class="estep" id="step1" data-done="false">
+      <span class="enum" aria-hidden="true"></span>
+      <h3 data-t="e_s1_title"></h3>
+      <div class="body">
+        <p class="elead" data-t="e_s1_desc"></p>
+        <label class="field" for="key" data-t="e_key_label"></label>
+        <div class="erow">
+          <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="keyhint">
+          <button class="btn" id="toggle" type="button" aria-pressed="false"></button>
+          <button class="btn" id="copy" type="button"></button>
+        </div>
+        <div class="erow" style="margin-top:.6rem"><button class="btn primary" id="gen" type="button"></button></div>
+        <div class="meter" id="meter" data-level="short" aria-live="polite"><div class="mbar"><i id="meter-bar"></i></div><span id="meter-text"></span></div>
+        <p class="hint" id="keyhint" data-t="e_key_hint"></p>
+        <div class="callout" role="note">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+          <span data-t-html="e_key_warn"></span>
+        </div>
+      </div>
+    </li>
+    <li class="estep locked" id="step2" data-done="false">
+      <span class="enum" aria-hidden="true"></span>
+      <h3 data-t="e_s2_title"></h3>
+      <div class="body">
+        <p class="elead" data-t="e_s2_desc"></p>
+        <div class="lockable">
+          <div class="drop" id="drop" tabindex="0" role="button">
+            <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+            <b data-t="e_drop_main"></b>
+            <small data-t-html="e_drop_sub"></small>
+          </div>
+          <input id="files" type="file" accept=".jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp" multiple hidden>
+        </div>
+        <p class="locked-note" data-t="e_drop_locked"></p>
+        <div class="status" id="enc-status" role="status" aria-live="polite"></div>
+      </div>
+    </li>
+    <li class="estep" id="step3" data-done="false">
+      <span class="enum" aria-hidden="true"></span>
+      <h3 data-t="e_s3_title"></h3>
+      <div class="body">
+        <div class="empty" id="empty" data-t="e_s3_empty"></div>
+        <ul class="files" id="enc-out"></ul>
+        <div class="actions" id="enc-actions" hidden><button class="btn accent" id="dl-all" type="button"></button></div>
+      </div>
+    </li>
+    <li class="estep" id="step4">
+      <span class="enum" aria-hidden="true"></span>
+      <h3 data-t="e_s4_title"></h3>
+      <div class="body">
+        <ol class="how">
+          <li data-t-html="e_s4_1"></li><li data-t-html="e_s4_2"></li><li data-t-html="e_s4_3"></li><li data-t-html="e_s4_4"></li>
+        </ol>
+        <div class="callout info" role="note">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <span><span data-t-html="e_s4_only"></span><br><span id="config-note"></span></span>
+        </div>
+      </div>
+    </li>
+    <li class="estep" id="step5">
+      <span class="enum" aria-hidden="true"></span>
+      <h3 data-t="e_s5_title"></h3>
+      <div class="body"><p class="elead" style="margin:0" data-t="e_s5_desc"></p></div>
+    </li>
+  </ol>
+
+  <details id="check" style="margin-top:1rem">
+    <summary data-t="e_check_title"></summary>
+    <div class="inner">
+      <p class="elead" data-t-html="e_check_desc"></p>
+      <input id="decfile" type="file" accept=".enc">
+      <div class="status" id="dec-status" role="status" aria-live="polite"></div>
+      <img class="preview" id="preview" alt="" hidden>
+    </div>
+  </details>
+
+  <h2 class="etitle" data-t="e_faq_title"></h2>
+  <details><summary data-t="e_faq1_q"></summary><p data-t="e_faq1_a"></p></details>
+  <details><summary data-t="e_faq2_q"></summary><p data-t="e_faq2_a"></p></details>
+  <details><summary data-t="e_faq3_q"></summary><p data-t="e_faq3_a"></p></details>
+  <details><summary data-t="e_faq4_q"></summary><p data-t="e_faq4_a"></p></details>
+  <p class="efoot"><span data-t-html="e_footer"></span><br><a href="#top" data-t="e_back"></a></p>
+</main>
+</div><!-- /view-encrypt -->
 
 <script>
 document.documentElement.classList.add("js");
@@ -370,7 +538,69 @@ const I18N = {
     q4: "אפשר לשנות תמונה אחרי ההתקנה?", a4: "כן. מעלים תמונה חדשה לתיקיית backgrounds, משנים את הנתיב ב-config.json, וההרצה הבאה תשתמש בה. אין צורך להתקין מחדש.",
     q5: "מסך הנעילה לא מתעדכן", a5: "עדכון מסך נעילה דורש להפעיל אותו ב-config.json, ועלול להיחסם במחשבים ארגוניים שמנהלים את המסך מרכזית. שולחן העבודה יתעדכן בכל מקרה.",
     ft_repo: "הקוד ב-GitHub", ft_enc: "הצפנת תמונות", ft_docs: "תיעוד מלא",
-    lang_btn: "English"
+    lang_btn: "English",
+    e_title: "הצפנת תמונות לרקע",
+    e_subtitle: "מצפינים את התמונות לפני ההעלאה ל-GitHub, כך שרק מי שיש לו את קוד הגישה יוכל לראות אותן.",
+    e_privacy: "הכול קורה בדפדפן שלכם. אף תמונה ואף קוד לא נשלחים לשום מקום.",
+    e_s1_title: "בחרו קוד גישה",
+    e_s1_desc: "הקוד פותח את התמונות. את אותו קוד תמסרו למי שמתקין את התוכנה.",
+    e_key_label: "קוד גישה",
+    e_btn_gen: "צור קוד חזק",
+    e_btn_copy: "העתקה",
+    e_btn_copied: "הועתק ✓",
+    e_btn_show: "הצגה",
+    e_btn_hide: "הסתרה",
+    e_key_hint: "לפחות 12 תווים. הכי קל ובטוח ללחוץ על \"צור קוד חזק\".",
+    e_key_warn: "<strong>שמרו את הקוד במקום בטוח</strong>. בלעדיו אי אפשר לשחזר את התמונות. לעולם אל תעלו אותו ל-GitHub.",
+    e_strength_short: "קצר מדי ({n}/12)",
+    e_strength_ok: "מתאים",
+    e_strength_strong: "חזק",
+    e_s2_title: "הוסיפו תמונות",
+    e_s2_desc: "ההצפנה מתבצעת כאן ועכשיו. זה לוקח שנייה או שתיים לכל תמונה.",
+    e_drop_main: "גררו לכאן תמונות, או לחצו לבחירה",
+    e_drop_sub: "קבצי <bdi>JPG</bdi>, <bdi>PNG</bdi> או <bdi>BMP</bdi>, עד <bdi>49MB</bdi> לקובץ",
+    e_drop_locked: "הזינו קוד גישה (לפחות 12 תווים) כדי להמשיך",
+    e_s3_title: "הורידו את הקבצים המוצפנים",
+    e_s3_empty: "הקבצים המוצפנים יופיעו כאן.",
+    e_btn_download: "הורדה",
+    e_btn_download_all: "הורדת הכול",
+    e_s4_title: "העלו ל-GitHub",
+    e_s4_1: "פתחו את הריפו ב-GitHub ועברו לענף הרצוי.",
+    e_s4_2: "היכנסו לתיקייה <code>backgrounds</code>.",
+    e_s4_3: "לחצו <strong><bdi>Add file ← Upload files</bdi></strong> וגררו לשם את קבצי ה-<code>.enc</code>.",
+    e_s4_4: "לחצו <strong>Commit changes</strong>.",
+    e_s4_only: "העלו רק את קבצי ה-<code>.enc</code>. אל תעלו את התמונה המקורית.",
+    e_s4_config: "ב-<code>Src/config.json</code> משאירים את <code>imagePath</code> עם השם המקורי, למשל: {example}.",
+    e_s5_title: "שלחו את הקוד",
+    e_s5_desc: "העבירו את קוד הגישה למי שמתקין, בהודעה פרטית. בהתקנה, או בהרצה הראשונה אחרי שמעלים תמונות מוצפנות, תופיע בקשה להזין אותו. זה קורה פעם אחת בלבד.",
+    e_check_title: "בדיקה (לא חובה): האם הקוד מתאים לקובץ?",
+    e_check_desc: "בחרו קובץ <code>.enc</code> ובדקו שהקוד שהזנתם למעלה פותח אותו.",
+    e_faq_title: "שאלות נפוצות",
+    e_faq1_q: "איבדתי את הקוד, מה עושים?",
+    e_faq1_a: "אי אפשר לשחזר אותו. יוצרים קוד חדש, מצפינים מחדש את התמונות, מעלים אותן ומוסרים את הקוד החדש.",
+    e_faq2_q: "מה נשאר גלוי ב-GitHub?",
+    e_faq2_a: "שמות הקבצים, הגודל ותאריך ההעלאה. רק תוכן התמונה מוצפן.",
+    e_faq3_q: "אפשר להשתמש באותו קוד לכמה תמונות?",
+    e_faq3_a: "כן, אבל מי שמחזיק בקוד פותח את כולן. מומלץ קוד נפרד לכל אירוע.",
+    e_faq4_q: "ומה עם תמונות שכבר הועלו בלי הצפנה?",
+    e_faq4_a: "הן נשארות גלויות בהיסטוריית הריפו גם אחרי שמוחקים אותן.",
+    e_footer: "<bdi>AES-256-CBC + HMAC-SHA256</bdi>, מפתח שנגזר ב-<bdi>PBKDF2</bdi> (200,000 סבבים). הדף עובד גם בלי אינטרנט.",
+    e_st_need_key: "הזינו קוד באורך 12 תווים לפחות, או לחצו על \"צור קוד חזק\".",
+    e_st_no_images: "לא נבחרו תמונות נתמכות (JPG, PNG, BMP).",
+    e_st_encrypting: "מצפין {i}/{n}: {name}",
+    e_st_done: "הוצפנו {n} קבצים. עברו לשלב הבא והורידו אותם.",
+    e_st_done_one: "הוצפן קובץ אחד. עברו לשלב הבא והורידו אותו.",
+    e_st_skipped: "לא הוצפנו (גדול מדי או שגיאה): {names}",
+    e_st_gen: "נוצר קוד חדש. העתיקו ושמרו אותו לפני שממשיכים.",
+    e_st_copy_fail: "ההעתקה נכשלה. סמנו את הקוד והעתיקו ידנית.",
+    e_dec_need_key: "הזינו קודם את קוד הגישה בשלב 1.",
+    e_dec_checking: "בודק...",
+    e_dec_ok: "הקוד נכון והקובץ תקין.",
+    e_dec_bad: "הקוד שגוי או שהקובץ פגום.",
+    e_dec_format: "זה לא קובץ מוצפן של התוכנה.",
+    e_dec_big: "הקובץ גדול מדי.",
+    e_back: "→ חזרה לדף הבית",
+    e_home: "דף הבית",
   },
   en: {
     brand: "Countdown Wallpaper",
@@ -406,7 +636,69 @@ const I18N = {
     q4: "Can I change the picture later?", a4: "Yes. Upload a new image to backgrounds, change the path in config.json, and the next run uses it. No reinstall needed.",
     q5: "The lock screen doesn't change", a5: "Lock screen updates must be enabled in config.json and can be blocked on managed work PCs. The desktop wallpaper still updates.",
     ft_repo: "Source on GitHub", ft_enc: "Encrypt images", ft_docs: "Full documentation",
-    lang_btn: "עברית"
+    lang_btn: "עברית",
+    e_title: "Encrypt wallpaper images",
+    e_subtitle: "Encrypt your images before uploading them to GitHub, so only people who have the access key can view them.",
+    e_privacy: "Everything happens in your browser. No image and no key is ever sent anywhere.",
+    e_s1_title: "Choose an access key",
+    e_s1_desc: "The key unlocks the images. You will give the same key to whoever installs the app.",
+    e_key_label: "Access key",
+    e_btn_gen: "Generate strong key",
+    e_btn_copy: "Copy",
+    e_btn_copied: "Copied ✓",
+    e_btn_show: "Show",
+    e_btn_hide: "Hide",
+    e_key_hint: "At least 12 characters. The easiest and safest way is to press \"Generate strong key\".",
+    e_key_warn: "<strong>Keep the key somewhere safe</strong>. Without it the images cannot be recovered. Never upload it to GitHub.",
+    e_strength_short: "Too short ({n}/12)",
+    e_strength_ok: "Good",
+    e_strength_strong: "Strong",
+    e_s2_title: "Add images",
+    e_s2_desc: "Encryption happens right here, right now. It takes a second or two per image.",
+    e_drop_main: "Drop images here, or click to choose",
+    e_drop_sub: "<bdi>JPG</bdi>, <bdi>PNG</bdi> or <bdi>BMP</bdi>, up to <bdi>49 MB</bdi> each",
+    e_drop_locked: "Enter an access key (at least 12 characters) to continue",
+    e_s3_title: "Download the encrypted files",
+    e_s3_empty: "The encrypted files will appear here.",
+    e_btn_download: "Download",
+    e_btn_download_all: "Download all",
+    e_s4_title: "Upload to GitHub",
+    e_s4_1: "Open the repository on GitHub and switch to the right branch.",
+    e_s4_2: "Open the <code>backgrounds</code> folder.",
+    e_s4_3: "Click <strong>Add file → Upload files</strong> and drop the <code>.enc</code> files there.",
+    e_s4_4: "Click <strong>Commit changes</strong>.",
+    e_s4_only: "Upload only the <code>.enc</code> files. Never upload the original image.",
+    e_s4_config: "In <code>Src/config.json</code> keep <code>imagePath</code> as the original name, for example: {example}.",
+    e_s5_title: "Send the key",
+    e_s5_desc: "Give the access key to whoever installs the app, in a private message. During installation, or on the first run after encrypted images are uploaded, the app asks for it. This happens only once.",
+    e_check_title: "Check (optional): does the key fit a file?",
+    e_check_desc: "Choose an <code>.enc</code> file and confirm that the key you entered above opens it.",
+    e_faq_title: "Frequently asked questions",
+    e_faq1_q: "I lost the key. What now?",
+    e_faq1_a: "It cannot be recovered. Create a new key, re-encrypt the images, upload them and hand out the new key.",
+    e_faq2_q: "What stays visible on GitHub?",
+    e_faq2_a: "File names, sizes and upload dates. Only the content of the image is encrypted.",
+    e_faq3_q: "Can I use one key for several images?",
+    e_faq3_a: "Yes, but anyone with the key opens all of them. Use a separate key per event.",
+    e_faq4_q: "What about images already uploaded without encryption?",
+    e_faq4_a: "They stay visible in the repository history even after you delete them.",
+    e_footer: "<bdi>AES-256-CBC + HMAC-SHA256</bdi>, key derived with <bdi>PBKDF2</bdi> (200,000 rounds). This page also works offline.",
+    e_st_need_key: "Enter a key of at least 12 characters, or press \"Generate strong key\".",
+    e_st_no_images: "No supported images selected (JPG, PNG, BMP).",
+    e_st_encrypting: "Encrypting {i}/{n}: {name}",
+    e_st_done: "Encrypted {n} files. Continue to the next step and download them.",
+    e_st_done_one: "Encrypted 1 file. Continue to the next step and download it.",
+    e_st_skipped: "Not encrypted (too large or error): {names}",
+    e_st_gen: "New key created. Copy and save it before you continue.",
+    e_st_copy_fail: "Copy failed. Select the key and copy it manually.",
+    e_dec_need_key: "Enter the access key in step 1 first.",
+    e_dec_checking: "Checking...",
+    e_dec_ok: "The key is correct and the file is intact.",
+    e_dec_bad: "Wrong key or damaged file.",
+    e_dec_format: "This is not a file encrypted by this tool.",
+    e_dec_big: "File too large.",
+    e_back: "← Back to home",
+    e_home: "Home",
   }
 };
 
@@ -421,6 +713,8 @@ function applyLang() {
   document.querySelectorAll("[data-t-html]").forEach(e => e.innerHTML = t(e.dataset.tHtml)); // trusted static strings
   $("lang").textContent = t("lang_btn");
   buildChips();
+  encApplyLang();
+  setTitle();
 }
 $("lang").addEventListener("click", () => { lang = lang === "he" ? "en" : "he"; applyLang(); });
 
@@ -478,8 +772,280 @@ function markChapter() {
 }
 vid.addEventListener("timeupdate", markChapter);
 
+/* ================= Encryption screen ================= */
+// <crypto>
+// Format "WPE1" - keep in sync with Src/Modules/Crypto.psm1 and Src/install.ps1.
+//   "WPE1" | salt(16) | iv(16) | AES-256-CBC ciphertext | HMAC-SHA256 tag(32) over everything before it
+// Keys: PBKDF2-HMAC-SHA256(password UTF-8, salt, 200000) -> 64 bytes = AES key(32) + HMAC key(32).
+const WPE_MAGIC = new Uint8Array([0x57, 0x50, 0x45, 0x31]);
+const WPE_ITERATIONS = 200000;
+const WPE_HEADER = 4 + 16 + 16;
+const WPE_TAG = 32;
+
+function wpeNormalizeKey(key) {
+  return String(key).trim().normalize("NFC");
+}
+
+async function wpeDeriveKeys(key, salt, usage) {
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(wpeNormalizeKey(key)), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: WPE_ITERATIONS }, material, 512));
+  const aes = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-CBC", false, usage.aes);
+  const mac = await crypto.subtle.importKey("raw", bits.slice(32), { name: "HMAC", hash: "SHA-256" }, false, usage.mac);
+  return { aes, mac };
+}
+
+async function wpeEncrypt(plain, key) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(16));
+  const keys = await wpeDeriveKeys(key, salt, { aes: ["encrypt"], mac: ["sign"] });
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-CBC", iv }, keys.aes, plain));
+  const out = new Uint8Array(WPE_HEADER + cipher.length + WPE_TAG);
+  out.set(WPE_MAGIC, 0);
+  out.set(salt, 4);
+  out.set(iv, 20);
+  out.set(cipher, WPE_HEADER);
+  const tag = new Uint8Array(await crypto.subtle.sign("HMAC", keys.mac, out.subarray(0, WPE_HEADER + cipher.length)));
+  out.set(tag, WPE_HEADER + cipher.length);
+  return out;
+}
+
+// Returns the plain bytes, or throws an Error whose message is "format" or "key".
+async function wpeDecrypt(data, key) {
+  if (data.length < WPE_HEADER + 16 + WPE_TAG || (data.length - WPE_HEADER - WPE_TAG) % 16 !== 0) throw new Error("format");
+  for (let i = 0; i < 4; i++) if (data[i] !== WPE_MAGIC[i]) throw new Error("format");
+  const salt = data.slice(4, 20);
+  const iv = data.slice(20, 36);
+  const keys = await wpeDeriveKeys(key, salt, { aes: ["decrypt"], mac: ["verify"] });
+  const end = data.length - WPE_TAG;
+  const ok = await crypto.subtle.verify("HMAC", keys.mac, data.slice(end), data.subarray(0, end));
+  if (!ok) throw new Error("key");
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-CBC", iv }, keys.aes, data.subarray(WPE_HEADER, end)));
+}
+// </crypto>
+
+const MIN_KEY = 12;
+const MAX_BYTES = 49 * 1024 * 1024; // the app refuses downloads above 50 MB
+let results = [];          // { name, size, url }
+let keyShown = false;
+let copied = false;
+let downloaded = false;
+
+function et(key, params) {
+  let s = t("e_" + key);
+  if (params) for (const [k, v] of Object.entries(params)) s = s.split("{" + k + "}").join(v);
+  return s;
+}
+
+// Status lines remember their message so a language switch can re-render them.
+function setStatus(el, key, params, kind) {
+  el._msg = key ? { key, params, kind } : null;
+  renderStatus(el);
+}
+function renderStatus(el) {
+  const m = el._msg;
+  el.textContent = m ? et(m.key, m.params) : "";
+  el.className = "status" + (m && m.kind ? " " + m.kind : "");
+}
+
+function keyLength() { return wpeNormalizeKey($("key").value).length; }
+function keyOk() { return keyLength() >= MIN_KEY; }
+
+function updateKeyUi() {
+  const n = keyLength();
+  const level = n >= 20 ? "strong" : n >= MIN_KEY ? "ok" : "short";
+  $("meter").dataset.level = level;
+  $("meter-bar").style.width = Math.min(100, Math.round((n / 20) * 100)) + "%";
+  $("meter-text").textContent = level === "short" ? et("strength_short", { n }) : et(level === "strong" ? "strength_strong" : "strength_ok");
+  $("step1").dataset.done = String(level !== "short");
+  $("step2").classList.toggle("locked", level === "short");
+  $("drop").setAttribute("aria-disabled", String(level === "short"));
+  $("drop").tabIndex = level === "short" ? -1 : 0;
+  $("toggle").textContent = et(keyShown ? "btn_hide" : "btn_show");
+  $("toggle").setAttribute("aria-pressed", String(keyShown));
+  $("copy").textContent = et(copied ? "btn_copied" : "btn_copy");
+  $("gen").textContent = et("btn_gen");
+}
+
+
+function encApplyLang() {
+  $("drop").setAttribute("aria-label", et("drop_main"));
+  document.querySelectorAll("#view-encrypt .status").forEach(renderStatus);
+  updateKeyUi();
+  renderResults();
+}
+
+// ----- Key -----
+$("key").addEventListener("input", updateKeyUi);
+$("toggle").addEventListener("click", () => { keyShown = !keyShown; $("key").type = keyShown ? "text" : "password"; updateKeyUi(); });
+
+function generateKey() {
+  // 20 characters from a 32-symbol alphabet (no 0, O, 1, I look-alikes) = 100 bits.
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(20));
+  let out = "";
+  for (let i = 0; i < 20; i++) {
+    out += alphabet[bytes[i] & 31]; // 256 is a multiple of 32, so no modulo bias
+    if (i % 5 === 4 && i < 19) out += "-";
+  }
+  return out;
+}
+$("gen").addEventListener("click", () => {
+  $("key").value = generateKey();
+  keyShown = true; $("key").type = "text";
+  updateKeyUi();
+  setStatus($("enc-status"), "st_gen", null, "");
+});
+$("copy").addEventListener("click", async () => {
+  if (!$("key").value) return;
+  try {
+    await navigator.clipboard.writeText($("key").value);
+    copied = true; updateKeyUi();
+    setTimeout(() => { copied = false; updateKeyUi(); }, 1800);
+  } catch {
+    $("key").select();
+    setStatus($("enc-status"), "st_copy_fail", null, "bad");
+  }
+});
+
+// ----- Encrypt -----
+const drop = $("drop");
+const openPicker = () => { if (keyOk()) $("files").click(); };
+drop.addEventListener("click", openPicker);
+drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPicker(); } });
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); if (keyOk()) drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => { if (keyOk()) encryptFiles([...e.dataTransfer.files]); });
+$("files").addEventListener("change", (e) => { encryptFiles([...e.target.files]); e.target.value = ""; });
+
+function formatSize(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.ceil(n / 1024) + " KB"; }
+
+function renderResults() {
+  const list = $("enc-out");
+  list.textContent = "";
+  for (const r of results) {
+    const li = document.createElement("li");
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = r.name + ".enc";
+    const size = document.createElement("span");
+    size.className = "size";
+    size.textContent = formatSize(r.size);
+    meta.append(name, size);
+    const a = document.createElement("a");
+    a.className = "btn small primary dl";
+    a.href = r.url;
+    a.download = r.name + ".enc";
+    a.textContent = et("btn_download");
+    li.append(meta, a);
+    list.append(li);
+  }
+  $("empty").hidden = results.length > 0;
+  $("enc-actions").hidden = results.length < 2;
+  $("dl-all").textContent = et("btn_download_all");
+  $("step2").dataset.done = String(results.length > 0);
+  $("step3").dataset.done = String(downloaded && results.length > 0);
+  const example = results.length ? "backgrounds/" + results[0].name : "backgrounds/1.jpg";
+  $("config-note").innerHTML = et("s4_config", { example: "<code>" + example.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])) + "</code>" });
+}
+
+async function encryptFiles(files) {
+  const status = $("enc-status");
+  if (!keyOk()) { setStatus(status, "st_need_key", null, "bad"); $("key").focus(); return; }
+  const key = wpeNormalizeKey($("key").value);
+
+  const images = files.filter((f) => /\.(jpe?g|png|bmp)$/i.test(f.name));
+  if (!images.length) { setStatus(status, "st_no_images", null, "bad"); return; }
+
+  results.splice(0).forEach((r) => URL.revokeObjectURL(r.url));
+  downloaded = false;
+  renderResults();
+
+  const skipped = [];
+  let index = 0;
+  for (const file of images) {
+    index++;
+    if (file.size > MAX_BYTES) { skipped.push(file.name); continue; }
+    setStatus(status, "st_encrypting", { i: index, n: images.length, name: file.name }, "");
+    try {
+      const encrypted = await wpeEncrypt(new Uint8Array(await file.arrayBuffer()), key);
+      const url = URL.createObjectURL(new Blob([encrypted], { type: "application/octet-stream" }));
+      results.push({ name: file.name, size: encrypted.length, url });
+      renderResults();
+    } catch (err) {
+      skipped.push(file.name);
+    }
+  }
+
+  if (results.length) {
+    setStatus(status, results.length === 1 ? "st_done_one" : "st_done", { n: results.length }, "good");
+    $("step3").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+  } else {
+    setStatus(status, "st_skipped", { names: skipped.join(", ") }, "bad");
+  }
+  if (results.length && skipped.length) {
+    status.textContent += "\n" + et("st_skipped", { names: skipped.join(", ") });
+    status._msg = null;
+  }
+}
+
+$("enc-out").addEventListener("click", (e) => { if (e.target.closest("a.dl")) { downloaded = true; $("step3").dataset.done = "true"; } });
+
+$("dl-all").addEventListener("click", async () => {
+  for (const a of document.querySelectorAll("#enc-out a.dl")) {
+    a.click();
+    await new Promise((r) => setTimeout(r, 300)); // browsers drop rapid-fire downloads
+  }
+});
+
+// ----- Check (decrypt for verification only) -----
+let previewUrl = null;
+$("decfile").addEventListener("change", async (e) => {
+  const status = $("dec-status");
+  const img = $("preview");
+  const file = e.target.files[0];
+  img.hidden = true;
+  if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+  if (!file) { setStatus(status, null); return; }
+
+  if (!keyOk()) { setStatus(status, "dec_need_key", null, "bad"); e.target.value = ""; return; }
+  if (file.size > MAX_BYTES + 1024) { setStatus(status, "dec_big", null, "bad"); return; }
+
+  setStatus(status, "dec_checking", null, "");
+  try {
+    const plain = await wpeDecrypt(new Uint8Array(await file.arrayBuffer()), wpeNormalizeKey($("key").value));
+    const type = /\.png\.enc$/i.test(file.name) ? "image/png" : /\.bmp\.enc$/i.test(file.name) ? "image/bmp" : "image/jpeg";
+    previewUrl = URL.createObjectURL(new Blob([plain], { type }));
+    img.src = previewUrl;
+    img.hidden = false;
+    setStatus(status, "dec_ok", null, "good");
+  } catch (err) {
+    setStatus(status, err.message === "format" ? "dec_format" : "dec_bad", null, "bad");
+  }
+});
+
+
+/* ---------- Router: two screens, one page. "#encrypt" shows the encryption screen ---------- */
+const HOME_TITLE = document.title;
+let lastEnc = document.documentElement.classList.contains("is-enc");
+function setTitle() { document.title = lastEnc ? et("title") + " · " + t("brand") : HOME_TITLE; }
+function route() {
+  const h = location.hash, enc = h === "#encrypt";
+  const switched = enc !== lastEnc;
+  lastEnc = enc;
+  document.documentElement.classList.toggle("is-enc", enc);
+  setTitle();
+  if (!switched) return;
+  if (enc) scrollTo(0, 0);
+  else { const el = h.length > 1 && document.getElementById(h.slice(1)); if (el) el.scrollIntoView(); else scrollTo(0, 0); }
+}
+addEventListener("hashchange", route);
+
 applyLang();
 paintNum();
+route();
 </script>
 </body>
 </html>
