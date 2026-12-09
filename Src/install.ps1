@@ -77,11 +77,12 @@ function Save-Download([string]$Url, [string]$Path) {
 }
 
 function Read-PackageConfig([string]$Zip) {
-    # The archive holds a single "<repository>-<branch>" folder.
+    # The archive holds a single "<repository>-<branch>" folder. Some ZIP tools separate
+    # folders with \ instead of /.
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
     try {
-        $entry = $archive.Entries | Where-Object FullName -Match '^[^/]+/Src/config\.json$' | Select-Object -First 1
+        $entry = $archive.Entries | Where-Object FullName -Match '^[^/\\]+[/\\]Src[/\\]config\.json$' | Select-Object -First 1
         if (-not $entry) { throw 'The download has no Src/config.json.' }
         $reader = [IO.StreamReader]::new($entry.Open())
         try { return $reader.ReadToEnd() | ConvertFrom-Json }

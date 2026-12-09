@@ -135,7 +135,7 @@ function Save-Screenshot($Window, [string]$Name) {
 # --- Checks ---------------------------------------------------------------------------
 
 function Test-Installed([bool]$LockScreen) {
-    $logs = Get-ChildItem "$AppDir\logs" -Filter *.log | Get-Content -Raw -Encoding UTF8
+    $logs = Get-ChildItem "$AppDir\logs" -Filter *.log -ErrorAction SilentlyContinue | Get-Content -Raw -Encoding UTF8
     Test-That 'install.ps1 logged success' { (Get-Log $InstallLog) -match 'Installed\.' }
     Test-That 'the task runs daily and at logon' { (Get-ScheduledTask -TaskName $TaskName).Triggers.Count -eq 2 }
     Test-That 'the first run set the desktop wallpaper' { $logs -match 'Desktop wallpaper set' }
@@ -216,10 +216,13 @@ Show-Log $InstallLog
 Test-That 'install.exe -Silent exited with 0' { $exitCode -eq 0 }
 Test-Installed $false
 
-$config = Get-Content "$AppDir\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
-$config.wallpaper.targetDate = (Get-Date).AddDays(-1).ToString('yyyy-MM-dd')
-$config | ConvertTo-Json -Depth 5 | Set-Content "$AppDir\Src\config.json" -Encoding UTF8
-Start-ScheduledTask -TaskName $TaskName
+try {
+    $config = Get-Content "$AppDir\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+    $config.wallpaper.targetDate = (Get-Date).AddDays(-1).ToString('yyyy-MM-dd')
+    $config | ConvertTo-Json -Depth 5 | Set-Content "$AppDir\Src\config.json" -Encoding UTF8
+    Start-ScheduledTask -TaskName $TaskName
+}
+catch { Write-Host "  $_" }
 $deadline = (Get-Date).AddSeconds(120)
 while ((Get-Log $UninstallLog) -notmatch 'Uninstalled\.|Could not' -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
 Start-Sleep -Seconds 3
