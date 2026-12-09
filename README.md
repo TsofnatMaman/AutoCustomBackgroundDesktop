@@ -1,5 +1,7 @@
 # Daily Countdown Wallpaper for Windows
 
+🌐 Landing page & guided tour: <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/>
+
 Automatically sets your Windows desktop wallpaper to a base image with a **countdown text** rendered on top, updating daily until a target date. The app runs silently in the background via Windows Task Scheduler.
 
 ---
