@@ -183,6 +183,7 @@
 <header class="hero">
   <div class="hero-inner">
     <div class="lang"><button id="lang" type="button"></button></div>
+    <a href="./" id="home" style="position:absolute;inset-block-start:1rem;inset-inline-end:1rem;color:#fff;text-decoration:none;font-size:.9rem;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:.3rem .9rem"></a>
     <div class="brand">
       <div class="logo-art" data-w="256" data-h="256"><canvas class="logo-canvas" width="256" height="256"></canvas><svg viewBox="0 0 720 719" aria-hidden="true" focusable="false"><g><g transform="rotate(2.70)"><text id="hero-num" class="num-text" x="541.3" y="542.7" text-anchor="middle" font-size="218.7" textLength="222.1" lengthAdjust="spacingAndGlyphs">10</text></g><g transform="rotate(-5.60)"><text id="hero-label" x="484.9" y="682.4" text-anchor="middle" font-size="74.7" textLength="175.0" lengthAdjust="spacingAndGlyphs">DAYS</text></g></g></svg></div>
       <div>
@@ -550,6 +551,7 @@ function applyLang() {
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("[data-i18n-html]").forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
   $("lang").textContent = t("lang_btn");
+  $("home").textContent = lang === "he" ? "→ דף הבית" : "← Home";
   $("lang").lang = lang === "he" ? "en" : "he";
   $("drop").setAttribute("aria-label", t("drop_main"));
   document.querySelectorAll(".status").forEach(renderStatus);

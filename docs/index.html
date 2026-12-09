@@ -3,91 +3,138 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ספירה לאחור על הרקע · Countdown Wallpaper for Windows</title>
-<meta name="description" content="רקע שולחן עבודה ומסך נעילה שמתעדכנים כל יום עם ספירה לאחור לאירוע שלכם. חינם, שקט, ואפשר להסתיר את התמונות בהצפנה.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231463e6'/%3E%3Ctext x='32' y='43' font-size='34' font-weight='900' font-family='Arial' text-anchor='middle' fill='white'%3E10%3C/text%3E%3C/svg%3E">
+<meta name="description" content="רקע שולחן עבודה ומסך נעילה שמתעדכנים כל יום ומראים כמה ימים נשארו עד האירוע שלכם. חינם, שקט, ואפשר להסתיר את התמונות בהצפנה.">
+<meta name="theme-color" content="#0a1d4d">
+<link rel="icon" type="image/webp" href="logo.webp">
 <style>
+  /* Palette taken from the logo: Windows blue, calendar orange, sunrise yellow, mountain purple/pink, navy outline */
   :root {
-    --bg: #f3f6fc; --card: #ffffff; --ink: #0e1a3b; --muted: #55627f; --line: #d9e1f0;
-    --blue: #1463e6; --blue-d: #0d4fc0; --on-blue: #ffffff; --orange: #e8590c;
-    --good: #12783b; --good-bg: #e7f6ed; --code-bg: #0e1a3b; --code-ink: #dbe6ff;
-    --shadow: 0 1px 2px rgba(14,26,59,.06), 0 10px 30px rgba(14,26,59,.08);
-    --radius: 18px;
+    --navy: #08193f; --navy-2: #0b2a6b; --blue: #1463e6; --sky: #3aa0ff;
+    --orange: #ff6a13; --orange-d: #e8590c; --sun: #ffb81c; --purple: #7b3fe4; --pink: #ff4f8b;
+    --sunrise: linear-gradient(100deg, #1463e6 0%, #7b3fe4 38%, #ff4f8b 68%, #ff6a13 88%, #ffb81c 100%);
+    --bg: #f4f7fd; --card: rgba(255,255,255,.78); --card-solid: #fff; --ink: #0e1a3b; --muted: #55627f; --line: rgba(20,60,140,.14);
+    --link: #1463e6; --code-bg: #0a1535; --code-ink: #dbe6ff;
+    --shadow: 0 1px 2px rgba(14,26,59,.06), 0 14px 40px rgba(20,60,140,.12);
+    --glow-a: rgba(20,99,230,.18); --glow-b: rgba(255,106,19,.16);
+    --radius: 22px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0a1226; --card: #121c3a; --ink: #e9efff; --muted: #a2b2d8; --line: #25335a;
-      --blue: #5b95ff; --blue-d: #7ba9ff; --on-blue: #06122e; --orange: #ff9a52;
-      --good: #5fd48b; --good-bg: #11291d; --code-bg: #070d1d; --code-ink: #cfe0ff;
-      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.4);
+      --bg: #070f24; --card: rgba(18,30,66,.62); --card-solid: #101c3f; --ink: #eaf0ff; --muted: #a6b5da; --line: rgba(130,170,255,.16);
+      --link: #7ab0ff; --code-bg: #050b1c; --code-ink: #cfe0ff;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 14px 40px rgba(0,0,0,.45);
+      --glow-a: rgba(20,99,230,.28); --glow-b: rgba(255,106,19,.14);
     }
   }
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", "Heebo", "Arial Hebrew", Arial, sans-serif; }
-  a { color: var(--blue); }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", "Heebo", "Arial Hebrew", Arial, sans-serif; overflow-x: hidden; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(48rem 30rem at 85% 8%, var(--glow-a), transparent 65%), radial-gradient(40rem 28rem at 5% 55%, var(--glow-b), transparent 65%); }
+  a { color: var(--link); }
   code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; direction: ltr; unicode-bidi: isolate; }
-  code { font-size: .9em; background: color-mix(in srgb, var(--blue) 12%, transparent); padding: .1em .4em; border-radius: .35em; }
-  .wrap { max-width: 62rem; margin: 0 auto; padding: 0 1.1rem; }
-  section { padding: 3.2rem 0 0; }
-  h2 { font-size: clamp(1.4rem, 4vw, 1.9rem); line-height: 1.25; margin: 0 0 .5rem; letter-spacing: -.01em; }
-  .sub { margin: 0 0 1.6rem; color: var(--muted); max-width: 40rem; }
+  .wrap { max-width: 66rem; margin: 0 auto; padding: 0 1.2rem; }
+  section { padding: 4.5rem 0 0; }
+  h2 { font-size: clamp(1.6rem, 4.4vw, 2.3rem); line-height: 1.2; margin: 0 0 .6rem; letter-spacing: -.02em; }
+  .eyebrow { display: inline-block; font-size: .8rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; background: var(--sunrise); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: .5rem; }
+  .sub { margin: 0 0 2rem; color: var(--muted); max-width: 40rem; font-size: 1.05rem; }
+  .grad { background: var(--sunrise); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  /* ---------- Reveal on scroll ---------- */
+  .js .rv { opacity: 0; transform: translateY(26px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0s); }
+  .js .rv.in { opacity: 1; transform: none; }
 
   /* ---------- Buttons ---------- */
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; padding: .8rem 1.3rem; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); text-decoration: none; font: inherit; font-weight: 700; cursor: pointer; transition: transform .08s, background .15s, border-color .15s; }
-  .btn:hover { border-color: var(--blue); }
-  .btn:active { transform: translateY(1px); }
-  .btn.primary { background: var(--orange); border-color: var(--orange); color: #fff; }
-  .btn.primary:hover { filter: brightness(1.08); }
-  .btn.ghost { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.4); color: #fff; }
-  .btn.ghost:hover { background: rgba(255,255,255,.24); border-color: #fff; }
-  :is(button, a, summary):focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 65%, transparent); outline-offset: 2px; }
+  .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .55rem; padding: .85rem 1.4rem; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card-solid); color: var(--ink); text-decoration: none; font: inherit; font-weight: 700; cursor: pointer; transition: transform .15s, box-shadow .2s, border-color .2s, background .2s; }
+  .btn:hover { transform: translateY(-2px); border-color: var(--blue); }
+  .btn:active { transform: translateY(0); }
+  .btn.primary { border: 0; color: #fff; background: linear-gradient(135deg, #ff8a2b, #ff6a13 45%, #ff4f8b 130%); box-shadow: 0 10px 28px rgba(255,106,19,.45); }
+  .btn.primary:hover { box-shadow: 0 14px 34px rgba(255,106,19,.6); }
+  .btn.glass { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.34); color: #fff; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .btn.glass:hover { background: rgba(255,255,255,.22); border-color: #fff; }
+  :is(button, a, summary):focus-visible { outline: 3px solid color-mix(in srgb, var(--sky) 75%, transparent); outline-offset: 2px; }
 
-  /* ---------- Top bar + Hero ---------- */
-  .hero { color: #fff; background:
-      radial-gradient(60rem 24rem at 100% -20%, rgba(255,106,19,.55), transparent 60%),
-      radial-gradient(50rem 26rem at 0% 120%, rgba(123,63,228,.55), transparent 60%),
-      linear-gradient(135deg, #0b2a6b 0%, #1463e6 100%); overflow: hidden; }
-  .bar { display: flex; justify-content: space-between; align-items: center; padding-top: 1rem; }
-  .bar .name { font-weight: 800; letter-spacing: -.01em; display: flex; align-items: center; gap: .55rem; }
-  .bar .name i { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 9px; background: #fff; color: #0b2a6b; font-style: normal; font-weight: 900; font-size: .9rem; }
-  .bar button { background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: .3rem .9rem; font: inherit; font-size: .9rem; cursor: pointer; }
-  .bar button:hover { background: rgba(255,255,255,.26); }
-  .hero-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 2rem; align-items: center; padding: 2.6rem 0 4rem; }
-  .hero h1 { font-size: clamp(1.9rem, 5.4vw, 3rem); line-height: 1.12; margin: 0 0 .9rem; letter-spacing: -.02em; }
-  .hero h1 em { font-style: normal; color: #ffc27a; }
-  .hero p.lead { margin: 0 0 1.5rem; font-size: 1.1rem; opacity: .94; max-width: 32rem; }
-  .cta { display: flex; flex-wrap: wrap; gap: .7rem; }
-  .badges { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.3rem; padding: 0; list-style: none; }
-  .badges li { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28); border-radius: 999px; padding: .25rem .8rem; font-size: .88rem; }
+  /* ---------- Nav ---------- */
+  .progress { position: fixed; inset-block-start: 0; inset-inline: 0; height: 3px; z-index: 30; background: var(--sunrise); transform-origin: 100% 50%; transform: scaleX(0); pointer-events: none; }
+  [dir="ltr"] .progress { transform-origin: 0 50%; }
+  nav { position: sticky; top: 0; z-index: 20; background: rgba(8,25,63,.55); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border-bottom: 1px solid rgba(255,255,255,.1); }
+  nav .wrap { display: flex; align-items: center; gap: 1rem; height: 3.7rem; }
+  .brand { display: flex; align-items: center; gap: .6rem; color: #fff; font-weight: 800; text-decoration: none; letter-spacing: -.01em; }
+  .brand img { width: 2.3rem; height: 2.3rem; filter: drop-shadow(0 3px 6px rgba(0,0,0,.4)); }
+  .links { display: flex; gap: .2rem; margin-inline-start: auto; }
+  .links a { color: rgba(255,255,255,.85); text-decoration: none; font-size: .93rem; font-weight: 600; padding: .35rem .75rem; border-radius: 999px; transition: background .2s, color .2s; }
+  .links a:hover { background: rgba(255,255,255,.14); color: #fff; }
+  nav .lang { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: .3rem .9rem; font: inherit; font-size: .88rem; cursor: pointer; }
+  nav .lang:hover { background: rgba(255,255,255,.22); }
+  nav .mini { padding: .45rem 1rem; border-radius: 999px; font-size: .9rem; }
 
-  /* ---------- Wallpaper mock ---------- */
-  .screen { position: relative; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; border: 6px solid #0a0f1f; box-shadow: 0 20px 50px rgba(0,0,0,.45);
-    background: radial-gradient(circle at 25% 20%, #ffb36b 0, transparent 38%), radial-gradient(circle at 80% 80%, #7b3fe4 0, transparent 45%), linear-gradient(160deg, #123a8f, #0a1d4d); }
-  .screen .txt { position: absolute; inset-inline: 0; bottom: 18%; text-align: center; }
-  .screen .txt > span { display: inline-block; background: rgba(0,0,0,.42); padding: .25em .8em; border-radius: .45em; color: #fff; font-weight: 800; font-size: clamp(.95rem, 2.4vw, 1.5rem); text-shadow: 0 2px 6px rgba(0,0,0,.6); direction: rtl; }
-  .screen .txt b { display: inline-block; min-width: 1.6ch; text-align: center; color: #ffc27a; }
-  .screen .task { position: absolute; inset-inline: 0; bottom: 0; height: 9%; background: rgba(8,12,28,.75); display: flex; gap: 5px; align-items: center; padding: 0 8px; }
-  .screen .task i { width: 8%; height: 56%; border-radius: 3px; background: rgba(255,255,255,.28); }
-  .screen .ico { position: absolute; inset-inline-start: 5%; top: 7%; display: grid; gap: 12%; }
-  .screen .ico i { display: block; width: 7vmin; max-width: 34px; aspect-ratio: 1; border-radius: 7px; background: rgba(255,255,255,.35); margin-bottom: 14px; }
-  .stand { height: 10px; width: 36%; margin: 0 auto; background: #0a0f1f; border-radius: 0 0 8px 8px; }
+  /* ---------- Hero ---------- */
+  .hero { position: relative; margin-top: -3.7rem; padding-top: 3.7rem; color: #fff; overflow: hidden; isolation: isolate;
+    background: radial-gradient(60rem 28rem at 78% 20%, rgba(123,63,228,.55), transparent 62%), radial-gradient(46rem 26rem at 100% 100%, rgba(255,106,19,.5), transparent 60%), radial-gradient(40rem 24rem at 0% 0%, rgba(20,99,230,.6), transparent 60%), linear-gradient(160deg, #06143a, #0b2a6b 70%, #12388a); }
+  .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .5; background-image: linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px); background-size: 46px 46px; mask-image: radial-gradient(ellipse at 60% 40%, #000 20%, transparent 75%); -webkit-mask-image: radial-gradient(ellipse at 60% 40%, #000 20%, transparent 75%); }
+  .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 1.5rem; align-items: center; padding: 3.5rem 0 5.5rem; }
+  .pill { display: inline-flex; align-items: center; gap: .5rem; font-size: .85rem; font-weight: 700; padding: .3rem .9rem; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); margin-bottom: 1.1rem; }
+  .pill i { width: .5rem; height: .5rem; border-radius: 50%; background: var(--sun); box-shadow: 0 0 0 0 rgba(255,184,28,.7); animation: ping 2s infinite; }
+  @keyframes ping { 70% { box-shadow: 0 0 0 .6rem rgba(255,184,28,0); } 100% { box-shadow: 0 0 0 0 rgba(255,184,28,0); } }
+  .hero h1 { font-size: clamp(2.1rem, 6vw, 3.7rem); line-height: 1.08; margin: 0 0 1rem; letter-spacing: -.03em; font-weight: 900; }
+  .hero h1 em { font-style: normal; background: linear-gradient(100deg, #ffb81c, #ff6a13 55%, #ff4f8b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p.lead { margin: 0 0 1.8rem; font-size: 1.15rem; opacity: .92; max-width: 33rem; }
+  .cta { display: flex; flex-wrap: wrap; gap: .75rem; }
+  .trust { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; margin: 1.6rem 0 0; padding: 0; list-style: none; font-size: .92rem; opacity: .9; }
+  .trust li::before { content: "✓"; margin-inline-end: .4rem; color: var(--sun); font-weight: 900; }
 
-  /* ---------- Cards / features ---------- */
-  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.3rem; }
-  .card .ic { width: 2.7rem; height: 2.7rem; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--blue) 14%, transparent); color: var(--blue); margin-bottom: .7rem; }
-  .card h3 { margin: 0 0 .3rem; font-size: 1.1rem; }
-  .card p { margin: 0; color: var(--muted); }
+  .stagebox { position: relative; display: grid; place-items: center; perspective: 1000px; min-height: 22rem; }
+  .halo { position: absolute; width: 78%; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(from 0deg, #1463e6, #7b3fe4, #ff4f8b, #ff6a13, #ffb81c, #1463e6); filter: blur(60px); opacity: .55; animation: spinhalo 18s linear infinite; }
+  @keyframes spinhalo { to { transform: rotate(360deg); } }
+  .logo3d { position: relative; width: min(100%, 25rem); transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .15s ease-out; transform-style: preserve-3d; }
+  .float { animation: float 6s ease-in-out infinite; }
+  @keyframes float { 50% { transform: translateY(-14px) rotate(-1deg); } }
+  .logo-art { position: relative; aspect-ratio: 720 / 719; filter: drop-shadow(0 30px 40px rgba(0,0,0,.45)); }
+  .logo-art img, .logo-art svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .logo-art svg text { font-family: "Arial Black", "Segoe UI Black", "Helvetica Neue", Arial, sans-serif; font-weight: 900; fill: #121212; }
+  .chip { position: absolute; display: flex; align-items: center; gap: .5rem; padding: .5rem .9rem; border-radius: 14px; font-size: .85rem; font-weight: 700; color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,.3); animation: bob 5s ease-in-out infinite; white-space: nowrap; }
+  .chip.c1 { top: 6%; inset-inline-start: -2%; } .chip.c2 { bottom: 14%; inset-inline-end: -4%; animation-delay: -1.6s; } .chip.c3 { bottom: -2%; inset-inline-end: 38%; animation-delay: -3s; }
+  @keyframes bob { 50% { transform: translateY(-9px); } }
+
+  .wave { position: absolute; bottom: -1px; inset-inline: 0; width: 100%; height: 56px; color: var(--bg); }
+
+  /* ---------- Stats ---------- */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; margin-top: -2.6rem; position: relative; z-index: 2; }
+  .stat { text-align: center; padding: 1.1rem .8rem; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .stat b { display: block; font-size: 1.7rem; font-weight: 900; letter-spacing: -.02em; background: var(--sunrise); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .stat span { color: var(--muted); font-size: .9rem; }
+
+  /* ---------- Bento ---------- */
+  .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; }
+  .tile { position: relative; padding: 1.5rem; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .tile::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; background: radial-gradient(18rem circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--sky) 22%, transparent), transparent 65%); }
+  .tile:hover::after { opacity: 1; }
+  .tile.w6 { grid-column: span 6; } .tile.w2 { grid-column: span 2; }
+  .tile .ic { width: 3rem; height: 3rem; border-radius: 14px; display: grid; place-items: center; color: #fff; margin-bottom: .9rem; background: linear-gradient(135deg, var(--blue), var(--purple)); box-shadow: 0 8px 20px rgba(20,99,230,.35); }
+  .tile.f2 .ic { background: linear-gradient(135deg, var(--orange), var(--pink)); box-shadow: 0 8px 20px rgba(255,106,19,.35); }
+  .tile.f3 .ic { background: linear-gradient(135deg, var(--sun), var(--orange)); box-shadow: 0 8px 20px rgba(255,184,28,.35); }
+  .tile h3 { margin: 0 0 .3rem; font-size: 1.15rem; }
+  .tile p { margin: 0; color: var(--muted); }
+
+  /* ---------- Wallpaper mock (scene echoes the logo artwork) ---------- */
+  .screen { position: relative; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; border: 5px solid #0a1535; background: #0a1d4d; box-shadow: 0 24px 50px rgba(8,25,63,.4); }
+  .screen > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .screen .txt { position: absolute; inset-inline: 0; bottom: 17%; text-align: center; }
+  .screen .txt > span { display: inline-block; background: rgba(0,0,0,.42); padding: .22em .75em; border-radius: .45em; color: #fff; font-weight: 800; font-size: clamp(.9rem, 2.3vw, 1.45rem); text-shadow: 0 2px 6px rgba(0,0,0,.6); direction: rtl; }
+  .screen .txt b { display: inline-block; min-width: 1.6ch; text-align: center; color: var(--sun); }
+  .screen .task { position: absolute; inset-inline: 0; bottom: 0; height: 9%; background: rgba(8,12,28,.78); display: flex; gap: 5px; align-items: center; padding: 0 8px; }
+  .screen .task i { width: 7%; height: 56%; border-radius: 3px; background: rgba(255,255,255,.28); }
+  .demo-tile { display: grid; grid-template-columns: 1.15fr 1fr; gap: 1.6rem; align-items: center; }
 
   /* ---------- Demo player ---------- */
-  .player { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
-  .stage { position: relative; aspect-ratio: 16 / 8.5; background: linear-gradient(160deg, #0b1636, #14285c); color: #fff; overflow: hidden; direction: ltr; }
-  .scene { position: absolute; inset: 0; display: grid; place-items: center; padding: 4%; opacity: 0; visibility: hidden; transform: scale(.97); transition: opacity .4s, transform .4s, visibility .4s; }
+  .player { border-radius: 26px; overflow: hidden; background: linear-gradient(var(--card-solid), var(--card-solid)) padding-box, var(--sunrise) border-box; border: 2px solid transparent; box-shadow: var(--shadow), 0 30px 70px rgba(20,99,230,.18); }
+  .stage { position: relative; aspect-ratio: 16 / 8.5; color: #fff; overflow: hidden; direction: ltr;
+    background: radial-gradient(30rem 16rem at 80% 10%, rgba(123,63,228,.6), transparent 60%), radial-gradient(26rem 14rem at 10% 100%, rgba(255,106,19,.45), transparent 60%), linear-gradient(160deg, #07163d, #12388a); }
+  .scene { position: absolute; inset: 0; display: grid; place-items: center; padding: 4%; opacity: 0; visibility: hidden; transform: scale(.96) translateY(8px); transition: opacity .45s, transform .45s, visibility .45s; }
   .scene.on { opacity: 1; visibility: visible; transform: none; }
-  .win { width: min(34rem, 94%); background: #f6f8fd; color: #0e1a3b; border-radius: 12px; box-shadow: 0 18px 40px rgba(0,0,0,.45); overflow: hidden; font-size: clamp(.62rem, 1.7vw, .95rem); }
+  .win { width: min(34rem, 94%); background: #f6f8fd; color: #0e1a3b; border-radius: 12px; box-shadow: 0 24px 50px rgba(0,0,0,.5); overflow: hidden; font-size: clamp(.62rem, 1.7vw, .95rem); }
   .win .tb { background: #dfe6f5; padding: .45em .8em; display: flex; gap: .4em; align-items: center; font-weight: 700; }
   .win .tb i { width: .7em; height: .7em; border-radius: 50%; background: #ff6159; display: inline-block; }
   .win .tb i:nth-child(2) { background: #ffbd2e; } .win .tb i:nth-child(3) { background: #28c940; }
@@ -98,9 +145,8 @@
   @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(31,136,61,.6);} 50% { box-shadow: 0 0 0 .7em rgba(31,136,61,0);} }
   .file { display: flex; gap: .6em; align-items: center; background: #fff; border: 1px solid #d3dbee; border-radius: .5em; padding: .45em .8em; }
   .scene.on .file { animation: slide .6s both; }
-  .scene.on .file:nth-child(2) { animation-delay: .5s; }
   @keyframes slide { from { opacity: 0; transform: translateY(1em);} to { opacity: 1; transform: none; } }
-  .code { background: var(--code-bg); color: var(--code-ink); border-radius: .6em; padding: .8em 1em; line-height: 1.6; white-space: pre; overflow: hidden; }
+  .code { background: #0a1535; color: #dbe6ff; border-radius: .6em; padding: .8em 1em; line-height: 1.6; white-space: pre; overflow: hidden; }
   .code .k { color: #ffc27a; } .code .s { color: #8ee0a7; }
   .caret { display: inline-block; width: .5em; height: 1.1em; background: #ffc27a; vertical-align: text-bottom; animation: blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
@@ -111,108 +157,172 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes ok { to { border-color: #1f883d; background: #1f883d; } }
   .dlg { width: min(24rem, 90%); }
-  .progress { height: .6em; background: #dbe3f5; border-radius: 99px; overflow: hidden; }
-  .progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #1463e6, #7b3fe4); }
-  .scene.on .progress i { animation: fill 3.2s .5s ease-out forwards; }
+  .progress-b { height: .6em; background: #dbe3f5; border-radius: 99px; overflow: hidden; }
+  .progress-b i { display: block; height: 100%; width: 0; background: var(--sunrise); }
+  .scene.on .progress-b i { animation: fill 3.2s .5s ease-out forwards; }
   @keyframes fill { to { width: 100%; } }
   .done-msg { color: #12783b; font-weight: 800; opacity: 0; }
   .scene.on .done-msg { animation: slide .5s 3.7s both; }
-  .scene .screen { width: min(26rem, 92%); border-width: 5px; }
-  .caption { position: absolute; inset-inline: 0; bottom: 0; padding: .7rem 1rem; background: linear-gradient(transparent, rgba(0,0,0,.65)); text-align: center; font-weight: 700; direction: inherit; }
-  .controls { display: flex; align-items: center; gap: .8rem; padding: .8rem 1rem; border-top: 1px solid var(--line); }
-  .controls .play { width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 0; background: var(--blue); color: var(--on-blue); cursor: pointer; display: grid; place-items: center; flex: none; }
-  .track { flex: 1; height: .5rem; background: var(--line); border-radius: 99px; overflow: hidden; direction: ltr; }
-  .track i { display: block; height: 100%; width: 0; background: var(--blue); }
-  .chips { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0 1rem 1rem; }
-  .chips button { font: inherit; font-size: .88rem; background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: .25rem .8rem; cursor: pointer; }
-  .chips button[aria-current="true"] { background: var(--blue); border-color: var(--blue); color: var(--on-blue); font-weight: 700; }
+  .scene .screen { width: min(26rem, 92%); }
+  .caption { position: absolute; inset-inline: 0; bottom: 0; padding: 1.4rem 1rem .7rem; background: linear-gradient(transparent, rgba(3,8,24,.8)); text-align: center; font-weight: 700; }
+  .controls { display: flex; align-items: center; gap: .9rem; padding: .9rem 1.1rem; }
+  .controls .play { width: 2.7rem; height: 2.7rem; border-radius: 50%; border: 0; background: var(--sunrise); color: #fff; cursor: pointer; display: grid; place-items: center; flex: none; box-shadow: 0 6px 16px rgba(123,63,228,.4); transition: transform .15s; }
+  .controls .play:hover { transform: scale(1.08); }
+  .track { flex: 1; height: .45rem; background: var(--line); border-radius: 99px; overflow: hidden; direction: ltr; }
+  .track i { display: block; height: 100%; width: 0; background: var(--sunrise); border-radius: 99px; }
+  .chips { display: flex; flex-wrap: wrap; gap: .45rem; padding: 0 1.1rem 1.1rem; }
+  .chips button { font: inherit; font-size: .88rem; background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: .3rem .9rem; cursor: pointer; transition: all .2s; }
+  .chips button:hover { color: var(--ink); border-color: var(--blue); }
+  .chips button[aria-current="true"] { background: var(--sunrise); border-color: transparent; color: #fff; font-weight: 700; }
 
-  /* ---------- Steps ---------- */
-  ol.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; display: grid; gap: .9rem; }
-  ol.steps li { counter-increment: s; display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: start; }
-  ol.steps li::before { content: counter(s); width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--blue); color: var(--on-blue); }
-  ol.steps h3 { margin: .1rem 0 .15rem; font-size: 1.08rem; }
+  /* ---------- Steps timeline ---------- */
+  ol.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; position: relative; display: grid; gap: 1rem; }
+  ol.steps::before { content: ""; position: absolute; inset-block: 1.4rem; inset-inline-start: 1.35rem; width: 3px; border-radius: 3px; background: var(--sunrise); opacity: .55; }
+  ol.steps li { counter-increment: s; position: relative; display: grid; grid-template-columns: 2.8rem 1fr; gap: 1.1rem; align-items: start; }
+  ol.steps li::before { content: counter(s); z-index: 1; width: 2.8rem; height: 2.8rem; border-radius: 50%; display: grid; place-items: center; font-weight: 900; color: #fff; background: linear-gradient(135deg, var(--blue), var(--purple)); box-shadow: 0 0 0 5px var(--bg), 0 8px 20px rgba(20,99,230,.4); }
+  ol.steps li:nth-child(even)::before { background: linear-gradient(135deg, var(--orange), var(--pink)); box-shadow: 0 0 0 5px var(--bg), 0 8px 20px rgba(255,106,19,.4); }
+  ol.steps .box { padding: 1rem 1.3rem; border-radius: 18px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  ol.steps h3 { margin: 0 0 .15rem; font-size: 1.08rem; }
   ol.steps p { margin: 0; color: var(--muted); }
-  pre.cfg { background: var(--code-bg); color: var(--code-ink); border-radius: 14px; padding: 1rem 1.2rem; overflow-x: auto; margin: 1rem 0 0; font-size: .88rem; line-height: 1.6; text-align: left; }
+  pre.cfg { background: var(--code-bg); color: var(--code-ink); border-radius: 18px; padding: 1.1rem 1.3rem; overflow-x: auto; margin: 1.4rem 0 0; font-size: .88rem; line-height: 1.7; text-align: left; border: 1px solid var(--line); box-shadow: var(--shadow); }
+  pre.cfg .c { color: #7d8fbe; } pre.cfg .k { color: #ffb86b; } pre.cfg .s { color: #8ee0a7; }
 
   /* ---------- Encryption band ---------- */
-  .band { background: linear-gradient(135deg, #0b2a6b, #1463e6); color: #fff; border-radius: 24px; padding: 2rem 1.6rem; display: grid; grid-template-columns: 1fr auto; gap: 1.4rem; align-items: center; box-shadow: var(--shadow); }
-  .band h2 { margin-bottom: .4rem; }
-  .band p { margin: 0; opacity: .93; max-width: 36rem; }
+  .band { position: relative; overflow: hidden; border-radius: 30px; padding: 2.6rem 2rem; color: #fff; display: grid; grid-template-columns: 1fr auto; gap: 1.6rem; align-items: center; isolation: isolate;
+    background: radial-gradient(30rem 16rem at 100% 0%, rgba(255,79,139,.55), transparent 60%), radial-gradient(30rem 16rem at 0% 100%, rgba(255,106,19,.5), transparent 60%), linear-gradient(135deg, #0b2a6b, #4a2bb8); box-shadow: 0 30px 70px rgba(75,43,184,.35); }
+  .band h2 { margin-bottom: .5rem; }
+  .band p { margin: 0; opacity: .94; max-width: 36rem; }
+  .band .eyebrow { background: none; color: #ffd58a; -webkit-text-fill-color: #ffd58a; }
+  .band .lock { position: absolute; inset-inline-end: -1.5rem; top: -2rem; width: 13rem; opacity: .12; z-index: -1; transform: rotate(14deg); }
 
   /* ---------- FAQ ---------- */
-  details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: .9rem 1.1rem; margin-bottom: .6rem; }
-  summary { cursor: pointer; font-weight: 700; }
-  details p { margin: .6rem 0 0; color: var(--muted); }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 1rem 1.2rem; margin-bottom: .7rem; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: border-color .2s, box-shadow .2s; }
+  details[open] { border-color: color-mix(in srgb, var(--blue) 55%, transparent); box-shadow: var(--shadow); }
+  summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; font-size: 1.4rem; line-height: 1; color: var(--orange); transition: transform .25s; }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { margin: .7rem 0 0; color: var(--muted); }
 
-  footer { margin-top: 3.5rem; padding: 2rem 0 2.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .92rem; text-align: center; }
-  footer a { margin: 0 .5rem; }
+  /* ---------- Footer ---------- */
+  footer { margin-top: 5rem; padding: 2.2rem 0 2.6rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .92rem; text-align: center; }
+  footer img { width: 3rem; display: block; margin: 0 auto .6rem; }
+  footer a { margin: 0 .6rem; }
 
-  @media (max-width: 760px) {
-    .hero-grid { grid-template-columns: 1fr; padding-bottom: 3rem; }
-    .band { grid-template-columns: 1fr; }
-    .stage { aspect-ratio: 4 / 3.4; }
+  @media (max-width: 480px) { .brand span { display: none; } }
+  @media (max-width: 820px) {
+    .links { display: none; } nav .lang { margin-inline-start: auto; }
+    .hero-grid { grid-template-columns: 1fr; padding-bottom: 4.5rem; }
+    .stagebox { min-height: 0; order: -1; } .logo3d { width: min(70%, 18rem); }
+    .chip.c1 { inset-inline-start: 0; } .chip.c2 { inset-inline-end: 0; } .chip.c3 { display: none; }
+    .tile.w2 { grid-column: span 6; }
+    .demo-tile { grid-template-columns: 1fr; }
+    .band { grid-template-columns: 1fr; padding: 2rem 1.4rem; }
+    .stage { aspect-ratio: 4 / 3.6; }
   }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
+    .js .rv { opacity: 1; transform: none; }
+  }
 </style>
 </head>
 <body>
+<div class="progress" id="prog-page"></div>
 
-<header class="hero">
+<!-- Shared scenic artwork (sunrise, mountains, Windows tiles) in the logo's colours -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b6bff"/><stop offset=".45" stop-color="#ff7aa8"/><stop offset="1" stop-color="#ff9a3c"/></linearGradient>
+    <linearGradient id="m1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b3fe4"/><stop offset="1" stop-color="#ff4f8b"/></linearGradient>
+    <linearGradient id="m2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3aa0ff"/><stop offset="1" stop-color="#0b2a6b"/></linearGradient>
+    <radialGradient id="sunG"><stop offset="0" stop-color="#ffd24a"/><stop offset="1" stop-color="#ff9a1c"/></radialGradient>
+    <symbol id="scene" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice">
+      <rect width="160" height="100" fill="url(#sky)"/>
+      <circle cx="104" cy="34" r="16" fill="url(#sunG)"/>
+      <polygon points="70,100 112,42 160,100" fill="url(#m1)"/>
+      <polygon points="0,100 0,64 44,32 96,100" fill="url(#m2)"/>
+      <polygon points="0,100 0,82 36,70 70,100" fill="#1463e6" opacity=".85"/>
+      <g fill="#1463e6" stroke="#0b2a6b" stroke-width=".4"><rect x="14" y="10" width="14" height="14" rx="2"/><rect x="30" y="10" width="14" height="14" rx="2"/><rect x="14" y="26" width="14" height="14" rx="2"/><rect x="30" y="26" width="14" height="14" rx="2"/></g>
+    </symbol>
+  </defs>
+</svg>
+
+<nav>
   <div class="wrap">
-    <div class="bar">
-      <div class="name"><i>10</i><span data-t="brand"></span></div>
-      <button id="lang" type="button"></button>
+    <a class="brand" href="#top"><img src="logo.webp" alt=""><span data-t="brand"></span></a>
+    <div class="links">
+      <a href="#what" data-t="nav1"></a><a href="#demo" data-t="nav2"></a><a href="#start" data-t="nav3"></a><a href="#private" data-t="nav4"></a><a href="#faq" data-t="nav5"></a>
     </div>
-    <div class="hero-grid">
-      <div>
-        <h1 data-t-html="h1"></h1>
-        <p class="lead" data-t="lead"></p>
-        <div class="cta">
-          <a class="btn primary" href="https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/raw/main/release/install.exe" data-t="cta_dl"></a>
-          <a class="btn ghost" href="#demo" data-t="cta_demo"></a>
-          <a class="btn ghost" href="encrypt.html" data-t="cta_enc"></a>
-        </div>
-        <ul class="badges">
-          <li data-t="b1"></li><li data-t="b2"></li><li data-t="b3"></li>
-        </ul>
+    <button class="lang" id="lang" type="button"></button>
+    <a class="btn primary mini" href="https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/raw/main/release/install.exe" data-t="cta_dl_s"></a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="pill"><i></i><span data-t="pill" dir="auto"></span></span>
+      <h1 data-t-html="h1"></h1>
+      <p class="lead" data-t="lead"></p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/raw/main/release/install.exe" data-t="cta_dl"></a>
+        <a class="btn glass" href="#demo" data-t="cta_demo"></a>
+        <a class="btn glass" href="encrypt.html" data-t="cta_enc"></a>
       </div>
-      <div aria-hidden="true">
-        <div class="screen">
-          <div class="ico"><i></i><i></i><i></i></div>
-          <div class="txt"><span><span data-t="wp_pre"></span> <b id="live">10</b> <span data-t="wp_post"></span></span></div>
-          <div class="task"><i></i><i></i><i></i></div>
+      <ul class="trust"><li data-t="b1"></li><li data-t="b2"></li><li data-t="b3"></li></ul>
+    </div>
+    <div class="stagebox" id="stagebox" aria-hidden="true">
+      <div class="halo"></div>
+      <div class="logo3d" id="logo3d">
+        <div class="float">
+          <div class="logo-art">
+            <img src="logo.webp" alt="" width="720" height="719" fetchpriority="high">
+            <svg viewBox="0 0 720 719" focusable="false"><g transform="rotate(2.70)"><text id="cal-num" x="541.3" y="542.7" text-anchor="middle" font-size="218.7" textLength="222.1" lengthAdjust="spacingAndGlyphs">10</text></g><g transform="rotate(-5.60)"><text x="484.9" y="682.4" text-anchor="middle" font-size="74.7" textLength="175.0" lengthAdjust="spacingAndGlyphs">DAYS</text></g></svg>
+          </div>
         </div>
-        <div class="stand"></div>
       </div>
+      <div class="chip c1">🌙 <span data-t="chip1"></span></div>
+      <div class="chip c2">🖥️ <span data-t="chip2"></span></div>
+      <div class="chip c3">🔒 <span data-t="chip3"></span></div>
     </div>
   </div>
+  <svg class="wave" viewBox="0 0 1440 56" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="M0 56V28C240 -6 480 -6 720 20s480 28 720 0v36z"/></svg>
 </header>
 
 <main class="wrap">
+  <div class="stats">
+    <div class="stat rv"><b data-t="st1_b"></b><span data-t="st1"></span></div>
+    <div class="stat rv" style="--d:.08s"><b data-t="st2_b"></b><span data-t="st2"></span></div>
+    <div class="stat rv" style="--d:.16s"><b data-t="st3_b"></b><span data-t="st3"></span></div>
+    <div class="stat rv" style="--d:.24s"><b>AES-256</b><span data-t="st4"></span></div>
+  </div>
 
   <section id="what">
-    <h2 data-t="what_h"></h2>
-    <p class="sub" data-t="what_p"></p>
-    <div class="grid3">
-      <div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></div><h3 data-t="f1_h"></h3><p data-t="f1_p"></p></div>
-      <div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3 data-t="f2_h"></h3><p data-t="f2_p"></p></div>
-      <div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></div><h3 data-t="f3_h"></h3><p data-t="f3_p"></p></div>
-      <div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><h3 data-t="f4_h"></h3><p data-t="f4_p"></p></div>
+    <div class="rv"><span class="eyebrow" data-t="what_e"></span><h2 data-t="what_h"></h2><p class="sub" data-t="what_p"></p></div>
+    <div class="bento">
+      <div class="tile w6 demo-tile rv">
+        <div class="screen" aria-hidden="true">
+          <svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><use href="#scene"/></svg>
+          <div class="txt"><span><span data-t="wp_pre"></span> <b class="tick">10</b> <span data-t="wp_post"></span></span></div>
+          <div class="task"><i></i><i></i><i></i></div>
+        </div>
+        <div><h3 class="grad" style="font-size:1.5rem;margin:0 0 .4rem" data-t="mock_h"></h3><p style="margin:0;color:var(--muted)" data-t="mock_p"></p></div>
+      </div>
+      <div class="tile w2 f1 rv"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></div><h3 data-t="f1_h"></h3><p data-t="f1_p"></p></div>
+      <div class="tile w2 f2 rv" style="--d:.08s"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3 data-t="f2_h"></h3><p data-t="f2_p"></p></div>
+      <div class="tile w2 f3 rv" style="--d:.16s"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></div><h3 data-t="f3_h"></h3><p data-t="f3_p"></p></div>
     </div>
   </section>
 
   <section id="demo">
-    <h2 data-t="demo_h"></h2>
-    <p class="sub" data-t="demo_p"></p>
-    <div class="player">
+    <div class="rv"><span class="eyebrow" data-t="demo_e"></span><h2 data-t="demo_h"></h2><p class="sub" data-t="demo_p"></p></div>
+    <div class="player rv">
       <div class="stage" id="stage" role="img" aria-live="polite">
-        <!-- 1 fork -->
         <div class="scene">
           <div class="win"><div class="tb"><i></i><i></i><i></i><span>github.com / AutoCustomBackgroundDesktop</span></div>
             <div class="bd"><div style="font-weight:800">AutoCustomBackgroundDesktop</div><div class="gh pulse">⑂ Fork</div><div style="opacity:.65">Public repository · Windows · PowerShell</div></div></div>
         </div>
-        <!-- 2 image + config -->
         <div class="scene">
           <div class="win"><div class="tb"><i></i><i></i><i></i><span>backgrounds/ · Src/config.json</span></div>
             <div class="bd"><div class="file">🖼️ backgrounds/<b>my-photo.jpg</b></div>
@@ -220,21 +330,18 @@
 <span class="k">"targetDate"</span>: <span class="s">"2026-12-31"</span>,
 <span class="k">"text"</span>: <span class="s">"...עוד {days} ימים"</span><span class="caret"></span></div></div></div>
         </div>
-        <!-- 3 actions -->
         <div class="scene">
           <div class="win"><div class="tb"><i></i><i></i><i></i><span>GitHub · Actions</span></div>
             <div class="bd"><div class="job"><span class="st"></span>Auto Update Config and Install</div><div class="job"><span class="st"></span>Build EXE → release/install.exe</div></div></div>
         </div>
-        <!-- 4 install -->
         <div class="scene">
           <div class="win dlg"><div class="tb"><i></i><i></i><i></i><span>install.exe</span></div>
-            <div class="bd"><div style="font-weight:800" id="inst-t"></div><div class="progress"><i></i></div><div class="done-msg" id="inst-d"></div></div></div>
+            <div class="bd"><div style="font-weight:800" id="inst-t"></div><div class="progress-b"><i></i></div><div class="done-msg" id="inst-d"></div></div></div>
         </div>
-        <!-- 5 result -->
         <div class="scene">
-          <div class="screen"><div class="ico"><i></i><i></i></div><div class="txt"><span><span data-t="wp_pre"></span> <b class="tick">10</b> <span data-t="wp_post"></span></span></div><div class="task"><i></i><i></i><i></i></div></div>
+          <div class="screen"><svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><use href="#scene"/></svg><div class="txt"><span><span data-t="wp_pre"></span> <b class="tick">10</b> <span data-t="wp_post"></span></span></div><div class="task"><i></i><i></i><i></i></div></div>
         </div>
-        <div class="caption" id="cap" style="direction:inherit"></div>
+        <div class="caption" id="cap"></div>
       </div>
       <div class="controls">
         <button class="play" id="play" type="button" aria-label="Play / Pause"></button>
@@ -245,26 +352,27 @@
   </section>
 
   <section id="start">
-    <h2 data-t="steps_h"></h2>
-    <p class="sub" data-t="steps_p"></p>
+    <div class="rv"><span class="eyebrow" data-t="steps_e"></span><h2 data-t="steps_h"></h2><p class="sub" data-t="steps_p"></p></div>
     <ol class="steps">
-      <li><div><h3 data-t="s1_h"></h3><p data-t="s1_p"></p></div></li>
-      <li><div><h3 data-t="s2_h"></h3><p data-t="s2_p"></p></div></li>
-      <li><div><h3 data-t="s3_h"></h3><p data-t="s3_p"></p></div></li>
-      <li><div><h3 data-t="s4_h"></h3><p data-t="s4_p"></p></div></li>
-      <li><div><h3 data-t="s5_h"></h3><p data-t="s5_p"></p></div></li>
+      <li class="rv"><div class="box"><h3 data-t="s1_h"></h3><p data-t="s1_p"></p></div></li>
+      <li class="rv"><div class="box"><h3 data-t="s2_h"></h3><p data-t="s2_p"></p></div></li>
+      <li class="rv"><div class="box"><h3 data-t="s3_h"></h3><p data-t="s3_p"></p></div></li>
+      <li class="rv"><div class="box"><h3 data-t="s4_h"></h3><p data-t="s4_p"></p></div></li>
+      <li class="rv"><div class="box"><h3 data-t="s5_h"></h3><p data-t="s5_p"></p></div></li>
     </ol>
-    <pre class="cfg">"wallpaper": {
-  "targetDate": "2026-12-31",        // YYYY-MM-DD
-  "text": "...עוד {days} ימים",      // {days} = days left
-  "time": "00:30",                   // daily update time
-  "targets": { "desktop": true, "lockScreen": false }
+    <pre class="cfg rv"><span class="k">"wallpaper"</span>: {
+  <span class="k">"targetDate"</span>: <span class="s">"2026-12-31"</span>,   <span class="c">// YYYY-MM-DD</span>
+  <span class="k">"text"</span>: <span class="s">"...עוד {days} ימים"</span>,  <span class="c">// {days} = days left</span>
+  <span class="k">"time"</span>: <span class="s">"00:30"</span>,              <span class="c">// daily update time</span>
+  <span class="k">"targets"</span>: { <span class="k">"desktop"</span>: true, <span class="k">"lockScreen"</span>: false }
 }</pre>
   </section>
 
   <section id="private">
-    <div class="band">
+    <div class="band rv">
+      <svg class="lock" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
       <div>
+        <span class="eyebrow" data-t="enc_e"></span>
         <h2 data-t="enc_h"></h2>
         <p data-t="enc_p"></p>
       </div>
@@ -273,15 +381,18 @@
   </section>
 
   <section id="faq">
-    <h2 data-t="faq_h"></h2>
-    <details><summary data-t="q1"></summary><p data-t="a1"></p></details>
-    <details><summary data-t="q2"></summary><p data-t="a2"></p></details>
-    <details><summary data-t="q3"></summary><p data-t="a3"></p></details>
-    <details><summary data-t="q4"></summary><p data-t="a4"></p></details>
-    <details><summary data-t="q5"></summary><p data-t="a5"></p></details>
+    <div class="rv"><span class="eyebrow" data-t="faq_e"></span><h2 data-t="faq_h"></h2></div>
+    <div style="margin-top:1.4rem">
+      <details class="rv"><summary data-t="q1"></summary><p data-t="a1"></p></details>
+      <details class="rv"><summary data-t="q2"></summary><p data-t="a2"></p></details>
+      <details class="rv"><summary data-t="q3"></summary><p data-t="a3"></p></details>
+      <details class="rv"><summary data-t="q4"></summary><p data-t="a4"></p></details>
+      <details class="rv"><summary data-t="q5"></summary><p data-t="a5"></p></details>
+    </div>
   </section>
 
   <footer>
+    <img src="logo.webp" alt="">
     <a href="https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop" data-t="ft_repo"></a>·
     <a href="encrypt.html" data-t="ft_enc"></a>·
     <a href="https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/blob/main/README.md" data-t="ft_docs"></a>
@@ -289,36 +400,41 @@
 </main>
 
 <script>
+document.documentElement.classList.add("js");
 const I18N = {
   he: {
     brand: "ספירה לאחור על הרקע",
-    h1: "הרקע שלכם סופר <em>לאחור</em> במקומכם",
-    lead: "כלי חינמי ל-Windows שמעדכן כל יום את רקע שולחן העבודה (ומסך הנעילה) בתמונה שבחרתם, עם כמה ימים נשארו עד האירוע שלכם.",
-    cta_dl: "הורדת install.exe", cta_demo: "ראו איך זה עובד", cta_enc: "הצפנת תמונות",
+    nav1: "מה זה", nav2: "הדרכה", nav3: "התחלה", nav4: "הצפנה", nav5: "שאלות",
+    pill: "חינם · קוד פתוח · ל-Windows",
+    h1: "הרקע שלכם מראה כמה ימים <em>נשארו</em>",
+    lead: "בוחרים תמונה ותאריך, מתקינים פעם אחת, ובכל יום שולחן העבודה (ומסך הנעילה) מתעדכן לבד עם הספירה לאחור לאירוע שלכם.",
+    cta_dl: "הורדת install.exe", cta_dl_s: "הורדה", cta_demo: "ראו איך זה עובד", cta_enc: "הצפנת תמונות",
     b1: "חינם", b2: "רץ בשקט ברקע", b3: "אפשר להסתיר תמונות",
+    chip1: "מתעדכן כל לילה", chip2: "שולחן עבודה + מסך נעילה", chip3: "הצפנה בדפדפן",
+    st1_b: "5 דקות", st1: "להתקנה ראשונה", st2_b: "חינם", st2: "בלי מנוי ובלי פרסומות", st3_b: "2 יעדים", st3: "שולחן עבודה ומסך נעילה", st4: "הצפנת תמונות",
     wp_pre: "...עוד", wp_post: "ימים",
-    what_h: "מה זה בעצם?", what_p: "בוחרים תמונה ותאריך יעד, מתקינים פעם אחת, וזהו. בכל יום הרקע מתרענן לבד עם המספר הנכון. חתונה, מבחן, טיול, חג – כל מה שסופרים לקראתו.",
-    f1_h: "תמונה שלכם, מספר שלנו", f1_p: "הטקסט נכתב מעל התמונה עם צל ורקע שקוף למחצה, כדי שיהיה קריא על כל תמונה.",
+    what_e: "הכלי", what_h: "מה זה בעצם?", what_p: "חתונה, מבחן, טיול, חג: כל מה שסופרים לקראתו. את התמונה בוחרים אתם, והמספר מתעדכן לבד.",
+    mock_h: "כל יום מספר אחר, אותה תמונה אהובה", mock_p: "הטקסט נכתב מעל התמונה עם צל ורקע שקוף למחצה, כדי שיהיה קריא על כל תמונה. אפשר לערוך את הנוסח, ולהשתמש ב-{days} במקום שבו יופיע המספר.",
+    f1_h: "גם מסך הנעילה", f1_p: "בוחרים אם לעדכן את שולחן העבודה, את מסך הנעילה, או את שניהם.",
     f2_h: "מתעדכן אוטומטית", f2_p: "משימה מתוזמנת של Windows רצה כל לילה ובכל כניסה למחשב. גם אם המחשב היה כבוי, היא תשלים בהפעלה הבאה.",
     f3_h: "שליטה מרחוק", f3_p: "משנים תמונה, תאריך או טקסט ב-GitHub, וכל מי שהתקין מקבל את העדכון בהרצה הבאה, בלי להתקין שוב.",
-    f4_h: "פרטיות בהצפנה", f4_p: "הריפו יכול להישאר ציבורי והתמונות מוצפנות בדפדפן. רק מי שיש לו קוד יראה אותן.",
-    demo_h: "הדרכה בסרטון קצר", demo_p: "מדריך מונפש בן חמש תחנות, מהורדת הכלי ועד הרקע המוכן. אפשר לעצור, לדלג ולחזור.",
-    sc1: "1 · עושים Fork לריפו", sc2: "2 · מעלים תמונה ומעדכנים תאריך", sc3: "3 · ממתינים שה-Actions יסתיימו", sc4: "4 · מתקינים עם install.exe", sc5: "5 · הרקע מתעדכן כל יום",
+    demo_e: "הדרכה", demo_h: "הדרכה קצרה, מהתחלה ועד הרקע המוכן", demo_p: "מדריך מונפש בן חמש תחנות. אפשר לעצור, לדלג ולחזור.",
+    sc1: "1 · Fork", sc2: "2 · תמונה ותאריך", sc3: "3 · Actions", sc4: "4 · התקנה", sc5: "5 · עדכון יומי",
     cap1: "מעתיקים את הריפו אל החשבון שלכם בלחיצה על Fork",
     cap2: "מעלים תמונה לתיקיית backgrounds וקובעים תאריך וטקסט ב-config.json",
     cap3: "GitHub מעדכן את ההגדרות ובונה את קובץ ההתקנה לבד",
     cap4: "מורידים ומריצים את install.exe. זה הקובץ היחיד שצריך לשלוח למי שמתקין",
     cap5: "בכל יום הרקע מתעדכן עם מספר הימים שנשארו",
     inst_t: "מתקין...", inst_d: "✓ ההתקנה הושלמה",
-    steps_h: "להתחיל תוך כמה דקות", steps_p: "חמישה צעדים, ורק בפעם הראשונה.",
+    steps_e: "מתחילים", steps_h: "להתחיל תוך כמה דקות", steps_p: "חמישה צעדים, ורק בפעם הראשונה.",
     s1_h: "יוצרים עותק של הריפו (Fork)", s1_p: "נכנסים לעמוד הפרויקט ב-GitHub ולוחצים על Fork, ואז פותחים ענף חדש.",
     s2_h: "מעלים תמונה", s2_p: "מוסיפים את התמונה לתיקיית backgrounds. רוצים שהיא לא תהיה גלויה? ראו את הצפנת התמונות למטה.",
     s3_h: "מגדירים תאריך וטקסט", s3_p: "בקובץ Src/config.json קובעים את תאריך היעד, את הטקסט ואת שם התמונה, ובוחרים אם לעדכן שולחן עבודה, מסך נעילה, או שניהם.",
     s4_h: "ממתינים ל-Actions", s4_p: "בכרטיסייה Actions של GitHub מחכים ששני התהליכים (Auto Update Config and Install ו-Build EXE) יסתיימו.",
     s5_h: "מורידים ומתקינים", s5_p: "מורידים את release/install.exe ומריצים. מי שרוצה להתקין למישהו אחר שולח לו את הקובץ הזה בלבד.",
-    enc_h: "רוצים שהתמונות יישארו פרטיות?", enc_p: "דף ההצפנה מצפין את התמונות כאן בדפדפן, לפני ההעלאה. שום דבר לא נשלח לשום מקום, ורק מי שמקבל את הקוד יכול לפענח. כך אפשר להשאיר את הריפו ציבורי והתמונה תהיה הפתעה.",
+    enc_e: "פרטיות", enc_h: "רוצים שהתמונות יישארו פרטיות?", enc_p: "דף ההצפנה מצפין את התמונות כאן בדפדפן, לפני ההעלאה. שום דבר לא נשלח לשום מקום, ורק מי שמקבל את הקוד יכול לפענח. כך אפשר להשאיר את הריפו ציבורי והתמונה תהיה הפתעה.",
     enc_btn: "לדף ההצפנה ←",
-    faq_h: "שאלות נפוצות",
+    faq_e: "עזרה", faq_h: "שאלות נפוצות",
     q1: "האנטי-וירוס חוסם את ההתקנה", a1: "הקובץ נבנה אוטומטית מהקוד הפתוח בריפו, וייתכן שחלק מהאנטי-וירוסים יסמנו קבצי exe לא חתומים. אפשר להשבית אותו לזמן ההתקנה, או לקרוא את הקוד ב-GitHub לפני כן.",
     q2: "איך מסירים?", a2: "מריצים את uninstall.exe מאותו משתמש Windows. הוא מנקה את הרקע, מסיר את המשימה המתוזמנת ומוחק את תיקיית ההתקנה. כשהספירה מגיעה לאפס מוצגת תזכורת להסיר.",
     q3: "מתי הרקע מתעדכן?", a3: "כל לילה ב-00:30 (אפשר לשנות ב-config.json) ובכל כניסה של המשתמש למחשב. אם המחשב היה כבוי, העדכון יתבצע ברגע שיופעל.",
@@ -329,33 +445,37 @@ const I18N = {
   },
   en: {
     brand: "Countdown Wallpaper",
-    h1: "Your wallpaper counts <em>down</em> for you",
-    lead: "A free Windows tool that refreshes your desktop (and lock screen) every day with a picture you choose and the number of days left until your event.",
-    cta_dl: "Download install.exe", cta_demo: "See how it works", cta_enc: "Encrypt images",
+    nav1: "Overview", nav2: "Tour", nav3: "Start", nav4: "Encryption", nav5: "FAQ",
+    pill: "Free · Open source · for Windows",
+    h1: "Your wallpaper shows how many days are <em>left</em>",
+    lead: "Pick a picture and a date, install once, and every day your desktop (and lock screen) updates itself with the countdown to your event.",
+    cta_dl: "Download install.exe", cta_dl_s: "Download", cta_demo: "See how it works", cta_enc: "Encrypt images",
     b1: "Free", b2: "Runs silently", b3: "Images can be hidden",
+    chip1: "Updates every night", chip2: "Desktop + lock screen", chip3: "Encrypted in-browser",
+    st1_b: "5 min", st1: "for the first setup", st2_b: "Free", st2: "no account, no ads", st3_b: "2 targets", st3: "desktop & lock screen", st4: "image encryption",
     wp_pre: "", wp_post: "days to go",
-    what_h: "What is it?", what_p: "Pick a picture and a target date, install once, and you're done. Every day the wallpaper refreshes itself with the right number. A wedding, an exam, a trip, a holiday: anything you count down to.",
-    f1_h: "Your picture, our number", f1_p: "The text is drawn over your image with a shadow and a translucent backing, so it stays readable on any photo.",
+    what_e: "The tool", what_h: "What is it?", what_p: "A wedding, an exam, a trip, a holiday: anything you count down to. You choose the picture, the number updates itself.",
+    mock_h: "A new number every day, the same picture you love", mock_p: "The text is drawn over your image with a shadow and a translucent backing, so it stays readable on any photo. Edit the wording and put {days} where the number should appear.",
+    f1_h: "Lock screen too", f1_p: "Choose to update the desktop, the lock screen, or both.",
     f2_h: "Updates by itself", f2_p: "A Windows scheduled task runs every night and at every sign-in. If the PC was off, it catches up on the next start.",
     f3_h: "Remote control", f3_p: "Change the picture, date or text on GitHub and everyone who installed gets it on the next run, with no reinstall.",
-    f4_h: "Private by encryption", f4_p: "The repo can stay public while images are encrypted in your browser. Only people with the key can see them.",
-    demo_h: "A short guided tour", demo_p: "An animated walkthrough in five stops, from getting the tool to the finished wallpaper. Pause, skip, replay.",
-    sc1: "1 · Fork the repo", sc2: "2 · Add image & date", sc3: "3 · Wait for Actions", sc4: "4 · Run install.exe", sc5: "5 · Updates daily",
+    demo_e: "Tour", demo_h: "A short tour, from start to finished wallpaper", demo_p: "An animated walkthrough in five stops. Pause, skip, replay.",
+    sc1: "1 · Fork", sc2: "2 · Image & date", sc3: "3 · Actions", sc4: "4 · Install", sc5: "5 · Daily update",
     cap1: "Copy the repository to your account with Fork",
     cap2: "Add a picture to backgrounds and set the date and text in config.json",
     cap3: "GitHub updates the settings and builds the installer for you",
     cap4: "Download and run install.exe. It's the only file an installer needs",
     cap5: "Every day the wallpaper updates with the days remaining",
     inst_t: "Installing...", inst_d: "✓ Installation complete",
-    steps_h: "Get started in minutes", steps_p: "Five steps, and only the first time.",
+    steps_e: "Get going", steps_h: "Get started in minutes", steps_p: "Five steps, and only the first time.",
     s1_h: "Fork the repository", s1_p: "Open the project on GitHub, click Fork, then create a new branch.",
     s2_h: "Upload a picture", s2_p: "Add it to the backgrounds folder. Want it hidden? See image encryption below.",
     s3_h: "Set the date and text", s3_p: "In Src/config.json set the target date, text and image name, and choose desktop, lock screen, or both.",
     s4_h: "Wait for Actions", s4_p: "On GitHub's Actions tab, wait for both workflows (Auto Update Config and Install, Build EXE) to finish.",
     s5_h: "Download and install", s5_p: "Download release/install.exe and run it. To install for someone else, send them just that file.",
-    enc_h: "Want to keep your images private?", enc_p: "The encryption page encrypts your pictures right here in the browser, before upload. Nothing is sent anywhere, and only people given the key can decrypt. The repo can stay public and the picture stays a surprise.",
+    enc_e: "Privacy", enc_h: "Want to keep your images private?", enc_p: "The encryption page encrypts your pictures right here in the browser, before upload. Nothing is sent anywhere, and only people given the key can decrypt. The repo can stay public and the picture stays a surprise.",
     enc_btn: "Open the encryption page →",
-    faq_h: "FAQ",
+    faq_e: "Help", faq_h: "FAQ",
     q1: "My antivirus blocks the installer", a1: "The file is built automatically from the open source code in the repo, and some antivirus tools flag unsigned executables. You can disable it during install, or read the code on GitHub first.",
     q2: "How do I uninstall?", a2: "Run uninstall.exe as the same Windows user. It clears the wallpaper, removes the scheduled task and deletes the install folder. When the countdown ends you'll get a reminder.",
     q3: "When does it update?", a3: "Every night at 00:30 (configurable in config.json) and at every sign-in. If the PC was off, it updates as soon as it starts.",
@@ -374,21 +494,50 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "he" ? "rtl" : "ltr";
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
-  document.querySelectorAll("[data-t-html]").forEach(e => e.innerHTML = t(e.dataset.tHtml)); // trusted, static strings
+  document.querySelectorAll("[data-t-html]").forEach(e => e.innerHTML = t(e.dataset.tHtml)); // trusted static strings
   $("lang").textContent = t("lang_btn");
   $("inst-t").textContent = t("inst_t");
   $("inst-d").textContent = t("inst_d");
-  // The stage is a fixed LTR mock; only the caption follows the page language.
   $("cap").dir = lang === "he" ? "rtl" : "ltr";
   buildChips();
   showScene(cur, false);
 }
 $("lang").addEventListener("click", () => { lang = lang === "he" ? "en" : "he"; applyLang(); });
 
-/* ---------- Live hero counter ---------- */
-const live = $("live");
+/* ---------- Live countdown: wallpaper mocks + the logo's calendar ---------- */
 let n = 10;
-setInterval(() => { n = n <= 1 ? 10 : n - 1; live.textContent = n; document.querySelectorAll(".tick").forEach(e => e.textContent = n); }, 1600);
+function paintNum() {
+  document.querySelectorAll(".tick").forEach(e => e.textContent = n);
+  const c = $("cal-num"); c.textContent = n;
+  c.setAttribute("textLength", n >= 10 ? "222.1" : "128"); // keep the glyphs inside the calendar page
+}
+setInterval(() => { n = n <= 1 ? 10 : n - 1; paintNum(); }, 1700);
+
+/* ---------- Pointer effects: 3D tilt on the logo, spotlight on tiles ---------- */
+const fine = matchMedia("(pointer: fine)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (fine) {
+  const box = $("stagebox"), logo = $("logo3d");
+  box.addEventListener("pointermove", e => {
+    const r = box.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    logo.style.setProperty("--ry", (x * 16) + "deg"); logo.style.setProperty("--rx", (-y * 14) + "deg");
+  });
+  box.addEventListener("pointerleave", () => { logo.style.setProperty("--ry", "0deg"); logo.style.setProperty("--rx", "0deg"); });
+  document.querySelectorAll(".tile").forEach(el => el.addEventListener("pointermove", e => {
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--mx", (e.clientX - r.left) + "px"); el.style.setProperty("--my", (e.clientY - r.top) + "px");
+  }));
+}
+
+/* ---------- Scroll: progress bar + reveal ---------- */
+const bar = $("prog-page");
+function onScroll() {
+  const h = document.documentElement;
+  bar.style.transform = "scaleX(" + (h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)) + ")";
+}
+addEventListener("scroll", onScroll, { passive: true }); onScroll();
+const rvObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); rvObs.unobserve(e.target); } }), { threshold: .12 });
+document.querySelectorAll(".rv").forEach(el => rvObs.observe(el));
 
 /* ---------- Demo player ---------- */
 const scenes = [...document.querySelectorAll("#stage .scene")];
@@ -403,20 +552,16 @@ function buildChips() {
   scenes.forEach((_, i) => {
     const b = document.createElement("button");
     b.type = "button"; b.textContent = t("sc" + (i + 1));
-    b.addEventListener("click", () => { showScene(i, true); });
+    b.addEventListener("click", () => showScene(i, true));
     box.appendChild(b);
   });
 }
 function showScene(i, restart) {
   cur = i;
-  scenes.forEach((s, k) => { s.classList.toggle("on", k === i); });
+  scenes.forEach((s, k) => s.classList.toggle("on", k === i));
   [...$("chips").children].forEach((c, k) => c.setAttribute("aria-current", k === i ? "true" : "false"));
   $("cap").textContent = t("cap" + (i + 1));
-  if (restart) {
-    elapsed = 0;
-    // Re-trigger the CSS animations of this scene.
-    scenes[i].classList.remove("on"); void scenes[i].offsetWidth; scenes[i].classList.add("on");
-  }
+  if (restart) { elapsed = 0; scenes[i].classList.remove("on"); void scenes[i].offsetWidth; scenes[i].classList.add("on"); }
 }
 function frame(ts) {
   if (!playing) return;
@@ -433,14 +578,10 @@ function setPlaying(p) {
   if (p) { last = performance.now(); raf = requestAnimationFrame(frame); }
 }
 $("play").addEventListener("click", () => setPlaying(!playing));
-
-// Start only once the player is on screen, and pause when it leaves.
-new IntersectionObserver(es => {
-  if (reduce) return;
-  setPlaying(es[0].isIntersecting);
-}, { threshold: .4 }).observe($("stage"));
+new IntersectionObserver(es => { if (!reduce) setPlaying(es[0].isIntersecting); }, { threshold: .4 }).observe($("stage"));
 
 applyLang();
+paintNum();
 setPlaying(false);
 </script>
 </body>
