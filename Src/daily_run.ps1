@@ -1,4 +1,4 @@
-Import-Module "$PSScriptRoot/Modules/Logging.psm1"
+﻿Import-Module "$PSScriptRoot/Modules/Logging.psm1"
 Import-Module "$PSScriptRoot/Modules/Config.psm1"
 Import-Module "$PSScriptRoot/Modules/Crypto.psm1"
 Import-Module "$PSScriptRoot/Modules/KeyPrompt.psm1"
