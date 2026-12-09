@@ -91,6 +91,33 @@ Edit `Src/config.json` before pushing to GitHub (the installer will pick it up a
 
 ---
 
+## Keeping images private (optional encryption)
+
+The repository can stay public while the images are unreadable to everyone who does not have the access key. Images are encrypted **in the browser** before they are uploaded, and `install.exe` decrypts them locally.
+
+**For the person who uploads images**
+
+1. Open `docs/encrypt.html` (from GitHub Pages if you enabled it, or download the file and open it in any browser).
+2. Click **Generate** to create a key, then copy and save it. Without the key the images cannot be recovered. Never commit the key.
+3. Drop your images on the page and download the `.enc` files. Nothing leaves your computer; the page cannot open network connections.
+4. Upload the `.enc` files to `backgrounds/` (for example with **Add file → Upload files** on GitHub). Do **not** upload the original images.
+5. Keep `github.imagePath` pointing at the original name, such as `backgrounds/1.jpg`. The app asks for `backgrounds/1.jpg.enc` automatically.
+6. Give the key to the people who install, through a private channel.
+
+**For the person who installs**
+
+Run `install.exe`. When the repository contains encrypted images, a small window asks for the key. A wrong key is rejected on the spot. The key is stored encrypted with Windows DPAPI for that Windows user only, and is never written to the repository.
+
+**Good to know**
+
+- Only the images are encrypted. `config.json` (target date, text) and file names stay public.
+- Anyone who has the key can decrypt every image encrypted with it. Use a different key per event, and re-encrypt if a key leaks.
+- Images that were already pushed unencrypted remain visible in the repository history.
+- Format and algorithms: `WPE1` = AES-256-CBC + HMAC-SHA256, key from PBKDF2-SHA256 (200,000 iterations). See `Src/Modules/Crypto.psm1`. Requires .NET Framework 4.7.2 or newer (default on current Windows 10/11).
+- Unencrypted images keep working. If a key is stored but only a plain image exists, the app falls back to the plain one.
+
+---
+
 ## How It Works
 
 1. **Install** — `install.ps1` downloads the repo ZIP, extracts it to `%APPDATA%\.wallpaper_countdown`, registers the scheduled task, and runs the first daily update.
@@ -109,6 +136,7 @@ Edit `Src/config.json` before pushing to GitHub (the installer will pick it up a
 | `Src/Modules/Logging.psm1` | File-based structured logging (`Initialize-Logging`, `Write-Log`). |
 | `Src/Modules/Config.psm1` | Reads and validates `config.json` (`Get-Config`). |
 | `Src/Modules/Downloads.psm1` | Polls remote config and images from GitHub with cache-busting headers (`Get-RemoteBaseUrl`, `Poll-RemoteConfig`, `Poll-Img`). |
+| `Src/Modules/Crypto.psm1` | Decrypts `.enc` images and stores the access key per Windows user (`Unprotect-WpeFile`, `Save-WpeKey`, `Get-WpeKey`). |
 | `Src/Modules/Countdown.psm1` | Calculates days remaining and formats the display text (`Get-DaysRemaining`, `Get-DaysText`). |
 | `Src/Modules/Image.psm1` | Renders text overlay onto the base image and saves a JPEG (`Export-CountdownImage`). |
 | `Src/Modules/System.psm1` | Sets the desktop wallpaper (`Set-Wallpaper`) and lock screen (`Set-LockScreenWallpaper`) via Windows APIs. |

@@ -2,3 +2,4 @@
 *.exe
 !release/
 !release/*.exe
+__pycache__/

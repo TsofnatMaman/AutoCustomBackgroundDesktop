@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Nothing is ever sent anywhere: the page may not open network connections. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>הצפנת תמונות / Encrypt images</title>
+<style>
+  :root { color-scheme: light dark; --accent: #2b6cb0; --bad: #b42318; --good: #17803d; --line: #8885; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; max-width: 46rem; margin: 0 auto; padding: 1rem; line-height: 1.5; }
+  h1 { font-size: 1.4rem; margin: .2rem 0 .3rem; }
+  .sub { margin: 0 0 1rem; opacity: .8; }
+  .tabs { display: flex; gap: .5rem; margin-bottom: 1rem; }
+  .tabs button { flex: 1; padding: .6rem; border: 1px solid var(--line); border-radius: .5rem; background: none; color: inherit; cursor: pointer; font: inherit; }
+  .tabs button[aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  section { border: 1px solid var(--line); border-radius: .6rem; padding: 1rem; margin-bottom: 1rem; }
+  label { display: block; font-weight: 600; margin-bottom: .3rem; }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; }
+  input[type=text], input[type=password] { flex: 1 1 14rem; padding: .55rem; border: 1px solid var(--line); border-radius: .4rem; font: inherit; direction: ltr; text-align: left; background: none; color: inherit; }
+  button.act { padding: .55rem .9rem; border: 1px solid var(--line); border-radius: .4rem; background: none; color: inherit; cursor: pointer; font: inherit; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible, .drop:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .drop { border: 2px dashed var(--line); border-radius: .6rem; padding: 1.4rem; text-align: center; cursor: pointer; }
+  .drop.over { border-color: var(--accent); background: #2b6cb011; }
+  .hint, .warn, .status, .sub { white-space: pre-line; unicode-bidi: plaintext; }
+  .hint { font-size: .9rem; opacity: .8; margin: .4rem 0 0; }
+  .warn { border-inline-start: 4px solid #b7791f; padding: .4rem .7rem; background: #b7791f18; margin: .8rem 0 0; font-size: .92rem; }
+  .status { min-height: 1.4rem; margin-top: .6rem; }
+  .status.bad { color: var(--bad); font-weight: 600; }
+  .status.good { color: var(--good); font-weight: 600; }
+  ul.files { list-style: none; padding: 0; margin: .6rem 0 0; }
+  ul.files li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .45rem 0; border-top: 1px solid var(--line); }
+  ul.files .name { direction: ltr; unicode-bidi: plaintext; overflow-wrap: anywhere; }
+  a.dl { color: var(--accent); font-weight: 600; white-space: nowrap; }
+  img.preview { max-width: 100%; max-height: 22rem; margin-top: .6rem; border-radius: .4rem; }
+  ol.steps { padding-inline-start: 1.3rem; margin: .4rem 0 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>הצפנת תמונות לרקע / Encrypt wallpaper images</h1>
+<p class="sub">ההצפנה מתבצעת כאן, בדפדפן שלכם בלבד. התמונות והקוד לא נשלחים לשום מקום.
+Encryption happens right here in your browser. Nothing is uploaded or sent anywhere.</p>
+
+<div class="tabs" role="tablist">
+  <button id="tab-enc" role="tab" aria-selected="true" aria-controls="pane-enc">הצפנה / Encrypt</button>
+  <button id="tab-dec" role="tab" aria-selected="false" aria-controls="pane-dec">בדיקה / Check</button>
+</div>
+
+<section>
+  <label for="key">קוד גישה / Access key</label>
+  <div class="row">
+    <input id="key" type="password" autocomplete="off" spellcheck="false" aria-describedby="keyhint">
+    <button class="act" id="toggle" type="button" aria-pressed="false">הצג / Show</button>
+    <button class="act" id="gen" type="button">צור קוד / Generate</button>
+    <button class="act" id="copy" type="button">העתק / Copy</button>
+  </div>
+  <p class="hint" id="keyhint">לפחות 12 תווים. את אותו הקוד צריך למסור למי שמתקין.
+At least 12 characters. Give the same key to the people who install.</p>
+  <p class="warn">שמרו את הקוד במקום בטוח. בלעדיו אי אפשר לשחזר את התמונות. אל תעלו את הקוד ל-GitHub.
+Keep the key somewhere safe: without it the images cannot be recovered. Do not upload the key to GitHub.</p>
+</section>
+
+<div id="pane-enc" role="tabpanel" aria-labelledby="tab-enc">
+  <section>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="בחירת תמונות / choose images">
+      גררו לכאן תמונות, או לחצו לבחירה<br><small>Drop images here, or click to choose (JPG, PNG, BMP)</small>
+    </div>
+    <input id="files" type="file" accept=".jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp" multiple hidden>
+    <div class="status" id="enc-status" role="status" aria-live="polite"></div>
+    <ul class="files" id="enc-out"></ul>
+    <div class="row" id="enc-actions" hidden style="margin-top:.6rem"><button class="act primary" id="dl-all" type="button">הורדת הכול / Download all</button></div>
+  </section>
+  <section>
+    <strong>מה עושים עם הקבצים? / What next?</strong>
+    <ol class="steps">
+      <li>מעלים את קבצי ה-<code dir="ltr">.enc</code> לתיקיית <code dir="ltr">backgrounds</code> בענף ב-GitHub (Add file ← Upload files).<br><small>Upload the <code>.enc</code> files to the <code>backgrounds</code> folder on GitHub (Add file → Upload files).</small></li>
+      <li>ב-<code dir="ltr">Src/config.json</code> משאירים את <code dir="ltr">imagePath</code> עם השם המקורי, למשל <code dir="ltr">backgrounds/1.jpg</code>. התוכנה מוסיפה לבד את הסיומת <code dir="ltr">.enc</code>.<br><small>Keep <code>imagePath</code> as the original name; the app adds <code>.enc</code> itself.</small></li>
+      <li>לא מעלים את התמונה המקורית. Never upload the original image.</li>
+    </ol>
+  </section>
+</div>
+
+<div id="pane-dec" role="tabpanel" aria-labelledby="tab-dec" hidden>
+  <section>
+    <label for="decfile">קובץ מוצפן לבדיקה / Encrypted file to check</label>
+    <input id="decfile" type="file" accept=".enc">
+    <div class="status" id="dec-status" role="status" aria-live="polite"></div>
+    <img class="preview" id="preview" alt="תצוגה מקדימה / Preview" hidden>
+  </section>
+</div>
+
+<script>
+"use strict";
+
+// <crypto>
+// Format "WPE1" - keep in sync with Src/Modules/Crypto.psm1 and Src/install.ps1.
+//   "WPE1" | salt(16) | iv(16) | AES-256-CBC ciphertext | HMAC-SHA256 tag(32) over everything before it
+// Keys: PBKDF2-HMAC-SHA256(password UTF-8, salt, 200000) -> 64 bytes = AES key(32) + HMAC key(32).
+const WPE_MAGIC = new Uint8Array([0x57, 0x50, 0x45, 0x31]);
+const WPE_ITERATIONS = 200000;
+const WPE_HEADER = 4 + 16 + 16;
+const WPE_TAG = 32;
+
+function wpeNormalizeKey(key) {
+  return String(key).trim().normalize("NFC");
+}
+
+async function wpeDeriveKeys(key, salt, usage) {
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(wpeNormalizeKey(key)), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: WPE_ITERATIONS }, material, 512));
+  const aes = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-CBC", false, usage.aes);
+  const mac = await crypto.subtle.importKey("raw", bits.slice(32), { name: "HMAC", hash: "SHA-256" }, false, usage.mac);
+  return { aes, mac };
+}
+
+async function wpeEncrypt(plain, key) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(16));
+  const keys = await wpeDeriveKeys(key, salt, { aes: ["encrypt"], mac: ["sign"] });
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-CBC", iv }, keys.aes, plain));
+  const out = new Uint8Array(WPE_HEADER + cipher.length + WPE_TAG);
+  out.set(WPE_MAGIC, 0);
+  out.set(salt, 4);
+  out.set(iv, 20);
+  out.set(cipher, WPE_HEADER);
+  const tag = new Uint8Array(await crypto.subtle.sign("HMAC", keys.mac, out.subarray(0, WPE_HEADER + cipher.length)));
+  out.set(tag, WPE_HEADER + cipher.length);
+  return out;
+}
+
+// Returns the plain bytes, or throws an Error whose message is "format" or "key".
+async function wpeDecrypt(data, key) {
+  if (data.length < WPE_HEADER + 16 + WPE_TAG || (data.length - WPE_HEADER - WPE_TAG) % 16 !== 0) throw new Error("format");
+  for (let i = 0; i < 4; i++) if (data[i] !== WPE_MAGIC[i]) throw new Error("format");
+  const salt = data.slice(4, 20);
+  const iv = data.slice(20, 36);
+  const keys = await wpeDeriveKeys(key, salt, { aes: ["decrypt"], mac: ["verify"] });
+  const end = data.length - WPE_TAG;
+  const ok = await crypto.subtle.verify("HMAC", keys.mac, data.slice(end), data.subarray(0, end));
+  if (!ok) throw new Error("key");
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-CBC", iv }, keys.aes, data.subarray(WPE_HEADER, end)));
+}
+// </crypto>
+
+const $ = (id) => document.getElementById(id);
+const MIN_KEY = 12;
+const MAX_BYTES = 49 * 1024 * 1024; // the app refuses downloads above 50 MB
+const urls = [];
+
+function setStatus(el, text, kind) { el.textContent = text; el.className = "status" + (kind ? " " + kind : ""); }
+
+function currentKey() {
+  const key = wpeNormalizeKey($("key").value);
+  if (key.length < MIN_KEY) { $("key").focus(); return null; }
+  return key;
+}
+
+function generateKey() {
+  // 20 characters from a 32-symbol alphabet (no 0, O, 1, I look-alikes) = 100 bits.
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(20));
+  let out = "";
+  for (let i = 0; i < 20; i++) {
+    out += alphabet[bytes[i] & 31]; // 256 is a multiple of 32, so no modulo bias
+    if (i % 5 === 4 && i < 19) out += "-";
+  }
+  return out;
+}
+
+$("toggle").addEventListener("click", () => {
+  const input = $("key");
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  $("toggle").setAttribute("aria-pressed", String(show));
+  $("toggle").textContent = show ? "הסתר / Hide" : "הצג / Show";
+});
+
+$("gen").addEventListener("click", () => {
+  $("key").value = generateKey();
+  $("key").type = "text";
+  $("toggle").setAttribute("aria-pressed", "true");
+  $("toggle").textContent = "הסתר / Hide";
+  setStatus($("enc-status"), "נוצר קוד חדש. העתיקו ושמרו אותו לפני שממשיכים.\nNew key created: copy and save it first.", "");
+});
+
+$("copy").addEventListener("click", async () => {
+  if (!$("key").value) return;
+  try { await navigator.clipboard.writeText($("key").value); setStatus($("enc-status"), "הקוד הועתק.\nKey copied.", "good"); }
+  catch { $("key").select(); setStatus($("enc-status"), "ההעתקה נכשלה, העתיקו ידנית.\nCopy failed; copy it manually.", "bad"); }
+});
+
+function selectTab(name) {
+  const enc = name === "enc";
+  $("tab-enc").setAttribute("aria-selected", String(enc));
+  $("tab-dec").setAttribute("aria-selected", String(!enc));
+  $("pane-enc").hidden = !enc;
+  $("pane-dec").hidden = enc;
+}
+$("tab-enc").addEventListener("click", () => selectTab("enc"));
+$("tab-dec").addEventListener("click", () => selectTab("dec"));
+
+// ----- Encrypt -----
+const drop = $("drop");
+drop.addEventListener("click", () => $("files").click());
+drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("files").click(); } });
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => encryptFiles([...e.dataTransfer.files]));
+$("files").addEventListener("change", (e) => { encryptFiles([...e.target.files]); e.target.value = ""; });
+
+function formatSize(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.ceil(n / 1024) + " KB"; }
+
+async function encryptFiles(files) {
+  const status = $("enc-status");
+  const key = currentKey();
+  if (!key) { setStatus(status, "הקלידו קוד באורך 12 תווים לפחות (או לחצו על \"צור קוד\").\nEnter a key of at least 12 characters, or press Generate.", "bad"); return; }
+
+  const images = files.filter((f) => /\.(jpe?g|png|bmp)$/i.test(f.name));
+  if (!images.length) { setStatus(status, "לא נבחרו תמונות נתמכות (JPG, PNG, BMP).\nNo supported images selected.", "bad"); return; }
+
+  urls.splice(0).forEach((u) => URL.revokeObjectURL(u));
+  $("enc-out").textContent = "";
+  $("enc-actions").hidden = true;
+
+  let done = 0;
+  const skipped = [];
+  for (const file of images) {
+    if (file.size > MAX_BYTES) { skipped.push(file.name); continue; }
+    setStatus(status, `מצפין ${done + 1}/${images.length}: ${file.name}\nEncrypting...`, "");
+    try {
+      const encrypted = await wpeEncrypt(new Uint8Array(await file.arrayBuffer()), key);
+      const url = URL.createObjectURL(new Blob([encrypted], { type: "application/octet-stream" }));
+      urls.push(url);
+      const li = document.createElement("li");
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = file.name + ".enc  (" + formatSize(encrypted.length) + ")";
+      const a = document.createElement("a");
+      a.className = "dl";
+      a.href = url;
+      a.download = file.name + ".enc";
+      a.textContent = "הורדה / Download";
+      li.append(name, a);
+      $("enc-out").append(li);
+      done++;
+    } catch (err) {
+      skipped.push(file.name);
+    }
+  }
+
+  $("enc-actions").hidden = done === 0;
+  let msg = done ? `הוצפנו ${done} קבצים. הורידו והעלו אותם ל-GitHub.\nEncrypted ${done} file(s); download them and upload to GitHub.` : "";
+  if (skipped.length) msg += `\nלא הוצפנו (גדול מדי או שגיאה) / Skipped: ${skipped.join(", ")}`;
+  setStatus(status, msg.trim(), skipped.length && !done ? "bad" : "good");
+}
+
+$("dl-all").addEventListener("click", async () => {
+  for (const a of document.querySelectorAll("#enc-out a.dl")) {
+    a.click();
+    await new Promise((r) => setTimeout(r, 300)); // browsers drop rapid-fire downloads
+  }
+});
+
+// ----- Check (decrypt for verification only) -----
+let previewUrl = null;
+$("decfile").addEventListener("change", async (e) => {
+  const status = $("dec-status");
+  const img = $("preview");
+  const file = e.target.files[0];
+  img.hidden = true;
+  if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+  if (!file) return;
+
+  const key = currentKey();
+  if (!key) { setStatus(status, "הקלידו קודם את הקוד (12 תווים לפחות).\nEnter the key first.", "bad"); e.target.value = ""; return; }
+  if (file.size > MAX_BYTES + 1024) { setStatus(status, "הקובץ גדול מדי.\nFile too large.", "bad"); return; }
+
+  setStatus(status, "בודק...\nChecking...", "");
+  try {
+    const plain = await wpeDecrypt(new Uint8Array(await file.arrayBuffer()), key);
+    const type = /\.png\.enc$/i.test(file.name) ? "image/png" : /\.bmp\.enc$/i.test(file.name) ? "image/bmp" : "image/jpeg";
+    previewUrl = URL.createObjectURL(new Blob([plain], { type }));
+    img.src = previewUrl;
+    img.hidden = false;
+    setStatus(status, "הקוד נכון והקובץ תקין.\nKey is correct and the file is intact.", "good");
+  } catch (err) {
+    setStatus(status, err.message === "format"
+      ? "זה לא קובץ מוצפן של התוכנה.\nNot a file encrypted by this tool."
+      : "הקוד שגוי או שהקובץ פגום.\nWrong key or damaged file.", "bad");
+  }
+});
+</script>
+</body>
+</html>

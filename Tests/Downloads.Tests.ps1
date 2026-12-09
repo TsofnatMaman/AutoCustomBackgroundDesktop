@@ -208,6 +208,67 @@ Describe "Poll-Img" {
 
         Poll-Img -cfg $cfg -Path "C:\test.jpg" | Should -Be $false
     }
+
+    Context "Encrypted images" {
+        It "Should request the .enc file with the key and stop when it succeeds" {
+            Poll-Img -cfg $script:mockCfg -ImgRemoteUrl "https://img.test/bg.jpg" -Path "C:\test.jpg" -Key "my secret key 123" |
+                Should -Be $true
+
+            Should -Invoke -CommandName Poll-Remote -ModuleName "Downloads" -Times 1 -Exactly
+            Should -Invoke -CommandName Poll-Remote -ModuleName "Downloads" -ParameterFilter {
+                $RemoteUrl -eq "https://img.test/bg.jpg.enc" -and $DecryptKey -eq "my secret key 123"
+            }
+        }
+
+        It "Should fall back to the plain image when the encrypted one cannot be used" {
+            Mock Poll-Remote { $RemoteUrl -notlike "*.enc" } -ModuleName "Downloads"
+
+            Poll-Img -cfg $script:mockCfg -ImgRemoteUrl "https://img.test/bg.jpg" -Path "C:\test.jpg" -Key "my secret key 123" |
+                Should -Be $true
+
+            Should -Invoke -CommandName Poll-Remote -ModuleName "Downloads" -Times 2 -Exactly
+            Should -Invoke -CommandName Poll-Remote -ModuleName "Downloads" -ParameterFilter {
+                $RemoteUrl -eq "https://img.test/bg.jpg" -and -not $DecryptKey
+            }
+        }
+
+        It "Should never ask for the .enc file when no key is stored" {
+            Poll-Img -cfg $script:mockCfg -ImgRemoteUrl "https://img.test/bg.jpg" -Path "C:\test.jpg" | Out-Null
+
+            Should -Invoke -CommandName Poll-Remote -ModuleName "Downloads" -Times 0 -Exactly -ParameterFilter {
+                $RemoteUrl -like "*.enc"
+            }
+        }
+    }
+}
+
+Describe "Poll-Remote with DecryptKey" {
+    BeforeEach {
+        Mock Write-Log {} -ModuleName "Downloads"
+        $script:fixture = Join-Path $PSScriptRoot "fixtures/wpe1-sample.enc"
+        $script:target = Join-Path $TestDrive "image.bin"
+        # Mock bodies run in the module's scope, so bake the fixture path into the body.
+        $copyFixture = [scriptblock]::Create("param(`$Uri, `$Headers, `$OutFile, `$TimeoutSec, `$ErrorAction) Copy-Item -LiteralPath '$($script:fixture)' -Destination `$OutFile")
+        Mock Invoke-WebRequest $copyFixture -ModuleName "Downloads"
+    }
+
+    It "Should install the decrypted file when the key is right" {
+        $result = & (Get-Module Downloads) { param($u, $p, $k) Poll-Remote -RemoteUrl $u -Path $p -DecryptKey $k } `            "https://example.com/x.enc" $script:target "correct horse battery staple"
+
+        $result | Should -Be $true
+        (Get-Content -LiteralPath $script:target -Raw -Encoding UTF8) | Should -Match "^wallpaper-test-vector-"
+        Get-ChildItem $TestDrive -Filter "*.tmp" | Should -BeNullOrEmpty
+    }
+
+    It "Should keep the existing file and clean up when the key is wrong" {
+        Set-Content -LiteralPath $script:target -Value "OLD" -NoNewline
+
+        $result = & (Get-Module Downloads) { param($u, $p, $k) Poll-Remote -RemoteUrl $u -Path $p -DecryptKey $k } `            "https://example.com/x.enc" $script:target "not the right key at all"
+
+        $result | Should -Be $false
+        (Get-Content -LiteralPath $script:target -Raw) | Should -Be "OLD"
+        Get-ChildItem $TestDrive -Filter "*.tmp" | Should -BeNullOrEmpty
+    }
 }
 
 Describe "Get-SafeImageRelativePath" {

@@ -66,6 +66,7 @@ function Get-InstallTarget {
 }
 
 Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
 try {
     $target = Get-InstallTarget
 }
@@ -198,6 +199,158 @@ function Get-Repo {
     Remove-Item $stagingPath -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# ----- Optional image decryption key -----
+# Images may be published encrypted as "<name>.enc" (created with docs/encrypt.html).
+# Format "WPE1" - keep in sync with Src/Modules/Crypto.psm1. The check below is
+# inlined on purpose: downloaded module code must not run in this (possibly
+# elevated) process.
+function Test-ImageKey {
+    param([string]$FilePath, [string]$Key)
+
+    try {
+        $data = [System.IO.File]::ReadAllBytes($FilePath)
+        if ($data.Length -lt (36 + 16 + 32)) { return $false }
+        if ($data[0] -ne 0x57 -or $data[1] -ne 0x50 -or $data[2] -ne 0x45 -or $data[3] -ne 0x31) { return $false }
+
+        $salt = New-Object byte[] 16
+        [Array]::Copy($data, 4, $salt, 0, 16)
+        $password = [System.Text.Encoding]::UTF8.GetBytes($Key.Trim().Normalize([System.Text.NormalizationForm]::FormC))
+        $kdf = New-Object System.Security.Cryptography.Rfc2898DeriveBytes -ArgumentList @(
+            $password, $salt, 200000, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
+        try { $material = $kdf.GetBytes(64) } finally { $kdf.Dispose() }
+
+        $macKey = New-Object byte[] 32
+        [Array]::Copy($material, 32, $macKey, 0, 32)
+        $hmac = New-Object System.Security.Cryptography.HMACSHA256 -ArgumentList (, $macKey)
+        try { $expected = $hmac.ComputeHash($data, 0, $data.Length - 32) } finally { $hmac.Dispose() }
+
+        $diff = 0
+        for ($i = 0; $i -lt 32; $i++) { $diff = $diff -bor ($expected[$i] -bxor $data[$data.Length - 32 + $i]) }
+        return ($diff -eq 0)
+    }
+    catch {
+        return $false
+    }
+}
+
+function Get-EncryptedSampleImage {
+    # Prefer the image the configuration points at; otherwise any encrypted background.
+    $configFile = Join-Path $localPath "Src\config.json"
+    try {
+        $cfg = Get-Content -LiteralPath $configFile -Raw | ConvertFrom-Json
+        $relative = ([string]$cfg.github.imagePath -replace '/', '\').TrimStart('\')
+        if ($relative -and $relative -notmatch '\.\.') {
+            $candidate = Join-Path $localPath "$relative.enc"
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+        }
+    }
+    catch { }
+
+    $backgrounds = Join-Path $localPath "backgrounds"
+    if (Test-Path -LiteralPath $backgrounds -PathType Container) {
+        $first = Get-ChildItem -LiteralPath $backgrounds -Filter "*.enc" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($first) { return $first.FullName }
+    }
+    return $null
+}
+
+function Read-ImageKey {
+    # Returns the typed key, or $null when the user chose to skip.
+    param([string]$Note)
+
+    $form = New-Object System.Windows.Forms.Form
+    $form.Text = "Wallpaper Installer"
+    $form.StartPosition = "CenterScreen"
+    $form.FormBorderStyle = "FixedDialog"
+    $form.MaximizeBox = $false
+    $form.MinimizeBox = $false
+    $form.TopMost = $true
+    $form.ClientSize = New-Object System.Drawing.Size(420, 190)
+    $form.RightToLeft = "Yes"
+    $form.RightToLeftLayout = $true
+
+    $label = New-Object System.Windows.Forms.Label
+    $label.Text = "התמונות מוצפנות. הזינו את קוד הגישה שקיבלתם.`nThe images are encrypted. Enter the access key you were given."
+    $label.SetBounds(15, 15, 390, 45)
+    $form.Controls.Add($label)
+
+    $box = New-Object System.Windows.Forms.TextBox
+    $box.UseSystemPasswordChar = $true
+    $box.SetBounds(15, 70, 390, 24)
+    $form.Controls.Add($box)
+
+    $noteLabel = New-Object System.Windows.Forms.Label
+    $noteLabel.Text = $Note
+    $noteLabel.ForeColor = [System.Drawing.Color]::Firebrick
+    $noteLabel.SetBounds(15, 100, 390, 36)
+    $form.Controls.Add($noteLabel)
+
+    $ok = New-Object System.Windows.Forms.Button
+    $ok.Text = "אישור / OK"
+    $ok.DialogResult = [System.Windows.Forms.DialogResult]::OK
+    $ok.SetBounds(305, 145, 100, 28)
+    $form.Controls.Add($ok)
+
+    $skip = New-Object System.Windows.Forms.Button
+    $skip.Text = "דלג / Skip"
+    $skip.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
+    $skip.SetBounds(195, 145, 100, 28)
+    $form.Controls.Add($skip)
+
+    $form.AcceptButton = $ok
+    $form.CancelButton = $skip
+
+    try {
+        if ($form.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK -and -not [string]::IsNullOrWhiteSpace($box.Text)) {
+            return $box.Text
+        }
+        return $null
+    }
+    finally {
+        $form.Dispose()
+    }
+}
+
+function Save-ImageKey {
+    param([string]$Key)
+
+    $normalized = $Key.Trim().Normalize([System.Text.NormalizationForm]::FormC)
+    $currentSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    if ($currentSid -eq $target.Sid) {
+        # Same Windows account as the wallpaper user: protect it with DPAPI right away.
+        $secure = ConvertTo-SecureString -String $normalized -AsPlainText -Force
+        ConvertFrom-SecureString -SecureString $secure | Set-Content -LiteralPath (Join-Path $localPath "key.dat") -Encoding ASCII
+    }
+    else {
+        # Elevated as another administrator: DPAPI would bind the key to the wrong
+        # account. Leave it for the first run as the real user, which protects and deletes it.
+        Set-Content -LiteralPath (Join-Path $localPath "key.pending") -Value $normalized -Encoding UTF8
+    }
+}
+
+function Request-ImageKey {
+    $sample = Get-EncryptedSampleImage
+    if (-not $sample) {
+        Write-Log "No encrypted images found; skipping key prompt." "Info" $logFile
+        return
+    }
+
+    $note = ""
+    while ($true) {
+        $key = Read-ImageKey -Note $note
+        if (-not $key) {
+            Write-Log "Image key skipped by user." "Warning" $logFile
+            return
+        }
+        if (Test-ImageKey -FilePath $sample -Key $key) {
+            Save-ImageKey -Key $key
+            Write-Log "Image key accepted and stored." "Info" $logFile
+            return
+        }
+        $note = "הקוד שגוי, נסו שוב.`nWrong key, please try again."
+    }
+}
+
 # config ScheduledTask to run in $cfg.wallpaper.time that runs the daily_run every day. when possible, for example, if the computer is off, it will run when it turns on and the user logs in. also runs on battery mode.
 function Set-ScheduledTask {
     $configFilePath = Join-Path $localPath "Src\config.json"
@@ -278,6 +431,7 @@ Write-Log "Start installing for $($target.Account) ($($target.Profile)); elevate
 
 try {
     Get-Repo
+    Request-ImageKey
     # Elevated-created files must be writable by the limited interactive task.
     if ($target.Elevated) {
         $acl = Get-Acl -LiteralPath $localPath -ErrorAction Stop

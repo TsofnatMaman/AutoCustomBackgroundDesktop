@@ -1,5 +1,6 @@
 Import-Module "$PSScriptRoot/Modules/Logging.psm1"
 Import-Module "$PSScriptRoot/Modules/Config.psm1"
+Import-Module "$PSScriptRoot/Modules/Crypto.psm1"
 Import-Module "$PSScriptRoot/Modules/Downloads.psm1"
 Import-Module "$PSScriptRoot/Modules/Countdown.psm1"
 Import-Module "$PSScriptRoot/Modules/Image.psm1"
@@ -151,9 +152,33 @@ catch {
         New-Item -ItemType Directory -Path $lastValidDir -Force | Out-Null
     }
 
+    # Optional image decryption key, entered once during installation. The
+    # installer may hand it over as a pending file; protect it for this user first.
+    $imageKey = $null
+    try {
+        $keyPath = Join-Path $appDir "key.dat"
+        $null = Import-WpePendingKey -PendingPath (Join-Path $appDir "key.pending") -KeyPath $keyPath -LogFile $logFile
+        $imageKey = Get-WpeKey -Path $keyPath -LogFile $logFile
+    }
+    catch {
+        Write-Log -Message "Image key unavailable: $($_.Exception.Message)" -Level "Warning" -LogFile $logFile
+    }
+
     $imgDownloadOk = $false
     if ($imgPathDefault) {
-        $imgDownloadOk = Poll-Img -cfg $cfg -Path $imgPathDefault -LogFile $logFile
+        $imgDownloadOk = Poll-Img -cfg $cfg -Path $imgPathDefault -LogFile $logFile -Key $imageKey
+    }
+
+    # Offline first run: decrypt the encrypted copy that came with the installer.
+    if (-not $imgDownloadOk -and $imageKey -and $imgPathDefault -and -not (Test-Path -LiteralPath $imgPathDefault) -and (Test-Path -LiteralPath "$imgPathDefault.enc")) {
+        try {
+            Unprotect-WpeFile -InputPath "$imgPathDefault.enc" -OutputPath $imgPathDefault -Key $imageKey
+            Write-Log -Message "Decrypted the installed copy of the image." -Level "Info" -LogFile $logFile
+        }
+        catch {
+            Remove-Item -LiteralPath $imgPathDefault -Force -ErrorAction SilentlyContinue
+            Write-Log -Message "Could not decrypt the installed image copy: $($_.Exception.Message)" -Level "Warning" -LogFile $logFile
+        }
     }
 
     if (-not $imgDownloadOk) {
