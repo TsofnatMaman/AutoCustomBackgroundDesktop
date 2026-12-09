@@ -178,7 +178,7 @@ function Get-WpeKey {
     if ([string]::IsNullOrWhiteSpace($Path) -or -not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
 
     try {
-        $secure = Get-Content -LiteralPath $Path -Raw | ConvertTo-SecureString
+        $secure = (Get-Content -LiteralPath $Path -Raw).Trim() | ConvertTo-SecureString
         $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
         try { return [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
         finally { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
