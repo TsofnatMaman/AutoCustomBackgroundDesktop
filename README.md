@@ -58,7 +58,7 @@ Only the pictures are encrypted: `config.json` and file names stay public, and p
 
 ## Uninstalling
 
-Run `release/uninstall.exe` as the same Windows user, without administrator rights. It clears the wallpaper, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_countdown`. The same happens automatically on the target date.
+Run `release/uninstall.exe` as the same Windows user. It clears the wallpaper, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_countdown`. The same happens automatically on the target date.
 
 ## How it works
 

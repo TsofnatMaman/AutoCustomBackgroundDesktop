@@ -20,12 +20,13 @@ function Show-Message([string]$Text) {
     [System.Windows.Forms.MessageBox]::Show($Text, 'Wallpaper Uninstaller') | Out-Null
 }
 
-# The app lives in the user's own profile, so an elevated (administrator) run would
-# look in the wrong place.
+# The app lives in the profile of the user it was installed for. Run as anyone else
+# (for example an administrator approving a UAC prompt), there is nothing to remove.
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-if ([Security.Principal.WindowsPrincipal]::new($identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Show-Message 'Run uninstall.exe without administrator rights, from the Windows user it was installed for.'
-    exit 1
+if (-not (Test-Path $AppDir)) {
+    Write-Log "Not installed for $($identity.Name)."
+    Show-Message "The countdown wallpaper is not installed for $($identity.Name)."
+    exit 0
 }
 
 if ($WaitForProcess) { Wait-Process -Id $WaitForProcess -Timeout 120 -ErrorAction SilentlyContinue }

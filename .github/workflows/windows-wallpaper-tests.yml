@@ -27,3 +27,16 @@ jobs:
           Import-Module Pester -RequiredVersion 5.7.1
           $result = Invoke-Pester -Path ./Tests -Output Detailed -PassThru
           if ($result.FailedCount -gt 0 -or $result.PassedCount -eq 0) { exit 1 }
+
+  # Installs, runs and uninstalls the app for real on the (disposable) runner.
+  end-to-end:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install, run and uninstall
+        shell: powershell
+        env:
+          REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: ./Tests/EndToEnd.ps1 -Repository $env:REPOSITORY -Branch $env:BRANCH
