@@ -35,11 +35,13 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows your pi
    | `github.imagePath` | The picture, relative to the repository root. |
    | `wallpaper.targetDate` | The date counted down to (`YYYY-MM-DD`). |
    | `wallpaper.text` | The text drawn on the picture; `{days}` becomes the number of days left. |
-   | `wallpaper.time` | The daily update time (`HH:mm`). It also updates at every logon. |
-   | `wallpaper.targets` | Update the desktop, the lock screen, both or neither. |
+   | `wallpaper.time` | The suggested daily update time (`HH:mm`). It also updates at every logon. |
+   | `wallpaper.targets` | The suggested places: the desktop, the lock screen or both. |
 
 4. Wait for the **Auto Update Config and Install** and **Build EXE** actions to finish.
 5. Download `release/install.exe` and run it on the computer, from the desktop of the user whose wallpaper should change. To install for someone else, send them just this file.
+
+The installer is a short wizard: it shows the date and a preview of the text, lets the user change the daily time and choose the desktop, the lock screen or both (starting from `wallpaper.time` and `wallpaper.targets`), then shows each install step with a progress bar and finally the new wallpaper. The choices are kept in `%APPDATA%\.wallpaper_countdown\settings.json`, so later changes to `config.json` do not override them. `install.exe -Silent` installs without a window, with the values in `config.json`.
 
 Later changes to the picture, date or text in the repository are picked up on the next run, without reinstalling.
 
@@ -58,7 +60,7 @@ Only the pictures are encrypted: `config.json` and file names stay public, and p
 
 ## Uninstalling
 
-Run `release/uninstall.exe` as the same Windows user. It clears the wallpaper, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_countdown`. The same happens automatically on the target date.
+Run `release/uninstall.exe` as the same Windows user. After one confirmation it shows its steps as it clears the wallpaper, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_countdown`. `uninstall.exe -Silent` does the same without a window, and so does the app itself, automatically, on the target date.
 
 ## How it works
 
@@ -68,6 +70,7 @@ Run `release/uninstall.exe` as the same Windows user. It clears the wallpaper, r
 | `Src/run_hidden.vbs` | Started by the scheduled task; runs `daily_run.ps1` without a window. |
 | `Src/daily_run.ps1` | The daily update: refresh `config.json` and the picture, draw the countdown, set the wallpaper; uninstall on the target date. |
 | `Src/uninstall.ps1` | Built into `uninstall.exe`. |
+| `Src/SetupWindow.ps1` | The window of the installer and the uninstaller, and the step runner they share. |
 | `Src/Modules/Config.psm1` | Validates downloaded config files and counts the days. |
 | `Src/Modules/Remote.psm1` | Downloads files from the repository. |
 | `Src/Modules/Crypto.psm1` | Decrypts `.enc` pictures and stores the key. |
@@ -94,5 +97,5 @@ python3 -m unittest discover -s Tests -p 'test_*.py'
 GitHub Actions:
 
 - `auto-update-config.yml` points `Src/config.json` and `Src/install.ps1` at the fork (default branch only).
-- `build-exe.yml` builds the EXE files with [ps2exe](https://github.com/MScholtes/PS2EXE) and commits them to `release/`.
-- `windows-wallpaper-tests.yml` runs the tests.
+- `build-exe.yml` builds the EXE files with `scripts/build_exe.ps1` ([ps2exe](https://github.com/MScholtes/PS2EXE)) and commits them to `release/`.
+- `windows-wallpaper-tests.yml` runs the tests, then builds the EXE files and runs `Tests/EndToEnd.ps1`, which clicks through their windows on the runner and uploads screenshots of them.
