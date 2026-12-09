@@ -75,12 +75,12 @@ function New-SetupWindow([string]$Title) {
         $gradient.Dispose()
         $accent.Dispose()
     })
-    $title = New-Label '' 17 White -Bold
-    $step = New-Label '' 10 White
-    foreach ($label in $title, $step) { $label.BackColor = [Drawing.Color]::Transparent }
-    $title.Location = [Drawing.Point]::new(26, 14)
-    $step.Location = [Drawing.Point]::new(28, 54)
-    $header.Controls.AddRange(@($title, $step))
+    $heading = New-Label '' 17 White -Bold
+    $subheading = New-Label '' 10 White
+    foreach ($label in $heading, $subheading) { $label.BackColor = [Drawing.Color]::Transparent }
+    $heading.Location = [Drawing.Point]::new(26, 14)
+    $subheading.Location = [Drawing.Point]::new(28, 54)
+    $header.Controls.AddRange(@($heading, $subheading))
 
     $footer = New-Object Windows.Forms.Panel -Property @{ Dock = 'Bottom'; Height = 66; BackColor = Get-Color Light }
     $status = New-Label '' 9 Gray
@@ -95,7 +95,7 @@ function New-SetupWindow([string]$Title) {
     $form.Controls.AddRange(@($page, $header, $footer))
 
     $setup = [pscustomobject]@{
-        Form = $form; Page = $page; Title = $title; Step = $step; Status = $status
+        Form = $form; Page = $page; Title = $heading; Step = $subheading; Status = $status
         Primary = $primary; Secondary = $secondary; OnPrimary = $null; OnSecondary = $null; Busy = $false
     }
     # The handlers run later, once the caller has stored the window in $Window.

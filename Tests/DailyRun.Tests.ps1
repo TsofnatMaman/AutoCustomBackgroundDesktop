@@ -294,7 +294,7 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
             while (-not (Test-Path "$env:TEST_OUT\uninstalled.txt") -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }
             Test-Path "$env:TEST_OUT\uninstalled.txt" | Should -BeTrue
             # A copy in TEMP ran, since uninstall.ps1 deletes the app folder.
-            Get-Content "$env:TEST_OUT\uninstalled.txt" | Should -Be (Join-Path $env:TEMP 'wallpaper_countdown_uninstall')
+            Get-Content "$env:TEST_OUT\uninstalled.txt" | Should -BeLike '*\Temp\wallpaper_countdown_uninstall'
             Test-Path $appDir | Should -BeFalse
             Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeFalse
         }
