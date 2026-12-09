@@ -18,9 +18,9 @@ on:
 permissions:
   contents: read
 
+# Queue rather than cancel: a skipped workflow_run must not cancel a real build.
 concurrency:
   group: build-exe-${{ github.event.workflow_run.head_branch || github.ref_name }}
-  cancel-in-progress: true
 
 jobs:
   # Runs the third-party ps2exe module, so it gets read-only access.
