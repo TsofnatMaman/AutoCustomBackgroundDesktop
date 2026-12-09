@@ -170,7 +170,10 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value 'don
             Invoke-DailyRun | Should -Be 0
             Get-ChildItem "$appDir\logs" -Filter 'daily_run_*.log' | Should -HaveCount 1
             Get-ChildItem $env:APPDATA -Force | ForEach-Object Name | Should -Be '.wallpaper_countdown'
-            Test-Path $env:LOCALAPPDATA | Should -BeFalse
+            # Windows PowerShell keeps its own caches in %LOCALAPPDATA%\Microsoft.
+            $files = Get-ChildItem $env:LOCALAPPDATA -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object FullName
+            Write-Host ($files -join "`n")
+            $files | Where-Object { $_ -notlike "$env:LOCALAPPDATA\Microsoft\*" } | Should -BeNullOrEmpty
         }
 
         It 'uses the installed copy when nothing was downloaded yet' {
