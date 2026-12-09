@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ספירה לאחור על הרקע · Countdown Wallpaper for Windows</title>
 <meta name="description" content="רקע שולחן עבודה ומסך נעילה שמתעדכנים כל יום ומראים כמה ימים נשארו עד האירוע שלכם. חינם, שקט, ואפשר להסתיר את התמונות בהצפנה.">
 <meta name="theme-color" content="#0a1d4d">
@@ -128,52 +128,14 @@
   .screen .task i { width: 7%; height: 56%; border-radius: 3px; background: rgba(255,255,255,.28); }
   .demo-tile { display: grid; grid-template-columns: 1.15fr 1fr; gap: 1.6rem; align-items: center; }
 
-  /* ---------- Demo player ---------- */
+  /* ---------- Tutorial video ---------- */
   .player { border-radius: 26px; overflow: hidden; background: linear-gradient(var(--card-solid), var(--card-solid)) padding-box, var(--sunrise) border-box; border: 2px solid transparent; box-shadow: var(--shadow), 0 30px 70px rgba(20,99,230,.18); }
-  .stage { position: relative; aspect-ratio: 16 / 8.5; color: #fff; overflow: hidden; direction: ltr;
-    background: radial-gradient(30rem 16rem at 80% 10%, rgba(123,63,228,.6), transparent 60%), radial-gradient(26rem 14rem at 10% 100%, rgba(255,106,19,.45), transparent 60%), linear-gradient(160deg, #07163d, #12388a); }
-  .scene { position: absolute; inset: 0; display: grid; place-items: center; padding: 4%; opacity: 0; visibility: hidden; transform: scale(.96) translateY(8px); transition: opacity .45s, transform .45s, visibility .45s; }
-  .scene.on { opacity: 1; visibility: visible; transform: none; }
-  .win { width: min(34rem, 94%); background: #f6f8fd; color: #0e1a3b; border-radius: 12px; box-shadow: 0 24px 50px rgba(0,0,0,.5); overflow: hidden; font-size: clamp(.62rem, 1.7vw, .95rem); }
-  .win .tb { background: #dfe6f5; padding: .45em .8em; display: flex; gap: .4em; align-items: center; font-weight: 700; }
-  .win .tb i { width: .7em; height: .7em; border-radius: 50%; background: #ff6159; display: inline-block; }
-  .win .tb i:nth-child(2) { background: #ffbd2e; } .win .tb i:nth-child(3) { background: #28c940; }
-  .win .tb span { margin-inline-start: .6em; font-weight: 600; opacity: .7; }
-  .win .bd { padding: 1em 1.2em; display: grid; gap: .7em; }
-  .gh { display: inline-block; background: #1f883d; color: #fff; padding: .45em 1em; border-radius: .5em; font-weight: 700; width: max-content; }
-  .pulse { animation: pulse 1.2s ease-in-out infinite; }
-  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(31,136,61,.6);} 50% { box-shadow: 0 0 0 .7em rgba(31,136,61,0);} }
-  .file { display: flex; gap: .6em; align-items: center; background: #fff; border: 1px solid #d3dbee; border-radius: .5em; padding: .45em .8em; }
-  .scene.on .file { animation: slide .6s both; }
-  @keyframes slide { from { opacity: 0; transform: translateY(1em);} to { opacity: 1; transform: none; } }
-  .code { background: #0a1535; color: #dbe6ff; border-radius: .6em; padding: .8em 1em; line-height: 1.6; white-space: pre; overflow: hidden; }
-  .code .k { color: #ffc27a; } .code .s { color: #8ee0a7; }
-  .caret { display: inline-block; width: .5em; height: 1.1em; background: #ffc27a; vertical-align: text-bottom; animation: blink 1s steps(1) infinite; }
-  @keyframes blink { 50% { opacity: 0; } }
-  .job { display: flex; align-items: center; gap: .7em; background: #fff; border: 1px solid #d3dbee; border-radius: .5em; padding: .5em .8em; }
-  .job .st { width: 1.3em; height: 1.3em; border-radius: 50%; border: .2em solid #cfd8ee; border-top-color: #1463e6; flex: none; }
-  .scene.on .job .st { animation: spin .9s linear infinite, ok .01s 2.4s forwards; }
-  .scene.on .job:nth-child(2) .st { animation: spin .9s linear infinite, ok .01s 3.4s forwards; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @keyframes ok { to { border-color: #1f883d; background: #1f883d; } }
-  .dlg { width: min(24rem, 90%); }
-  .progress-b { height: .6em; background: #dbe3f5; border-radius: 99px; overflow: hidden; }
-  .progress-b i { display: block; height: 100%; width: 0; background: var(--sunrise); }
-  .scene.on .progress-b i { animation: fill 3.2s .5s ease-out forwards; }
-  @keyframes fill { to { width: 100%; } }
-  .done-msg { color: #12783b; font-weight: 800; opacity: 0; }
-  .scene.on .done-msg { animation: slide .5s 3.7s both; }
-  .scene .screen { width: min(26rem, 92%); }
-  .caption { position: absolute; inset-inline: 0; bottom: 0; padding: 1.4rem 1rem .7rem; background: linear-gradient(transparent, rgba(3,8,24,.8)); text-align: center; font-weight: 700; }
-  .controls { display: flex; align-items: center; gap: .9rem; padding: .9rem 1.1rem; }
-  .controls .play { width: 2.7rem; height: 2.7rem; border-radius: 50%; border: 0; background: var(--sunrise); color: #fff; cursor: pointer; display: grid; place-items: center; flex: none; box-shadow: 0 6px 16px rgba(123,63,228,.4); transition: transform .15s; }
-  .controls .play:hover { transform: scale(1.08); }
-  .track { flex: 1; height: .45rem; background: var(--line); border-radius: 99px; overflow: hidden; direction: ltr; }
-  .track i { display: block; height: 100%; width: 0; background: var(--sunrise); border-radius: 99px; }
-  .chips { display: flex; flex-wrap: wrap; gap: .45rem; padding: 0 1.1rem 1.1rem; }
-  .chips button { font: inherit; font-size: .88rem; background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: .3rem .9rem; cursor: pointer; transition: all .2s; }
+  .player video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #06143a; }
+  .chips { display: flex; flex-wrap: wrap; gap: .45rem; padding: 1rem 1.1rem 1.1rem; }
+  .chips button { font: inherit; font-size: .9rem; background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: .3rem .95rem; cursor: pointer; transition: all .2s; }
   .chips button:hover { color: var(--ink); border-color: var(--blue); }
   .chips button[aria-current="true"] { background: var(--sunrise); border-color: transparent; color: #fff; font-weight: 700; }
+  .note { margin: .8rem .3rem 0; color: var(--muted); font-size: .9rem; }
 
   /* ---------- Steps timeline ---------- */
   ol.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; position: relative; display: grid; gap: 1rem; }
@@ -218,7 +180,6 @@
     .tile.w2 { grid-column: span 6; }
     .demo-tile { grid-template-columns: 1fr; }
     .band { grid-template-columns: 1fr; padding: 2rem 1.4rem; }
-    .stage { aspect-ratio: 4 / 3.6; }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
@@ -318,37 +279,10 @@
   <section id="demo">
     <div class="rv"><span class="eyebrow" data-t="demo_e"></span><h2 data-t="demo_h"></h2><p class="sub" data-t="demo_p"></p></div>
     <div class="player rv">
-      <div class="stage" id="stage" role="img" aria-live="polite">
-        <div class="scene">
-          <div class="win"><div class="tb"><i></i><i></i><i></i><span>github.com / AutoCustomBackgroundDesktop</span></div>
-            <div class="bd"><div style="font-weight:800">AutoCustomBackgroundDesktop</div><div class="gh pulse">⑂ Fork</div><div style="opacity:.65">Public repository · Windows · PowerShell</div></div></div>
-        </div>
-        <div class="scene">
-          <div class="win"><div class="tb"><i></i><i></i><i></i><span>backgrounds/ · Src/config.json</span></div>
-            <div class="bd"><div class="file">🖼️ backgrounds/<b>my-photo.jpg</b></div>
-              <div class="code"><span class="k">"imagePath"</span>: <span class="s">"backgrounds/my-photo.jpg"</span>,
-<span class="k">"targetDate"</span>: <span class="s">"2026-12-31"</span>,
-<span class="k">"text"</span>: <span class="s">"...עוד {days} ימים"</span><span class="caret"></span></div></div></div>
-        </div>
-        <div class="scene">
-          <div class="win"><div class="tb"><i></i><i></i><i></i><span>GitHub · Actions</span></div>
-            <div class="bd"><div class="job"><span class="st"></span>Auto Update Config and Install</div><div class="job"><span class="st"></span>Build EXE → release/install.exe</div></div></div>
-        </div>
-        <div class="scene">
-          <div class="win dlg"><div class="tb"><i></i><i></i><i></i><span>install.exe</span></div>
-            <div class="bd"><div style="font-weight:800" id="inst-t"></div><div class="progress-b"><i></i></div><div class="done-msg" id="inst-d"></div></div></div>
-        </div>
-        <div class="scene">
-          <div class="screen"><svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><use href="#scene"/></svg><div class="txt"><span><span data-t="wp_pre"></span> <b class="tick">10</b> <span data-t="wp_post"></span></span></div><div class="task"><i></i><i></i><i></i></div></div>
-        </div>
-        <div class="caption" id="cap"></div>
-      </div>
-      <div class="controls">
-        <button class="play" id="play" type="button" aria-label="Play / Pause"></button>
-        <div class="track" aria-hidden="true"><i id="prog"></i></div>
-      </div>
+      <video id="vid" controls preload="metadata" playsinline poster="tour-poster.jpg" aria-label="Tutorial video"><source src="tour.mp4" type="video/mp4"></video>
       <div class="chips" id="chips"></div>
     </div>
+    <p class="note rv" data-t="demo_note"></p>
   </section>
 
   <section id="start">
@@ -418,14 +352,9 @@ const I18N = {
     f1_h: "גם מסך הנעילה", f1_p: "בוחרים אם לעדכן את שולחן העבודה, את מסך הנעילה, או את שניהם.",
     f2_h: "מתעדכן אוטומטית", f2_p: "משימה מתוזמנת של Windows רצה כל לילה ובכל כניסה למחשב. גם אם המחשב היה כבוי, היא תשלים בהפעלה הבאה.",
     f3_h: "שליטה מרחוק", f3_p: "משנים תמונה, תאריך או טקסט ב-GitHub, וכל מי שהתקין מקבל את העדכון בהרצה הבאה, בלי להתקין שוב.",
-    demo_e: "הדרכה", demo_h: "הדרכה קצרה, מהתחלה ועד הרקע המוכן", demo_p: "מדריך מונפש בן חמש תחנות. אפשר לעצור, לדלג ולחזור.",
-    sc1: "1 · Fork", sc2: "2 · תמונה ותאריך", sc3: "3 · Actions", sc4: "4 · התקנה", sc5: "5 · עדכון יומי",
-    cap1: "מעתיקים את הריפו אל החשבון שלכם בלחיצה על Fork",
-    cap2: "מעלים תמונה לתיקיית backgrounds וקובעים תאריך וטקסט ב-config.json",
-    cap3: "GitHub מעדכן את ההגדרות ובונה את קובץ ההתקנה לבד",
-    cap4: "מורידים ומריצים את install.exe. זה הקובץ היחיד שצריך לשלוח למי שמתקין",
-    cap5: "בכל יום הרקע מתעדכן עם מספר הימים שנשארו",
-    inst_t: "מתקין...", inst_d: "✓ ההתקנה הושלמה",
+    demo_e: "הדרכה", demo_h: "סרטון הדרכה מלא", demo_p: "שתי דקות וחצי: Fork, העלאת תמונה, הסבר על כל פרמטר ב-config.json, הורדה, התקנה והחלפת תמונה אחרי זה.",
+    demo_note: "הסרטון הוא הדגמה מונפשת של התהליך, בעיצוב שדומה לממשקים, ולא הקלטת מסך אמיתית.",
+    ch1: "Fork", ch2: "העלאת תמונה", ch3: "הפרמטרים", ch4: "Actions", ch5: "הורדה והתקנה", ch6: "החלפת תמונה", ch7: "הצפנה",
     steps_e: "מתחילים", steps_h: "להתחיל תוך כמה דקות", steps_p: "חמישה צעדים, ורק בפעם הראשונה.",
     s1_h: "יוצרים עותק של הריפו (Fork)", s1_p: "נכנסים לעמוד הפרויקט ב-GitHub ולוחצים על Fork, ואז פותחים ענף חדש.",
     s2_h: "מעלים תמונה", s2_p: "מוסיפים את התמונה לתיקיית backgrounds. רוצים שהיא לא תהיה גלויה? ראו את הצפנת התמונות למטה.",
@@ -459,14 +388,9 @@ const I18N = {
     f1_h: "Lock screen too", f1_p: "Choose to update the desktop, the lock screen, or both.",
     f2_h: "Updates by itself", f2_p: "A Windows scheduled task runs every night and at every sign-in. If the PC was off, it catches up on the next start.",
     f3_h: "Remote control", f3_p: "Change the picture, date or text on GitHub and everyone who installed gets it on the next run, with no reinstall.",
-    demo_e: "Tour", demo_h: "A short tour, from start to finished wallpaper", demo_p: "An animated walkthrough in five stops. Pause, skip, replay.",
-    sc1: "1 · Fork", sc2: "2 · Image & date", sc3: "3 · Actions", sc4: "4 · Install", sc5: "5 · Daily update",
-    cap1: "Copy the repository to your account with Fork",
-    cap2: "Add a picture to backgrounds and set the date and text in config.json",
-    cap3: "GitHub updates the settings and builds the installer for you",
-    cap4: "Download and run install.exe. It's the only file an installer needs",
-    cap5: "Every day the wallpaper updates with the days remaining",
-    inst_t: "Installing...", inst_d: "✓ Installation complete",
+    demo_e: "Tutorial", demo_h: "A full video tutorial", demo_p: "Two and a half minutes: fork, upload a picture, what every config.json setting means, download, install, and changing the picture later. Captions are in Hebrew.",
+    demo_note: "The video is an animated walkthrough styled after the real interfaces, not an actual screen recording.",
+    ch1: "Fork", ch2: "Upload a picture", ch3: "Settings", ch4: "Actions", ch5: "Download & install", ch6: "Change picture", ch7: "Encryption",
     steps_e: "Get going", steps_h: "Get started in minutes", steps_p: "Five steps, and only the first time.",
     s1_h: "Fork the repository", s1_p: "Open the project on GitHub, click Fork, then create a new branch.",
     s2_h: "Upload a picture", s2_p: "Add it to the backgrounds folder. Want it hidden? See image encryption below.",
@@ -496,11 +420,7 @@ function applyLang() {
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
   document.querySelectorAll("[data-t-html]").forEach(e => e.innerHTML = t(e.dataset.tHtml)); // trusted static strings
   $("lang").textContent = t("lang_btn");
-  $("inst-t").textContent = t("inst_t");
-  $("inst-d").textContent = t("inst_d");
-  $("cap").dir = lang === "he" ? "rtl" : "ltr";
   buildChips();
-  showScene(cur, false);
 }
 $("lang").addEventListener("click", () => { lang = lang === "he" ? "en" : "he"; applyLang(); });
 
@@ -539,50 +459,27 @@ addEventListener("scroll", onScroll, { passive: true }); onScroll();
 const rvObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); rvObs.unobserve(e.target); } }), { threshold: .12 });
 document.querySelectorAll(".rv").forEach(el => rvObs.observe(el));
 
-/* ---------- Demo player ---------- */
-const scenes = [...document.querySelectorAll("#stage .scene")];
-const DUR = 5500;
-let cur = 0, elapsed = 0, playing = false, last = 0, raf = 0;
-const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const ICON_PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>';
-const ICON_PAUSE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
-
+/* ---------- Tutorial video chapters (seconds into tour.mp4) ---------- */
+const CHAPTERS = [14.2, 27.5, 40.6, 87.5, 99.5, 122, 138.2];
+const vid = $("vid");
 function buildChips() {
   const box = $("chips"); box.textContent = "";
-  scenes.forEach((_, i) => {
+  CHAPTERS.forEach((sec, i) => {
     const b = document.createElement("button");
-    b.type = "button"; b.textContent = t("sc" + (i + 1));
-    b.addEventListener("click", () => showScene(i, true));
+    b.type = "button"; b.textContent = t("ch" + (i + 1)); b.dataset.sec = sec;
+    b.addEventListener("click", () => { vid.currentTime = sec; vid.play().catch(() => {}); });
     box.appendChild(b);
   });
+  markChapter();
 }
-function showScene(i, restart) {
-  cur = i;
-  scenes.forEach((s, k) => s.classList.toggle("on", k === i));
-  [...$("chips").children].forEach((c, k) => c.setAttribute("aria-current", k === i ? "true" : "false"));
-  $("cap").textContent = t("cap" + (i + 1));
-  if (restart) { elapsed = 0; scenes[i].classList.remove("on"); void scenes[i].offsetWidth; scenes[i].classList.add("on"); }
+function markChapter() {
+  let idx = -1; CHAPTERS.forEach((s, i) => { if (vid.currentTime >= s - .3) idx = i; });
+  [...$("chips").children].forEach((c, i) => c.setAttribute("aria-current", i === idx ? "true" : "false"));
 }
-function frame(ts) {
-  if (!playing) return;
-  elapsed += ts - last; last = ts;
-  if (elapsed >= DUR) { elapsed = 0; showScene((cur + 1) % scenes.length, true); }
-  $("prog").style.width = ((cur + elapsed / DUR) / scenes.length * 100) + "%";
-  raf = requestAnimationFrame(frame);
-}
-function setPlaying(p) {
-  playing = p;
-  $("play").innerHTML = p ? ICON_PAUSE : ICON_PLAY;
-  $("play").setAttribute("aria-label", p ? "Pause" : "Play");
-  cancelAnimationFrame(raf);
-  if (p) { last = performance.now(); raf = requestAnimationFrame(frame); }
-}
-$("play").addEventListener("click", () => setPlaying(!playing));
-new IntersectionObserver(es => { if (!reduce) setPlaying(es[0].isIntersecting); }, { threshold: .4 }).observe($("stage"));
+vid.addEventListener("timeupdate", markChapter);
 
 applyLang();
 paintNum();
-setPlaying(false);
 </script>
 </body>
 </html>

@@ -19,7 +19,7 @@
   #cap { position: absolute; z-index: 50; left: 50%; bottom: 26px; transform: translate(-50%, 12px); max-width: 1120px; width: max-content; text-align: center; direction: rtl; color: #fff; font-size: 30px; font-weight: 700; line-height: 1.35; padding: 12px 28px; border-radius: 18px; background: rgba(4,10,30,.82); border: 1px solid rgba(255,255,255,.18); box-shadow: 0 10px 30px rgba(0,0,0,.4); opacity: 0; transition: opacity .35s, transform .35s; }
   #cap.on { opacity: 1; transform: translate(-50%, 0); }
   #cap small { display: block; font-size: 22px; font-weight: 500; opacity: .85; margin-top: 2px; }
-  #cap code, .card code { font-family: ui-monospace, Consolas, monospace; direction: ltr; unicode-bidi: isolate; background: rgba(255,255,255,.16); padding: 0 .35em; border-radius: 6px; font-size: .9em; }
+  #cap code, .card code { white-space: nowrap; font-family: ui-monospace, Consolas, monospace; direction: ltr; unicode-bidi: isolate; background: rgba(255,255,255,.16); padding: 0 .35em; border-radius: 6px; font-size: .9em; }
   #cursor { position: absolute; z-index: 60; left: 0; top: 0; width: 30px; height: 30px; transform: translate(640px, 360px); transition: transform .9s cubic-bezier(.45,.05,.2,1); pointer-events: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
   .ripple { position: absolute; z-index: 59; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 3px solid #ffb81c; animation: rip .6s ease-out forwards; pointer-events: none; }
   @keyframes rip { to { transform: scale(4); opacity: 0; } }
@@ -70,7 +70,7 @@
 
   /* config editor */
   .editor { display: grid; grid-template-columns: 1fr 420px; height: 474px; }
-  .code { background: #0d1530; color: #dbe6ff; font: 16px/1.62 ui-monospace, Consolas, monospace; padding: 14px 0; overflow: hidden; }
+  .code { background: #0d1530; color: #dbe6ff; font: 14.5px/1.5 ui-monospace, Consolas, monospace; padding: 12px 0; overflow: hidden; }
   .ln { padding: 0 16px 0 52px; position: relative; white-space: pre; transition: background .25s; }
   .ln::before { content: attr(data-n); position: absolute; left: 12px; color: #5f719f; width: 26px; text-align: right; }
   .ln.hl { background: rgba(255,184,28,.2); box-shadow: inset 4px 0 0 #ffb81c; }
@@ -341,7 +341,7 @@ async function run() {
   mark("Fork", 1); show("s-fork"); capOff(); await sleep(700);
   await cap("נכנסים לעמוד הפרויקט ב-GitHub ולוחצים על <code>Fork</code>", 600);
   await go("#fk-fork"); await click("#fk-fork"); on("#fk-modal");
-  await cap("Fork יוצר עותק של הפרויקט בחשבון שלכם. משאירים את השם ולוחצים <code>Create fork</code>", 1500);
+  await cap("משאירים את השם ולוחצים <code>Create fork</code><small>זה יוצר עותק של הפרויקט בחשבון שלכם</small>", 1500);
   await go("#fk-create-fork", { ms: 1200 }); await click("#fk-create-fork"); on("#fk-modal", false);
   $("#fk-owner").textContent = "your-name"; $("#fk-from").style.display = ""; $("#fk-url").textContent = "github.com/your-name/AutoCustomBackgroundDesktop";
   await cap("העותק שלכם מוכן. עכשיו פותחים ענף חדש לאירוע, למשל <code>my-event</code>", 800);
@@ -352,7 +352,7 @@ async function run() {
 
   /* ---- 2 upload ---- */
   mark("העלאת תמונה", 2); show("s-upload"); capOff(); await sleep(700);
-  await cap("בתיקיית <code>backgrounds</code> נמצאות התמונות. מוסיפים את שלכם: <code>Add file</code> ← <code>Upload files</code>", 500);
+  await cap("מוסיפים תמונה לתיקיית <code>backgrounds</code><small><code>Add file</code> ואז <code>Upload files</code></small>", 500);
   await go("#up-add"); await click("#up-add"); on("#up-dd"); await sleep(500);
   await go("#up-upload", { ms: 800 }); await click("#up-upload"); on("#up-dd", false); $("#up-list").style.display = "none"; $("#up-zone").style.display = "";
   await cap("גוררים את התמונה לחלון, או בוחרים אותה מהמחשב", 400);
@@ -419,7 +419,7 @@ async function run() {
   /* ---- 6 change later ---- */
   mark("החלפת תמונה", 6); show("s-change"); capOff(); await sleep(800);
   await cap("רוצים תמונה אחרת אחר כך? בלי להתקין מחדש", 1800);
-  await cap("מעלים את התמונה החדשה לתיקיית <code>backgrounds</code>, ומשנים את <code>imagePath</code>", 400);
+  await cap("מעלים תמונה חדשה לתיקיית <code>backgrounds</code> ואז משנים את <code>imagePath</code>", 400);
   await go("#ch-line", { fx: .55, ms: 1100 }); await sleep(300);
   await type("#ch-img", '"backgrounds/2.jpg"', 70); await sleep(700);
   await go("#ch-commit", { ms: 1000 }); await click("#ch-commit"); on("#ch-toast");
