@@ -1,6 +1,6 @@
 Import-Module "$PSScriptRoot/Logging.psm1"
 
-# Format "WPE1" - shared with docs/encrypt.html (the browser side) and with the
+# Format "WPE1" - shared with docs/index.html (the browser side) and with the
 # key check inside Src/install.ps1. Keep all three in sync.
 #
 #   magic      4 bytes   "WPE1"
@@ -69,7 +69,7 @@ function Get-WpeTag {
 }
 
 function Protect-WpeBytes {
-    # Used by the tests and by tooling; the day-to-day encryption happens in docs/encrypt.html.
+    # Used by the tests and by tooling; the day-to-day encryption happens in docs/index.html.
     param([byte[]]$Bytes, [string]$Key)
 
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()

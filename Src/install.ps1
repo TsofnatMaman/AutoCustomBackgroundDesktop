@@ -200,7 +200,7 @@ function Get-Repo {
 }
 
 # ----- Optional image decryption key -----
-# Images may be published encrypted as "<name>.enc" (created with docs/encrypt.html).
+# Images may be published encrypted as "<name>.enc" (created with docs/index.html).
 # Format "WPE1" - keep in sync with Src/Modules/Crypto.psm1. The check below is
 # inlined on purpose: downloaded module code must not run in this (possibly
 # elevated) process.
