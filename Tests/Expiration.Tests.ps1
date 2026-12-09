@@ -5,8 +5,10 @@ Describe 'daily_run.ps1 on the target date' {
     BeforeEach {
         $originalAppData = $env:APPDATA
         $originalLocalAppData = $env:LOCALAPPDATA
-        $env:APPDATA = Join-Path $TestDrive 'Roaming'
-        $env:LOCALAPPDATA = Join-Path $TestDrive 'Local'
+        # $TestDrive is shared by the tests of a Describe block, so each gets its own folder.
+        $profileDir = Join-Path $TestDrive ([guid]::NewGuid())
+        $env:APPDATA = Join-Path $profileDir 'Roaming'
+        $env:LOCALAPPDATA = Join-Path $profileDir 'Local'
         $appDir = Join-Path $env:APPDATA '.wallpaper_countdown'
         $evidence = Join-Path $env:LOCALAPPDATA 'uninstalled.txt'
 
