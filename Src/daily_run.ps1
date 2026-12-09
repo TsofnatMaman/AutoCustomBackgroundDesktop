@@ -12,7 +12,7 @@ $AppDir = Split-Path $PSScriptRoot
 $CacheDir = Join-Path $AppDir 'cache'
 $ConfigPath = Join-Path $PSScriptRoot 'config.json'
 $KeyPath = Join-Path $AppDir 'key.dat'
-$LogDir = Join-Path $env:LOCALAPPDATA 'WallpaperCountdown\logs'
+$LogDir = Join-Path $AppDir 'logs'
 $LogFile = Join-Path $LogDir ('daily_run_{0:yyyy-MM-dd_HH-mm-ss}.log' -f (Get-Date))
 
 function Write-Log([string]$Message) {

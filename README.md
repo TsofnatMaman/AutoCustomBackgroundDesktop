@@ -77,7 +77,7 @@ Run `release/uninstall.exe` as the same Windows user, without administrator righ
 
 Downloaded files are not trusted blindly: a new `config.json` must keep the installed repository and task name, `imagePath` must stay inside the repository, and sizes are limited. If a download fails, the last good picture is used.
 
-Logs are in `%LOCALAPPDATA%\WallpaperCountdown\logs`.
+The daily run logs to `%APPDATA%\.wallpaper_countdown\logs` (its last 30 runs); the installer and uninstaller log to `%TEMP%\wallpaper_countdown_install.log` and `wallpaper_countdown_uninstall.log`. Nothing stays behind after uninstalling except these two files in `%TEMP%`, which Windows cleans up.
 
 ## Development
 

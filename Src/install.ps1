@@ -105,8 +105,8 @@ function Invoke-FirstRun([string]$TaskName) {
 
 try {
     $user = Get-DesktopUser
-    $LogFile = Join-Path $user.Profile 'AppData\Local\WallpaperCountdown\logs\install.log'
-    New-Item -ItemType Directory -Force -Path (Split-Path $LogFile) | Out-Null
+    # The user's own TEMP folder: this process may run as another (administrator) account.
+    $LogFile = Join-Path $user.Profile 'AppData\Local\Temp\wallpaper_countdown_install.log'
     Write-Log "Installing for $($user.Account)."
 
     $appDir = Join-Path $user.Profile 'AppData\Roaming\.wallpaper_countdown'

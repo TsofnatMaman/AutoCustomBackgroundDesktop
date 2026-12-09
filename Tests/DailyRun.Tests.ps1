@@ -164,6 +164,15 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value 'don
             Get-WallpaperColor | Should -Be $red
         }
 
+        It 'writes its log inside the app folder and nothing elsewhere in the profile' {
+            Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
+
+            Invoke-DailyRun | Should -Be 0
+            Get-ChildItem "$appDir\logs" -Filter 'daily_run_*.log' | Should -HaveCount 1
+            Get-ChildItem $env:APPDATA -Force | ForEach-Object Name | Should -Be '.wallpaper_countdown'
+            Test-Path $env:LOCALAPPDATA | Should -BeFalse
+        }
+
         It 'uses the installed copy when nothing was downloaded yet' {
             Set-File "$appDir\backgrounds\1.png" (New-ImageBytes $green)
 

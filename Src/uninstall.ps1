@@ -8,10 +8,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $AppDir = Join-Path $env:APPDATA '.wallpaper_countdown'
-$LogFile = Join-Path $env:LOCALAPPDATA 'WallpaperCountdown\logs\uninstall.log'
+$LogFile = Join-Path $env:TEMP 'wallpaper_countdown_uninstall.log'
 
 function Write-Log([string]$Message) {
-    New-Item -ItemType Directory -Force -Path (Split-Path $LogFile) | Out-Null
     Add-Content -LiteralPath $LogFile -Value ('[{0:yyyy-MM-dd HH:mm:ss}] {1}' -f (Get-Date), $Message) -Encoding UTF8
 }
 
@@ -50,6 +49,10 @@ catch { Write-Log "Could not remove the scheduled task: $_" }
 
 try {
     if (Test-Path $AppDir) { Remove-Item -LiteralPath $AppDir -Recurse -Force }
+    # Where earlier versions kept their logs.
+    Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'WallpaperCountdown') -Recurse -Force -ErrorAction SilentlyContinue
+    # The temporary copy that daily_run.ps1 started.
+    if ($WaitForProcess) { Remove-Item -LiteralPath $PSCommandPath -Force }
     Write-Log 'Uninstalled.'
     Show-Message 'The countdown wallpaper was removed.'
 }
