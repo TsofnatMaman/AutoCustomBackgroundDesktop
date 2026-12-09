@@ -1,4 +1,4 @@
-Import-Module "$PSScriptRoot/Logging.psm1"
+﻿Import-Module "$PSScriptRoot/Logging.psm1"
 
 function Read-WpeKeyDialog {
     # Shows a small password dialog. Returns the typed key, or $null when the
