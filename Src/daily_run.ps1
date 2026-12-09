@@ -46,9 +46,17 @@ function Update-Config {
 
 function Start-Uninstall {
     # uninstall.ps1 deletes this folder, so run a copy of it once this process has exited.
-    $copy = Join-Path $env:TEMP 'wallpaper_countdown_uninstall.ps1'
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'uninstall.ps1') -Destination $copy -Force
-    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$copy`" -WaitForProcess $PID"
+    $copy = Join-Path $env:TEMP 'wallpaper_countdown_uninstall'
+    New-Item -ItemType Directory -Force -Path $copy | Out-Null
+    Copy-Item -LiteralPath "$PSScriptRoot\uninstall.ps1", "$PSScriptRoot\SetupWindow.ps1" -Destination $copy -Force
+    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$copy\uninstall.ps1`" -WaitForProcess $PID"
+}
+
+function Get-Targets($Config) {
+    # Where to show the countdown: as chosen in the installer, else as in config.json.
+    $settings = Join-Path $AppDir 'settings.json'
+    if (Test-Path $settings) { return (Get-Content -LiteralPath $settings -Raw -Encoding UTF8 | ConvertFrom-Json).targets }
+    return $Config.wallpaper.targets
 }
 
 function Request-Key([byte[]]$Encrypted) {
@@ -119,11 +127,12 @@ try {
     $wallpaper = Join-Path $CacheDir 'wallpaper.png'
     Export-CountdownImage (Get-BaseImage $config) $wallpaper $text
 
-    if ($config.wallpaper.targets.desktop -ne $false) {
+    $targets = Get-Targets $config
+    if ($targets.desktop -ne $false) {
         Set-DesktopWallpaper $wallpaper
         Write-Log 'Desktop wallpaper set.'
     }
-    if ($config.wallpaper.targets.lockScreen -eq $true) {
+    if ($targets.lockScreen -eq $true) {
         Set-LockScreenImage $wallpaper
         # Tells uninstall.ps1 to restore the lock screen.
         Set-Content -LiteralPath (Join-Path $CacheDir 'lockscreen-applied.flag') -Value ''

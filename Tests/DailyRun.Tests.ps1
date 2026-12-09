@@ -88,12 +88,15 @@ function Read-KeyFromUser([switch]$WrongKey) {
     return $null
 }
 '@
-        # Records that it ran after daily_run.ps1 exited, then deletes the app.
+        # Records that it ran after daily_run.ps1 exited, with its window code beside it,
+        # then deletes the app.
+        Set-File "$appDir\Src\SetupWindow.ps1" '# window code'
         Set-File "$appDir\Src\uninstall.ps1" @'
 param([int]$WaitForProcess)
 Wait-Process -Id $WaitForProcess -ErrorAction SilentlyContinue
+if (-not (Test-Path "$PSScriptRoot\SetupWindow.ps1")) { exit 1 }
 Remove-Item -LiteralPath (Join-Path $env:APPDATA '.wallpaper_countdown') -Recurse -Force
-Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value 'done'
+Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSScriptRoot
 '@
 
         Set-File "$appDir\Src\config.json" (New-ConfigJson)
@@ -272,6 +275,14 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value 'don
             Test-Path "$env:TEST_OUT\lockscreen.txt" | Should -BeTrue
             Test-Path "$appDir\cache\lockscreen-applied.flag" | Should -BeTrue
         }
+
+        It 'follows the places chosen in the installer over config.json' {
+            Set-File "$appDir\settings.json" '{ "targets": { "desktop": false, "lockScreen": true } }'
+
+            Invoke-DailyRun | Should -Be 0
+            Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeFalse
+            Test-Path "$env:TEST_OUT\lockscreen.txt" | Should -BeTrue
+        }
     }
 
     Context 'the target date' {
@@ -282,6 +293,8 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value 'don
             $deadline = (Get-Date).AddSeconds(30)
             while (-not (Test-Path "$env:TEST_OUT\uninstalled.txt") -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }
             Test-Path "$env:TEST_OUT\uninstalled.txt" | Should -BeTrue
+            # A copy in TEMP ran, since uninstall.ps1 deletes the app folder.
+            Get-Content "$env:TEST_OUT\uninstalled.txt" | Should -Be (Join-Path $env:TEMP 'wallpaper_countdown_uninstall')
             Test-Path $appDir | Should -BeFalse
             Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeFalse
         }

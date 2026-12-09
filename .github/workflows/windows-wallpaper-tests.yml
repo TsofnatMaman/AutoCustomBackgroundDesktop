@@ -28,15 +28,30 @@ jobs:
           $result = Invoke-Pester -Path ./Tests -Output Detailed -PassThru
           if ($result.FailedCount -gt 0 -or $result.PassedCount -eq 0) { exit 1 }
 
-  # Installs, runs and uninstalls the app for real on the (disposable) runner.
+  # Builds install.exe and uninstall.exe, then installs, runs and uninstalls the app for
+  # real on the (disposable) runner, clicking through the windows.
   end-to-end:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Build the EXE files
+        shell: powershell
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module ps2exe -RequiredVersion 1.0.18 -Scope CurrentUser -Force
+          Import-Module ps2exe -RequiredVersion 1.0.18
+          ./scripts/build_exe.ps1 -OutDir "$env:RUNNER_TEMP\exe"
 
       - name: Install, run and uninstall
         shell: powershell
         env:
           REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: ./Tests/EndToEnd.ps1 -Repository $env:REPOSITORY -Branch $env:BRANCH
+        run: ./Tests/EndToEnd.ps1 -Repository $env:REPOSITORY -Branch $env:BRANCH -ExeDir "$env:RUNNER_TEMP\exe" -ScreenshotDir "$env:RUNNER_TEMP\screenshots"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots

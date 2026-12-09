@@ -1,20 +1,41 @@
-# End-to-end test on a disposable Windows machine (the CI runner). It installs the app for
-# the signed-in user, runs it through the real scheduled task and uninstalls it, so it
-# changes that user's wallpaper, tasks and profile. Never run it on your own computer.
+﻿# End-to-end test on a disposable Windows machine (the CI runner). It runs the built
+# install.exe and uninstall.exe for the signed-in user, clicks through their windows and
+# takes screenshots of them, so it changes that user's wallpaper, tasks and profile.
+# Never run it on your own computer.
 param(
-    [Parameter(Mandatory)][string]$Repository,   # owner/name to install from
-    [Parameter(Mandatory)][string]$Branch
+    [Parameter(Mandatory)][string]$Repository,    # owner/name, for the install from GitHub
+    [Parameter(Mandatory)][string]$Branch,
+    [Parameter(Mandatory)][string]$ExeDir,        # built by scripts/build_exe.ps1
+    [Parameter(Mandatory)][string]$ScreenshotDir
 )
 
 $ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.IO.Compression.FileSystem
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class E2EMouse {
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+    public static void Click(int x, int y) {
+        SetCursorPos(x, y);
+        mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+        mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+    }
+}
+'@
+
 $RepoRoot = Split-Path $PSScriptRoot
 $AppDir = Join-Path $env:APPDATA '.wallpaper_countdown'
 $Sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $TaskName = "ChangeWallpaperEveryDay-$Sid"
-$UserTemp = Join-Path $env:USERPROFILE 'AppData\Local\Temp'
-$InstallLog = Join-Path $UserTemp 'wallpaper_countdown_install.log'
+$InstallLog = Join-Path $env:USERPROFILE 'AppData\Local\Temp\wallpaper_countdown_install.log'
 $UninstallLog = Join-Path $env:TEMP 'wallpaper_countdown_uninstall.log'
+$InstallTitle = 'התקנת שעון הספירה לאחור'
+$UninstallTitle = 'הסרת שעון הספירה לאחור'
 $failures = 0
+New-Item -ItemType Directory -Force -Path $ScreenshotDir | Out-Null
 
 function Test-That([string]$Description, [scriptblock]$Condition) {
     $passed = try { [bool](& $Condition) } catch { $false }
@@ -22,29 +43,105 @@ function Test-That([string]$Description, [scriptblock]$Condition) {
     else { Write-Host "  FAILED $Description"; $script:failures++ }
 }
 
+function Get-Log([string]$Path) {
+    if (Test-Path $Path) { Get-Content $Path -Raw -Encoding UTF8 } else { '' }
+}
+
 function Show-Log([string]$Path) {
-    if (Test-Path $Path) { Get-Content $Path | ForEach-Object { Write-Host "    | $_" } }
+    (Get-Log $Path) -split "`r?`n" | Where-Object { $_ } | ForEach-Object { Write-Host "    | $_" }
 }
 
-function Wait-ForLog([string[]]$Paths, [string]$Pattern, [int]$Seconds) {
-    $deadline = (Get-Date).AddSeconds($Seconds)
-    while ((Get-Date) -lt $deadline) {
-        foreach ($path in $Paths) {
-            if ((Test-Path $path) -and (Get-Content $path -Raw) -match $Pattern) { return $true }
-        }
-        Start-Sleep -Seconds 1
+function New-Package([int]$DaysAhead) {
+    # A ZIP like GitHub's of this checkout, with a target date $DaysAhead from today. Its
+    # repository does not exist, so the app's downloads fail and it uses the installed files.
+    $staging = Join-Path $env:TEMP "e2e_package_$([guid]::NewGuid())"
+    $folder = Join-Path $staging 'AutoCustomBackgroundDesktop-e2e'
+    New-Item -ItemType Directory -Force -Path $folder | Out-Null
+    Copy-Item "$RepoRoot\Src", "$RepoRoot\backgrounds" -Destination $folder -Recurse
+    $config = Get-Content "$folder\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+    $config.github.username = 'e2e-no-such-user-0'
+    $config.wallpaper.targetDate = (Get-Date).AddDays($DaysAhead).ToString('yyyy-MM-dd')
+    $config | ConvertTo-Json -Depth 5 | Set-Content "$folder\Src\config.json" -Encoding UTF8
+
+    $zip = "$staging.zip"
+    [IO.Compression.ZipFile]::CreateFromDirectory($folder, $zip, 'Optimal', $true)
+    Remove-Item $staging -Recurse -Force
+    return $zip
+}
+
+function Start-Exe([string]$Name, [string]$Arguments) {
+    $exe = Join-Path $ExeDir "$Name.exe"
+    if ($Arguments) { return Start-Process $exe -ArgumentList $Arguments -PassThru }
+    return Start-Process $exe -PassThru
+}
+
+function Wait-Exit($Process, [int]$Seconds = 600) {
+    # Returns the exit code, or $null if it was still running.
+    if (-not $Process.WaitForExit($Seconds * 1000)) {
+        Stop-Process -Id $Process.Id -Force -ErrorAction SilentlyContinue
+        return $null
     }
-    return $false
+    return $Process.ExitCode
 }
 
-function Start-UntilLogged([string]$Script, [string[]]$Logs, [string]$Pattern) {
-    # install.ps1 and uninstall.ps1 end with a message box, which nobody can close here:
-    # wait for their last log line instead, then close them.
-    $process = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$Script`"" -PassThru
-    $logged = Wait-ForLog $Logs $Pattern 600
-    Start-Sleep -Seconds 1
-    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-    return $logged
+# --- Driving a window -----------------------------------------------------------------
+
+function Find-Window([string]$Title, $Process) {
+    $condition = [Windows.Automation.AndCondition]::new(
+        [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $Title),
+        [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, $Process.Id))
+    $deadline = (Get-Date).AddSeconds(60)
+    do {
+        $window = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', $condition)
+        if ($window) { return $window }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $deadline)
+    throw "The window '$Title' did not open."
+}
+
+function Wait-Control($Window, [string]$Name, [int]$Seconds = 120) {
+    # A visible, enabled control with this text.
+    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $Name)
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    do {
+        foreach ($control in $Window.FindAll('Descendants', $condition)) {
+            if (-not $control.Current.IsOffscreen -and $control.Current.IsEnabled) { return $control }
+        }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $deadline)
+    throw "'$Name' did not appear."
+}
+
+function Invoke-Control($Window, [string]$Name, [int]$Seconds = 120) {
+    # Clicks it with the mouse, as a user would.
+    $area = (Wait-Control $Window $Name $Seconds).Current.BoundingRectangle
+    [E2EMouse]::SetForegroundWindow([IntPtr]$Window.Current.NativeWindowHandle) | Out-Null
+    Start-Sleep -Milliseconds 300
+    [E2EMouse]::Click([int]($area.X + $area.Width / 2), [int]($area.Y + $area.Height / 2))
+}
+
+function Save-Screenshot($Window, [string]$Name) {
+    Start-Sleep -Milliseconds 800
+    $area = $Window.Current.BoundingRectangle
+    $bitmap = [Drawing.Bitmap]::new([int]$area.Width, [int]$area.Height)
+    $graphics = [Drawing.Graphics]::FromImage($bitmap)
+    try {
+        $graphics.CopyFromScreen([int]$area.X, [int]$area.Y, 0, 0, $bitmap.Size)
+        $bitmap.Save((Join-Path $ScreenshotDir "$Name.png"))
+    }
+    finally { $graphics.Dispose(); $bitmap.Dispose() }
+}
+
+# --- Checks ---------------------------------------------------------------------------
+
+function Test-Installed([bool]$LockScreen) {
+    $logs = Get-ChildItem "$AppDir\logs" -Filter *.log | Get-Content -Raw -Encoding UTF8
+    Test-That 'install.ps1 logged success' { (Get-Log $InstallLog) -match 'Installed\.' }
+    Test-That 'the task runs daily and at logon' { (Get-ScheduledTask -TaskName $TaskName).Triggers.Count -eq 2 }
+    Test-That 'the first run set the desktop wallpaper' { $logs -match 'Desktop wallpaper set' }
+    Test-That 'Windows uses it as the desktop wallpaper' { (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -like '*\cache\wallpaper.png' }
+    Test-That "the lock screen choice was saved ($LockScreen)" { (Get-Content "$AppDir\settings.json" -Raw | ConvertFrom-Json).targets.lockScreen -eq $LockScreen }
+    Test-That "the lock screen was set only if chosen ($LockScreen)" { (Test-Path "$AppDir\cache\lockscreen-applied.flag") -eq $LockScreen }
 }
 
 function Test-NothingLeft {
@@ -52,8 +149,8 @@ function Test-NothingLeft {
     Test-That 'no staging folder is left' { -not (Test-Path "$AppDir.new") }
     Test-That 'the scheduled task is gone' { -not (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) }
     Test-That 'no folder in %LOCALAPPDATA%' { -not (Test-Path "$env:LOCALAPPDATA\WallpaperCountdown") }
-    Test-That 'no downloaded ZIP is left in TEMP' { -not (Get-ChildItem $UserTemp, $env:TEMP -Filter 'wallpaper_countdown_*.zip' -ErrorAction SilentlyContinue) }
-    Test-That 'no uninstaller copy is left in TEMP' { -not (Test-Path "$env:TEMP\wallpaper_countdown_uninstall.ps1") }
+    Test-That 'no downloaded ZIP is left in TEMP' { -not (Get-ChildItem (Split-Path $InstallLog), $env:TEMP -Filter 'wallpaper_countdown_*.zip' -ErrorAction SilentlyContinue) }
+    Test-That 'no uninstaller copy is left in TEMP' { -not (Test-Path "$env:TEMP\wallpaper_countdown_uninstall") }
     Test-That 'the desktop wallpaper is cleared' { (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -eq '' }
 }
 
@@ -67,77 +164,113 @@ Write-Host "explorer.exe sessions: $((Get-Process explorer -ErrorAction Silently
 Write-Host "This process' session: $((Get-Process -Id $PID).SessionId)"
 
 # ---------------------------------------------------------------------------------------
-Write-Host "`n== 1. install.ps1 downloads $Repository@$Branch, registers the task and runs it"
+Write-Host "`n== 1. The install wizard, with the lock screen chosen too"
 Reset-Machine
-$owner, $name = $Repository -split '/'
-$installer = Join-Path $env:TEMP 'e2e_install.ps1'
-(Get-Content "$RepoRoot\Src\install.ps1" -Raw) `
-    -replace "(?m)^\`$githubUsername = .*$", "`$githubUsername = '$owner'" `
-    -replace "(?m)^\`$githubRepoName = .*$", "`$githubRepoName = '$name'" `
-    -replace "(?m)^\`$githubBranchName = .*$", "`$githubBranchName = '$Branch'" |
-    Set-Content $installer
-
-$installed = Start-UntilLogged $installer @($InstallLog, "$env:TEMP\wallpaper_countdown_install.log") 'Installed\.|Failed:'
+$package = New-Package 5
+$process = Start-Exe install "-Source `"$package`""
+try {
+    $window = Find-Window $InstallTitle $process
+    Wait-Control $window 'הבא' | Out-Null
+    Save-Screenshot $window '1-install-welcome'
+    Invoke-Control $window 'הבא'
+    Invoke-Control $window 'מסך הנעילה'
+    Wait-Control $window 'התקנה' | Out-Null
+    Save-Screenshot $window '2-install-settings'
+    Invoke-Control $window 'התקנה'
+    Start-Sleep -Seconds 1
+    Save-Screenshot $window '3-install-progress'
+    Wait-Control $window 'סיום' 600 | Out-Null
+    Save-Screenshot $window '4-install-done'
+    Invoke-Control $window 'סיום'
+}
+catch { Write-Host "  $_" }
+$exitCode = Wait-Exit $process 60
 Show-Log $InstallLog
-Show-Log "$env:TEMP\wallpaper_countdown_install.log"
-Test-That 'install.ps1 reports success' { $installed -and (Get-Content $InstallLog -Raw) -match 'Installed\.' }
+Test-That 'install.exe exited with 0' { $exitCode -eq 0 }
+Test-Installed $true
 
-# The repository's own config.json decides what the first run did: with a target date
-# that has passed, the app removes itself; otherwise the wallpaper is set.
-if (Test-Path $AppDir) {
-    $logs = Get-ChildItem "$AppDir\logs" -Filter *.log | Get-Content -Raw
-    Write-Host '  The target date is ahead: the app stays installed.'
-    Test-That 'the first run set the desktop wallpaper' { $logs -match 'Desktop wallpaper set' }
-    Test-That 'the task runs daily and at logon' { (Get-ScheduledTask -TaskName $TaskName).Triggers.Count -eq 2 }
-    $uninstalled = Start-UntilLogged "$AppDir\Src\uninstall.ps1" @($UninstallLog) 'Uninstalled\.|Could not'
+# ---------------------------------------------------------------------------------------
+Write-Host "`n== 2. The uninstall window"
+$process = Start-Exe uninstall
+try {
+    $window = Find-Window $UninstallTitle $process
+    Wait-Control $window 'הסרה' | Out-Null
+    Save-Screenshot $window '5-uninstall-confirm'
+    Invoke-Control $window 'הסרה'
+    Wait-Control $window 'סגירה' 300 | Out-Null
+    Save-Screenshot $window '6-uninstall-done'
+    Invoke-Control $window 'סגירה'
+}
+catch { Write-Host "  $_" }
+$exitCode = Wait-Exit $process 60
+Show-Log $UninstallLog
+Test-That 'uninstall.exe exited with 0' { $exitCode -eq 0 }
+Test-That 'every step succeeded, the lock screen included' { (Get-Log $UninstallLog) -match 'Uninstalled\.' -and (Get-Log $UninstallLog) -notmatch 'Failed:' }
+Test-NothingLeft
+
+# ---------------------------------------------------------------------------------------
+Write-Host "`n== 3. A silent install, then the app removes itself when the countdown is over"
+Reset-Machine
+$exitCode = Wait-Exit (Start-Exe install "-Silent -Source `"$package`"")
+Show-Log $InstallLog
+Test-That 'install.exe -Silent exited with 0' { $exitCode -eq 0 }
+Test-Installed $false
+
+$config = Get-Content "$AppDir\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+$config.wallpaper.targetDate = (Get-Date).AddDays(-1).ToString('yyyy-MM-dd')
+$config | ConvertTo-Json -Depth 5 | Set-Content "$AppDir\Src\config.json" -Encoding UTF8
+Start-ScheduledTask -TaskName $TaskName
+$deadline = (Get-Date).AddSeconds(120)
+while ((Get-Log $UninstallLog) -notmatch 'Uninstalled\.|Could not' -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+Start-Sleep -Seconds 3
+Show-Log $UninstallLog
+Test-That 'the daily run uninstalled the app' { (Get-Log $UninstallLog) -match 'Uninstalled\.' }
+Test-NothingLeft
+
+# ---------------------------------------------------------------------------------------
+Write-Host "`n== 4. The install wizard when the countdown is over"
+Reset-Machine
+$process = Start-Exe install "-Source `"$(New-Package -1)`""
+try {
+    $window = Find-Window $InstallTitle $process
+    Wait-Control $window 'סגירה' | Out-Null
+    Save-Screenshot $window '7-install-ended'
+    Invoke-Control $window 'סגירה'
+}
+catch { Write-Host "  $_" }
+$exitCode = Wait-Exit $process 60
+Test-That 'install.exe exited with 1 and installed nothing' { $exitCode -eq 1 -and -not (Test-Path $AppDir) }
+
+# ---------------------------------------------------------------------------------------
+Write-Host "`n== 5. A silent install of $Repository@$Branch from GitHub"
+Reset-Machine
+$exitCode = Wait-Exit (Start-Exe install "-Silent -Source https://github.com/$Repository/archive/refs/heads/$Branch.zip")
+Show-Log $InstallLog
+# The repository's own config.json decides: a target date that has passed is refused.
+if ((Get-Log $InstallLog) -match 'has passed') {
+    Write-Host '  The target date has passed: nothing was installed.'
+    Test-That 'install.exe -Silent exited with 1' { $exitCode -eq 1 }
 }
 else {
-    Write-Host '  The target date has passed: the first run started the uninstall.'
-    $uninstalled = Wait-ForLog @($UninstallLog) 'Uninstalled\.|Could not' 120
-    Start-Sleep -Seconds 2
+    Test-That 'install.exe -Silent exited with 0' { $exitCode -eq 0 }
+    Test-That 'install.ps1 logged success' { (Get-Log $InstallLog) -match 'Installed\.' }
+    Test-That 'uninstall.exe -Silent exited with 0' { (Wait-Exit (Start-Exe uninstall '-Silent')) -eq 0 }
 }
-Show-Log $UninstallLog
-Test-That 'uninstall.ps1 reports success' { $uninstalled -and (Get-Content $UninstallLog -Raw) -match 'Uninstalled\.' }
 Test-NothingLeft
 
 # ---------------------------------------------------------------------------------------
-Write-Host "`n== 2. An install of this checkout with a target date ahead, offline"
+Write-Host "`n== 6. uninstall.exe when nothing is installed"
 Reset-Machine
-New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
-Copy-Item "$RepoRoot\Src", "$RepoRoot\backgrounds" -Destination $AppDir -Recurse
-$config = Get-Content "$AppDir\Src\config.json" -Raw | ConvertFrom-Json
-# A repository that does not exist, so every download fails and the installed files are used.
-$config.github.username = 'e2e-no-such-user-0'
-$config.wallpaper.targetDate = (Get-Date).AddDays(5).ToString('yyyy-MM-dd')
-$config.wallpaper.targets.lockScreen = $true
-$config | ConvertTo-Json -Depth 5 | Set-Content "$AppDir\Src\config.json" -Encoding UTF8
-
-# Register and start the task with install.ps1's own functions, without running the installer.
-$ast = [Management.Automation.Language.Parser]::ParseFile("$RepoRoot\Src\install.ps1", [ref]$null, [ref]$null)
-foreach ($function in $ast.FindAll({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
-    if ($function.Name -in 'Register-Task', 'Invoke-FirstRun') { . ([scriptblock]::Create($function.Extent.Text)) }
+$process = Start-Exe uninstall
+try {
+    $window = Find-Window $UninstallTitle $process
+    Wait-Control $window 'סגירה' | Out-Null
+    Save-Screenshot $window '8-uninstall-not-installed'
+    Invoke-Control $window 'סגירה'
 }
-Register-Task $TaskName $AppDir $config "$env:USERDOMAIN\$env:USERNAME"
-$firstRun = try { Invoke-FirstRun $TaskName; $true } catch { Write-Host "  $_"; $false }
-Get-ChildItem "$AppDir\logs" -Filter *.log | ForEach-Object { Show-Log $_.FullName }
-
-Test-That 'the scheduled run succeeded' { $firstRun }
-Test-That 'the countdown image was drawn' { Test-Path "$AppDir\cache\wallpaper.png" }
-Test-That 'Windows uses it as the desktop wallpaper' { (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -like '*\cache\wallpaper.png' }
-Test-That 'the lock screen was set' { Test-Path "$AppDir\cache\lockscreen-applied.flag" }
-Test-That 'the daily log is inside the app folder' { Get-ChildItem "$AppDir\logs" -Filter 'daily_run_*.log' }
-
-$uninstalled = Start-UntilLogged "$AppDir\Src\uninstall.ps1" @($UninstallLog) 'Uninstalled\.|Could not'
-Show-Log $UninstallLog
-Test-That 'uninstall.ps1 reports success' { $uninstalled -and (Get-Content $UninstallLog -Raw) -match 'Uninstalled\.' }
-Test-That 'the lock screen was restored without errors' { (Get-Content $UninstallLog -Raw) -notmatch 'Could not reset' }
-Test-NothingLeft
-
-# ---------------------------------------------------------------------------------------
-Write-Host "`n== 3. uninstall.ps1 when nothing is installed"
-Reset-Machine
-$notInstalled = Start-UntilLogged "$RepoRoot\Src\uninstall.ps1" @($UninstallLog) 'Not installed'
-Test-That 'it says the app is not installed' { $notInstalled }
+catch { Write-Host "  $_" }
+Test-That 'uninstall.exe exited with 0' { (Wait-Exit $process 60) -eq 0 }
+Test-That 'it logged that the app is not installed' { (Get-Log $UninstallLog) -match 'Not installed' }
 
 Write-Host ''
 if ($failures) { Write-Host "$failures check(s) failed."; exit 1 }

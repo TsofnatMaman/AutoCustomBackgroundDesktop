@@ -1,14 +1,16 @@
 name: Build EXE
 
 # Builds release/install.exe and release/uninstall.exe from Src/install.ps1 and
-# Src/uninstall.ps1 and commits them to the branch.
+# Src/uninstall.ps1 (see scripts/build_exe.ps1) and commits them to the branch.
 on:
   push:
     branches: ['**']
     paths:
       - Src/install.ps1
       - Src/uninstall.ps1
+      - Src/SetupWindow.ps1
       - Src/icons/**
+      - scripts/build_exe.ps1
       - .github/workflows/build-exe.yml
   workflow_run:
     workflows: [Auto Update Config and Install]
@@ -52,9 +54,7 @@ jobs:
           Set-PSRepository PSGallery -InstallationPolicy Trusted
           Install-Module ps2exe -RequiredVersion 1.0.18 -Scope CurrentUser -Force
           Import-Module ps2exe -RequiredVersion 1.0.18
-          New-Item -ItemType Directory -Path release -Force | Out-Null
-          Invoke-ps2exe Src/install.ps1 release/install.exe -noConsole -requireAdmin -iconFile Src/icons/install.ico -title 'Wallpaper Installer' -description 'Installs the countdown wallpaper'
-          Invoke-ps2exe Src/uninstall.ps1 release/uninstall.exe -noConsole -iconFile Src/icons/uninstall.ico -title 'Wallpaper Uninstaller' -description 'Removes the countdown wallpaper'
+          ./scripts/build_exe.ps1
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -82,7 +82,7 @@ jobs:
           BRANCH: ${{ needs.build.outputs.branch }}
           BUILT_FROM: ${{ needs.build.outputs.sha }}
         run: |
-          if ! git diff --quiet "$BUILT_FROM" HEAD -- Src/install.ps1 Src/uninstall.ps1 Src/icons; then
+          if ! git diff --quiet "$BUILT_FROM" HEAD -- Src/install.ps1 Src/uninstall.ps1 Src/SetupWindow.ps1 Src/icons scripts/build_exe.ps1; then
             echo 'The sources changed during the build; a newer run will publish.'
             exit 0
           fi
