@@ -310,4 +310,28 @@ function Poll-Img {
         -Validate { param($p) Test-ImageFile -Path $p }
 }
 
-Export-ModuleMember -Function Get-RemoteBaseUrl, Poll-RemoteConfig, Poll-Img, Test-ImageFile, Get-SafeImageRelativePath, Test-PathUnderRoot
+function Test-RemoteEncryptedImage {
+    # True when "<imagePath>.enc" exists on the remote. Together with a failed
+    # image download this means a key is missing or no longer matches.
+    param(
+        $cfg,
+        [string]$ImgRemoteUrl = $null,
+        [string]$LogFile = $null
+    )
+
+    try {
+        $imgPath = Get-SafeImageRelativePath -ImagePath ([string]$cfg.github.imagePath)
+        if (-not $imgPath) { return $false }
+        if ([string]::IsNullOrWhiteSpace($ImgRemoteUrl)) {
+            $ImgRemoteUrl = "$(Get-RemoteBaseUrl -cfg $cfg)/$imgPath"
+        }
+
+        $response = Invoke-WebRequest -Uri "$ImgRemoteUrl.enc" -Method Head -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop
+        return ([int]$response.StatusCode -eq 200)
+    }
+    catch {
+        return $false
+    }
+}
+
+Export-ModuleMember -Function Get-RemoteBaseUrl, Poll-RemoteConfig, Poll-Img, Test-RemoteEncryptedImage, Test-ImageFile, Get-SafeImageRelativePath, Test-PathUnderRoot

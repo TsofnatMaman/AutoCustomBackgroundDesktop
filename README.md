@@ -106,7 +106,7 @@ The repository can stay public while the images are unreadable to everyone who d
 
 **For the person who installs**
 
-Run `install.exe`. When the repository contains encrypted images, a small window asks for the key. A wrong key is rejected on the spot. The key is stored encrypted with Windows DPAPI for that Windows user only, and is never written to the repository.
+Run `install.exe`. When the repository contains encrypted images, a small window asks for the key. A wrong key is rejected on the spot. If encrypted images appear later (or the key changes), the daily run notices that the download fails although `<imagePath>.enc` exists and opens the same window, at most once every 20 hours. The key is kept only if it really decrypts the image; choosing "Later" changes nothing. The key is stored encrypted with Windows DPAPI for that Windows user only, and is never written to the repository.
 
 **Good to know**
 

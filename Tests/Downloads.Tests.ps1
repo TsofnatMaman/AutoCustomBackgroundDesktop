@@ -242,6 +242,36 @@ Describe "Poll-Img" {
     }
 }
 
+Describe "Test-RemoteEncryptedImage" {
+    BeforeEach {
+        Mock Get-RemoteBaseUrl { "https://mock.com" } -ModuleName "Downloads"
+        $script:cfg = @{ github = @{ username = "u"; repository = "r"; branch = "main"; imagePath = "backgrounds/1.jpg" } }
+    }
+
+    It "Should be true when the .enc file exists" {
+        Mock Invoke-WebRequest { [pscustomobject]@{ StatusCode = 200 } } -ModuleName "Downloads"
+
+        Test-RemoteEncryptedImage -cfg $script:cfg | Should -Be $true
+        Should -Invoke -CommandName Invoke-WebRequest -ModuleName "Downloads" -ParameterFilter {
+            $Uri -eq "https://mock.com/backgrounds/1.jpg.enc" -and $Method -eq "Head"
+        }
+    }
+
+    It "Should be false when the request fails" {
+        Mock Invoke-WebRequest { throw "404" } -ModuleName "Downloads"
+
+        Test-RemoteEncryptedImage -cfg $script:cfg | Should -Be $false
+    }
+
+    It "Should be false for an unsafe image path" {
+        Mock Invoke-WebRequest { [pscustomobject]@{ StatusCode = 200 } } -ModuleName "Downloads"
+        $script:cfg.github.imagePath = "../secret.jpg"
+
+        Test-RemoteEncryptedImage -cfg $script:cfg | Should -Be $false
+        Should -Invoke -CommandName Invoke-WebRequest -ModuleName "Downloads" -Times 0 -Exactly
+    }
+}
+
 Describe "Poll-Remote with DecryptKey" {
     BeforeEach {
         Mock Write-Log {} -ModuleName "Downloads"
