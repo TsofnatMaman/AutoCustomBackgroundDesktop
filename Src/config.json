@@ -1,7 +1,6 @@
 ﻿{
   "system": {
-    "taskName": "ChangeWallpaperEveryDay",
-    "appFolder": ".wallpaper_countdown"
+    "taskName": "ChangeWallpaperEveryDay"
   },
   "github": {
     "username": "TsofnatMaman",

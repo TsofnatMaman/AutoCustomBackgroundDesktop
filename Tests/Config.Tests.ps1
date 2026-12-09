@@ -1,43 +1,67 @@
-Import-Module "$PSScriptRoot/../Src/Modules/Config.psm1"
-Import-Module "$PSScriptRoot/../Src/Modules/Logging.psm1"
+﻿BeforeAll {
+    Import-Module "$PSScriptRoot/../Src/Modules/Config.psm1" -Force
 
-Describe "Get-Config" {
-    BeforeAll {
-        # Mocking Write-Log so we don't need the actual Logging module loaded
-        Mock Write-Log { }
-        
-        $TestConfigPath = "$TestDrive\config.json"
+    function New-TestConfig {
+        '{
+            "system": { "taskName": "Task" },
+            "github": { "username": "user", "repository": "repo", "branch": "feat/x", "imagePath": "backgrounds/1.jpg" },
+            "wallpaper": { "targetDate": "2030-01-01", "text": "{days} days", "time": "00:30" }
+        }' | ConvertFrom-Json
+    }
+}
+
+Describe 'Get-SafeImagePath' {
+    It 'normalizes <Value>' -TestCases @(
+        @{ Value = 'backgrounds\1.jpg'; Expected = 'backgrounds/1.jpg' }
+        @{ Value = '/images/bg.PNG'; Expected = 'images/bg.PNG' }
+        @{ Value = 'רקעים/תמונה 1.jpeg'; Expected = 'רקעים/תמונה 1.jpeg' }
+    ) {
+        Get-SafeImagePath $Value | Should -Be $Expected
     }
 
-    Context "Invalid Inputs" {
-        It "Throws an error when the path is null or empty" {
-            { Get-Config -ConfigFilePath "" } | Should -Throw "Config File Path () not provided or does not exist."
-        }
+    It 'rejects <Value>' -TestCases @(
+        @{ Value = '../x.jpg' }
+        @{ Value = 'a/../../x.jpg' }
+        @{ Value = 'C:\Users\me\x.jpg' }
+        @{ Value = 'a/b.jpg?x=1' }
+        @{ Value = 'a/b%2e.jpg' }
+        @{ Value = 'a//b.jpg' }
+        @{ Value = 'a/b.ps1' }
+        @{ Value = 'a./b.jpg' }
+        @{ Value = 'a /b.jpg' }
+        @{ Value = '' }
+    ) {
+        Get-SafeImagePath $Value | Should -BeNullOrEmpty
+    }
+}
 
-        It "Throws an error when the file does not exist" {
-            $NonExistentPath = "C:\ThisFileDoesNotExist.json"
-            { Get-Config -ConfigFilePath $NonExistentPath } | Should -Throw "Config File Path ($NonExistentPath) not provided or does not exist."
-        }
+Describe 'Test-Config' {
+    It 'accepts a complete config' {
+        Test-Config (New-TestConfig) (New-TestConfig) | Should -BeTrue
     }
 
-    Context "Valid Configuration" {
-        It "Returns a PSCustomObject when valid JSON is provided" {
-            $JsonContent = '{"Setting": "Value", "Port": 8080}'
-            $JsonContent | Out-File -FilePath $TestConfigPath -Encoding utf8
-            
-            $Result = Get-Config -ConfigFilePath $TestConfigPath
-            
-            $Result.Setting | Should -Be "Value"
-            $Result.Port | Should -Be 8080
-        }
+    It 'rejects a config where <Change>' -TestCases @(
+        @{ Change = 'the user changed'; Edit = { param($c) $c.github.username = 'attacker' } }
+        @{ Change = 'the repository changed'; Edit = { param($c) $c.github.repository = 'other' } }
+        @{ Change = 'the task name changed'; Edit = { param($c) $c.system.taskName = 'Other' } }
+        @{ Change = 'the image path leaves the folder'; Edit = { param($c) $c.github.imagePath = '..\..\x.jpg' } }
+        @{ Change = 'the branch contains ..'; Edit = { param($c) $c.github.branch = 'a/../b' } }
+        @{ Change = 'the date is invalid'; Edit = { param($c) $c.wallpaper.targetDate = 'soon' } }
+        @{ Change = 'the text is missing'; Edit = { param($c) $c.wallpaper.text = $null } }
+    ) {
+        $config = New-TestConfig
+        & $Edit $config
+        Test-Config $config (New-TestConfig) | Should -BeFalse
     }
+}
 
-    Context "Malformed JSON" {
-        It "Throws an error when JSON is invalid" {
-            $InvalidJson = '{"Setting": "Value", "MissingQuote: 8080}'
-            $InvalidJson | Out-File -FilePath $TestConfigPath -Encoding utf8
-
-            { Get-Config -ConfigFilePath $TestConfigPath } | Should -Throw
-        }
+Describe 'Get-DaysRemaining' {
+    It 'counts whole days to the target date from <Now>' -TestCases @(
+        @{ Now = '2026-04-10T23:59:00'; Expected = 5 }
+        @{ Now = '2026-04-15T15:00:00'; Expected = 0 }
+        @{ Now = '2026-04-16T00:30:00'; Expected = -1 }
+    ) {
+        Mock Get-Date ([scriptblock]::Create("[datetime]'$Now'")) -ModuleName Config
+        Get-DaysRemaining ('{ "wallpaper": { "targetDate": "2026-04-15" } }' | ConvertFrom-Json) | Should -Be $Expected
     }
 }

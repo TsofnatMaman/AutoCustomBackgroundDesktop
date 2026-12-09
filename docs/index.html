@@ -540,7 +540,7 @@ const I18N = {
     enc_btn: "לדף ההצפנה ←",
     faq_e: "עזרה", faq_h: "שאלות נפוצות",
     q1: "האנטי-וירוס חוסם את ההתקנה", a1: "הקובץ נבנה אוטומטית מהקוד הפתוח בריפו, וייתכן שחלק מהאנטי-וירוסים יסמנו קבצי exe לא חתומים. אפשר להשבית אותו לזמן ההתקנה, או לקרוא את הקוד ב-GitHub לפני כן.",
-    q2: "איך מסירים?", a2: "מריצים את uninstall.exe מאותו משתמש Windows. הוא מנקה את הרקע, מסיר את המשימה המתוזמנת ומוחק את תיקיית ההתקנה. כשהספירה מגיעה לאפס מוצגת תזכורת להסיר.",
+    q2: "איך מסירים?", a2: "מריצים את uninstall.exe מאותו משתמש Windows. הוא מנקה את הרקע, מסיר את המשימה המתוזמנת ומוחק את תיקיית ההתקנה. כשהספירה מגיעה לאפס התוכנה מסירה את עצמה.",
     q3: "מתי הרקע מתעדכן?", a3: "כל לילה ב-00:30 (אפשר לשנות ב-config.json) ובכל כניסה של המשתמש למחשב. אם המחשב היה כבוי, העדכון יתבצע ברגע שיופעל.",
     q4: "אפשר לשנות תמונה אחרי ההתקנה?", a4: "כן. מעלים תמונה חדשה לתיקיית backgrounds, משנים את הנתיב ב-config.json, וההרצה הבאה תשתמש בה. אין צורך להתקין מחדש.",
     q5: "מסך הנעילה לא מתעדכן", a5: "עדכון מסך נעילה דורש להפעיל אותו ב-config.json, ועלול להיחסם במחשבים ארגוניים שמנהלים את המסך מרכזית. שולחן העבודה יתעדכן בכל מקרה.",
@@ -638,7 +638,7 @@ const I18N = {
     enc_btn: "Open the encryption page →",
     faq_e: "Help", faq_h: "FAQ",
     q1: "My antivirus blocks the installer", a1: "The file is built automatically from the open source code in the repo, and some antivirus tools flag unsigned executables. You can disable it during install, or read the code on GitHub first.",
-    q2: "How do I uninstall?", a2: "Run uninstall.exe as the same Windows user. It clears the wallpaper, removes the scheduled task and deletes the install folder. When the countdown ends you'll get a reminder.",
+    q2: "How do I uninstall?", a2: "Run uninstall.exe as the same Windows user. It clears the wallpaper, removes the scheduled task and deletes the install folder. When the countdown ends, the app removes itself.",
     q3: "When does it update?", a3: "Every night at 00:30 (configurable in config.json) and at every sign-in. If the PC was off, it updates as soon as it starts.",
     q4: "Can I change the picture later?", a4: "Yes. Upload a new image to backgrounds, change the path in config.json, and the next run uses it. No reinstall needed.",
     q5: "The lock screen doesn't change", a5: "Lock screen updates must be enabled in config.json and can be blocked on managed work PCs. The desktop wallpaper still updates.",
@@ -781,7 +781,7 @@ vid.addEventListener("timeupdate", markChapter);
 
 /* ================= Encryption screen ================= */
 // <crypto>
-// Format "WPE1" - keep in sync with Src/Modules/Crypto.psm1 and Src/install.ps1.
+// Format "WPE1" - keep in sync with Src/Modules/Crypto.psm1.
 //   "WPE1" | salt(16) | iv(16) | AES-256-CBC ciphertext | HMAC-SHA256 tag(32) over everything before it
 // Keys: PBKDF2-HMAC-SHA256(password UTF-8, salt, 200000) -> 64 bytes = AES key(32) + HMAC key(32).
 const WPE_MAGIC = new Uint8Array([0x57, 0x50, 0x45, 0x31]);
