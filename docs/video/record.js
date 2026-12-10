@@ -1,9 +1,9 @@
-// Records scripts/video/tour.html into docs/tour.mp4 (+ poster, chapters).
-// Usage: node scripts/video/record.js [outDir]   (needs playwright + ffmpeg)
+// Records docs/video/tour.html into docs/tour.mp4 (+ poster, chapters).
+// Usage: node docs/video/record.js [outDir]   (needs playwright + ffmpeg)
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path');
-const out = path.resolve(process.argv[2] || path.join(__dirname, '../../docs'));
+const out = path.resolve(process.argv[2] || path.join(__dirname, '..'));
 const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'tour-'));
 (async () => {
   const b = await chromium.launch();
