@@ -3,8 +3,8 @@
 # daily and at logon, and runs it once.
 #
 # It needs no administrator rights: the files, the task and the wallpaper are all the
-# user's own. A task made with administrator rights could not be changed or removed by
-# the user later, not even by the app's own uninstall.
+# user's own. A task made with administrator rights could later be changed or removed only
+# with them again, as the tasks of earlier versions are (see Remove-Task in Setup.ps1).
 #
 #   install.exe           a wizard: shows what will be installed, lets the user choose the
 #                         daily time and where to show the countdown, and installs.
