@@ -155,8 +155,22 @@ function Test-NothingLeft {
 }
 
 function Reset-Machine {
+    # Also what a failed scenario left, so the next one starts clean.
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
-    Remove-Item $AppDir, "$AppDir.new", $InstallLog, $UninstallLog -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $AppDir, "$AppDir.new", $InstallLog, $UninstallLog, "$env:TEMP\wallpaper_countdown_uninstall" -Recurse -Force -ErrorAction SilentlyContinue
+    Get-ChildItem (Split-Path $InstallLog), $env:TEMP -Filter 'wallpaper_countdown_*.zip' -ErrorAction SilentlyContinue | Remove-Item -Force
+}
+
+function Close-Window($Window, [string]$Name, [string]$Problem) {
+    # After a scenario went wrong: keeps a screenshot of the window, then closes it with
+    # its own button, so the program can clean up after itself.
+    Write-Host "  $Problem"
+    if (-not $Window) { return }
+    try {
+        Save-Screenshot $Window "$Name-failed"
+        Invoke-Control $Window 'סגירה' 10
+    }
+    catch { Write-Host "  Could not close the window: $_" }
 }
 
 Write-Host "Windows user: $env:USERDOMAIN\$env:USERNAME ($Sid)"
@@ -168,6 +182,7 @@ Write-Host "`n== 1. The install wizard, with the lock screen chosen too"
 Reset-Machine
 $package = New-Package 5
 $process = Start-Exe install "-Source `"$package`""
+$window = $null
 try {
     $window = Find-Window $InstallTitle $process
     Wait-Control $window 'הבא' | Out-Null
@@ -183,7 +198,7 @@ try {
     Save-Screenshot $window '4-install-done'
     Invoke-Control $window 'סיום'
 }
-catch { Write-Host "  $_" }
+catch { Close-Window $window '1-install' $_ }
 $exitCode = Wait-Exit $process 60
 Show-Log $InstallLog
 Test-That 'install.exe exited with 0' { $exitCode -eq 0 }
@@ -192,6 +207,7 @@ Test-Installed $true
 # ---------------------------------------------------------------------------------------
 Write-Host "`n== 2. The uninstall window"
 $process = Start-Exe uninstall
+$window = $null
 try {
     $window = Find-Window $UninstallTitle $process
     Wait-Control $window 'הסרה' | Out-Null
@@ -201,7 +217,7 @@ try {
     Save-Screenshot $window '6-uninstall-done'
     Invoke-Control $window 'סגירה'
 }
-catch { Write-Host "  $_" }
+catch { Close-Window $window '2-uninstall' $_ }
 $exitCode = Wait-Exit $process 60
 Show-Log $UninstallLog
 Test-That 'uninstall.exe exited with 0' { $exitCode -eq 0 }
@@ -234,13 +250,14 @@ Test-NothingLeft
 Write-Host "`n== 4. The install wizard when the countdown is over"
 Reset-Machine
 $process = Start-Exe install "-Source `"$(New-Package -1)`""
+$window = $null
 try {
     $window = Find-Window $InstallTitle $process
     Wait-Control $window 'סגירה' | Out-Null
     Save-Screenshot $window '7-install-ended'
     Invoke-Control $window 'סגירה'
 }
-catch { Write-Host "  $_" }
+catch { Close-Window $window '4-install-ended' $_ }
 $exitCode = Wait-Exit $process 60
 Test-That 'install.exe exited with 1 and installed nothing' { $exitCode -eq 1 -and -not (Test-Path $AppDir) }
 
@@ -265,13 +282,14 @@ Test-NothingLeft
 Write-Host "`n== 6. uninstall.exe when nothing is installed"
 Reset-Machine
 $process = Start-Exe uninstall
+$window = $null
 try {
     $window = Find-Window $UninstallTitle $process
     Wait-Control $window 'סגירה' | Out-Null
     Save-Screenshot $window '8-uninstall-not-installed'
     Invoke-Control $window 'סגירה'
 }
-catch { Write-Host "  $_" }
+catch { Close-Window $window '6-uninstall-not-installed' $_ }
 Test-That 'uninstall.exe exited with 0' { (Wait-Exit $process 60) -eq 0 }
 Test-That 'it logged that the app is not installed' { (Get-Log $UninstallLog) -match 'Not installed' }
 

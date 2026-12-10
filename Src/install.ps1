@@ -173,7 +173,10 @@ function Invoke-FirstRun([string]$TaskName) {
     do {
         Wait-Moment 2000
         $info = Get-ScheduledTaskInfo -TaskName $TaskName
-        $finished = $info.LastRunTime -gt $before -and (Get-ScheduledTask -TaskName $TaskName).State -ne 'Running'
+        # Just after it starts, the task can be reported as not running while its result
+        # is still 0x41301, "is running".
+        $finished = $info.LastRunTime -gt $before -and $info.LastTaskResult -ne 0x41301 -and
+            (Get-ScheduledTask -TaskName $TaskName).State -ne 'Running'
     } until ($finished -or (Get-Date) -gt $deadline)
 
     if (-not $finished) { throw 'The first wallpaper update did not finish within 10 minutes.' }
