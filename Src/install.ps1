@@ -29,7 +29,7 @@ $LogFile = Join-Path $env:TEMP 'wallpaper_countdown_install.log'
 $Zip = Join-Path $env:TEMP "wallpaper_countdown_$([guid]::NewGuid()).zip"
 $ExitCode = 1
 $Window = $null
-. "$PSScriptRoot\SetupWindow.ps1"
+. "$PSScriptRoot\Setup.ps1"
 
 function Write-Log([string]$Message) {
     Add-Content -LiteralPath $LogFile -Value ('[{0:yyyy-MM-dd HH:mm:ss}] {1}' -f (Get-Date), $Message) -Encoding UTF8
@@ -94,7 +94,8 @@ function Initialize-Installation {
 
     Save-Download $Source $Zip
     $script:Config = Read-PackageConfig $Zip
-    # Also goes to schtasks.exe (see Remove-AdministratorTask), so only plain characters.
+    # Also goes on schtasks.exe's command line (see Remove-Task in Setup.ps1), so only
+    # plain characters.
     if ($Config.system.taskName -notmatch '^[\w.-]+$') { throw 'config.json has no valid system.taskName.' }
     $script:TaskName = "$($Config.system.taskName)-$($User.Sid)"
     $script:TargetDate = $Config.wallpaper.targetDate -as [datetime]
@@ -128,6 +129,8 @@ function Save-Settings([string]$AppDir, [bool]$Desktop, [bool]$LockScreen) {
 
 function Register-Task([string]$Name, [string]$AppDir, [string]$Time, [string]$Account) {
     $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$AppDir\Src\run_hidden.vbs`""
+    # The logon of this user only: a task that starts at any user's logon needs
+    # administrator rights.
     $triggers = @(
         New-ScheduledTaskTrigger -Daily -At $Time
         New-ScheduledTaskTrigger -AtLogOn -User $Account
@@ -135,28 +138,10 @@ function Register-Task([string]$Name, [string]$AppDir, [string]$Time, [string]$A
     # Runs late if the computer was off at the set time, and also on battery.
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -Compatibility Win8 -Hidden
     $principal = New-ScheduledTaskPrincipal -UserId $Account -LogonType Interactive -RunLevel Limited
-    $task = @{
-        TaskName = $Name; Action = $action; Trigger = $triggers; Settings = $settings; Principal = $principal
-        Description = 'Updates the countdown wallpaper daily and at logon'; Force = $true
-    }
-    try { Register-ScheduledTask @task | Out-Null }
-    catch {
-        if ($_.CategoryInfo.Category -ne 'PermissionDenied') { throw }
-        Remove-AdministratorTask $Name
-        Register-ScheduledTask @task | Out-Null
-    }
-}
-
-function Remove-AdministratorTask([string]$Name) {
-    # Earlier versions installed with administrator rights, and only an administrator can
-    # change or remove a task made that way. Windows asks for those rights for this one
-    # deletion, by schtasks.exe, which has no window to start anything else from.
-    Write-Log "The task $Name was made with administrator rights; asking to remove it."
-    Set-Status 'גרסה קודמת הותקנה בהרשאות מנהל: Windows יבקש אישור להסרת העדכון היומי שלה.'
-    try { $process = Start-Process schtasks.exe -ArgumentList "/Delete /TN $Name /F" -Verb RunAs -WindowStyle Hidden -PassThru }
-    catch { throw "The daily update of an earlier version, installed with administrator rights, can only be removed with an administrator's approval. ($_)" }
-    while (-not $process.HasExited) { Wait-Moment 500 }
-    if ($process.ExitCode -ne 0) { throw "Could not remove the daily update of an earlier version (schtasks exit code $($process.ExitCode))." }
+    # Register-ScheduledTask -Force cannot replace a task made with administrator rights, as
+    # earlier versions made it, but Remove-Task can remove it.
+    Remove-Task $Name
+    Register-ScheduledTask -TaskName $Name -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'Updates the countdown wallpaper daily and at logon' | Out-Null
 }
 
 function Invoke-FirstRun([string]$TaskName) {

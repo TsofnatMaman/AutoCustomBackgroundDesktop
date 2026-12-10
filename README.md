@@ -62,7 +62,7 @@ Only the pictures are encrypted: `config.json` and file names stay public, and p
 
 ## Uninstalling
 
-Run `release/uninstall.exe` as the same Windows user. After one confirmation it shows its steps as it clears the wallpaper, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_countdown`. `uninstall.exe -Silent` does the same without a window, and so does the app itself, automatically, on the target date.
+Run `release/uninstall.exe` as the same Windows user. After one confirmation it shows its steps as it clears the wallpaper, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_countdown`. `uninstall.exe -Silent` does the same without a window, and so does the app itself, automatically, on the target date. If an earlier version installed the app with administrator rights, Windows asks for an administrator's approval to remove its scheduled task, as when installing over it.
 
 ## How it works
 
@@ -72,7 +72,7 @@ Run `release/uninstall.exe` as the same Windows user. After one confirmation it 
 | `Src/run_hidden.vbs` | Started by the scheduled task; runs `daily_run.ps1` without a window. |
 | `Src/daily_run.ps1` | The daily update: refresh `config.json` and the picture, draw the countdown, set the wallpaper; uninstall on the target date. |
 | `Src/uninstall.ps1` | Built into `uninstall.exe`. |
-| `Src/SetupWindow.ps1` | The window of the installer and the uninstaller, and the step runner they share. |
+| `Src/Setup.ps1` | What the installer and the uninstaller share: their window, the step runner and the removal of the scheduled task. |
 | `Src/Modules/Config.psm1` | Validates downloaded config files and counts the days. |
 | `Src/Modules/Remote.psm1` | Downloads files from the repository. |
 | `Src/Modules/Crypto.psm1` | Decrypts `.enc` pictures and stores the key. |

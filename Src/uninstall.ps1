@@ -17,7 +17,7 @@ $LogFile = Join-Path $env:TEMP 'wallpaper_countdown_uninstall.log'
 $Account = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $ExitCode = 1
 $Window = $null
-. "$PSScriptRoot\SetupWindow.ps1"
+. "$PSScriptRoot\Setup.ps1"
 
 function Write-Log([string]$Message) {
     Add-Content -LiteralPath $LogFile -Value ('[{0:yyyy-MM-dd HH:mm:ss}] {1}' -f (Get-Date), $Message) -Encoding UTF8
@@ -46,7 +46,7 @@ $UninstallSteps = @(
         Action = {
             $config = Get-Content (Join-Path $AppDir 'Src\config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
             $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-            Unregister-ScheduledTask -TaskName "$($config.system.taskName)-$sid" -Confirm:$false
+            Remove-Task "$($config.system.taskName)-$sid"
         }
     }
     @{
