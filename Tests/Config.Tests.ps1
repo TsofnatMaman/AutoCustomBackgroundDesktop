@@ -43,6 +43,7 @@ Describe 'Test-Config' {
     It 'rejects a config where <Change>' -TestCases @(
         @{ Change = 'the user changed'; Edit = { param($c) $c.github.username = 'attacker' } }
         @{ Change = 'the repository changed'; Edit = { param($c) $c.github.repository = 'other' } }
+        @{ Change = 'the branch changed'; Edit = { param($c) $c.github.branch = 'main' } }
         @{ Change = 'the task name changed'; Edit = { param($c) $c.system.taskName = 'Other' } }
         @{ Change = 'the image path leaves the folder'; Edit = { param($c) $c.github.imagePath = '..\..\x.jpg' } }
         @{ Change = 'the branch contains ..'; Edit = { param($c) $c.github.branch = 'a/../b' } }

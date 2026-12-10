@@ -96,6 +96,6 @@ python3 -m unittest discover -s Tests -p 'test_*.py'
 
 GitHub Actions:
 
-- `auto-update-config.yml` points `Src/config.json` and `Src/install.ps1` at the fork (default branch only).
+- `auto-update-config.yml` points `Src/config.json` and `Src/install.ps1` at the fork and at the branch that was pushed, so each event's branch installs from itself. An installed copy keeps following its branch: it ignores a `config.json` that names another one.
 - `build-exe.yml` builds the EXE files with `scripts/build_exe.ps1` ([ps2exe](https://github.com/MScholtes/PS2EXE)) and commits them to `release/`.
 - `windows-wallpaper-tests.yml` runs the tests, then builds the EXE files and runs `Tests/EndToEnd.ps1`, which clicks through their windows on the runner and uploads screenshots of them.
