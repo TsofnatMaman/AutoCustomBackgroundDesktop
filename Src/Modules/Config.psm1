@@ -16,8 +16,8 @@ function Get-SafeImagePath([string]$ImagePath) {
 }
 
 function Test-Config($Config, $Installed) {
-    # True when a downloaded config is complete and still names the repository and the
-    # task the app was installed with, so a remote change cannot redirect the app.
+    # True when a downloaded config is complete and names the same repository and task as
+    # the installed config, so a remote change cannot redirect the app.
     return [bool](
         $Config.github.username -eq $Installed.github.username -and
         $Config.github.repository -eq $Installed.github.repository -and

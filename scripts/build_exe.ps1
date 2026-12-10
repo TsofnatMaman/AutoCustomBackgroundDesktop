@@ -18,6 +18,6 @@ foreach ($name in 'install', 'uninstall') {
     [IO.File]::WriteAllText("$build/$name.ps1", $script.Replace($loader, $windowCode), [Text.UTF8Encoding]::new($true))
 }
 
-Invoke-ps2exe "$build/install.ps1" "$OutDir/install.exe" -noConsole -requireAdmin -iconFile "$root/Src/icons/install.ico" -title 'Wallpaper Installer' -description 'Installs the countdown wallpaper'
+Invoke-ps2exe "$build/install.ps1" "$OutDir/install.exe" -noConsole -iconFile "$root/Src/icons/install.ico" -title 'Wallpaper Installer' -description 'Installs the countdown wallpaper'
 Invoke-ps2exe "$build/uninstall.ps1" "$OutDir/uninstall.exe" -noConsole -iconFile "$root/Src/icons/uninstall.ico" -title 'Wallpaper Uninstaller' -description 'Removes the countdown wallpaper'
 Remove-Item -LiteralPath $build -Recurse -Force
