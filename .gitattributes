@@ -1,1 +1,4 @@
 *.enc binary
+
+# The site and the tutorial video source are documentation, not part of the app.
+docs/** linguist-documentation
