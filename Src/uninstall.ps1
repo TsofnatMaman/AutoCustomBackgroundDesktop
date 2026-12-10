@@ -17,7 +17,7 @@ $LogFile = Join-Path $env:TEMP 'wallpaper_countdown_uninstall.log'
 $Account = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $ExitCode = 1
 $Window = $null
-. "$PSScriptRoot\SetupWindow.ps1"
+. "$PSScriptRoot\Setup.ps1"
 
 function Write-Log([string]$Message) {
     Add-Content -LiteralPath $LogFile -Value ('[{0:yyyy-MM-dd HH:mm:ss}] {1}' -f (Get-Date), $Message) -Encoding UTF8
@@ -46,7 +46,7 @@ $UninstallSteps = @(
         Action = {
             $config = Get-Content (Join-Path $AppDir 'Src\config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
             $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-            Unregister-ScheduledTask -TaskName "$($config.system.taskName)-$sid" -Confirm:$false
+            Remove-Task "$($config.system.taskName)-$sid"
         }
     }
     @{
@@ -90,7 +90,8 @@ function Show-NotInstalled {
 }
 
 # The app lives in the profile of the user it was installed for. Run as anyone else
-# (for example an administrator approving a UAC prompt), there is nothing to remove.
+# (for example with "Run as administrator" and another account's password), there is
+# nothing to remove.
 $installed = Test-Path $AppDir
 if (-not $installed) {
     Write-Log "Not installed for $Account."

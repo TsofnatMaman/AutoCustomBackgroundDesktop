@@ -1,7 +1,7 @@
 ﻿# End-to-end test on a disposable Windows machine (the CI runner). It runs the built
-# install.exe and uninstall.exe for the signed-in user, clicks through their windows and
-# takes screenshots of them, so it changes that user's wallpaper, tasks and profile.
-# Never run it on your own computer.
+# install.exe and uninstall.exe for the signed-in user, without administrator rights as a
+# double-click would, clicks through their windows and takes screenshots of them, so it
+# changes that user's wallpaper, tasks and profile. Never run it on your own computer.
 param(
     [Parameter(Mandatory)][string]$Repository,    # owner/name, for the install from GitHub
     [Parameter(Mandatory)][string]$Branch,
@@ -70,9 +70,23 @@ function New-Package([int]$DaysAhead) {
 }
 
 function Start-Exe([string]$Name, [string]$Arguments) {
+    # Starts it without administrator rights: this test runs as an administrator, and
+    # runas' "Basic User" level keeps the Administrators group for "deny only", as Windows
+    # does for a program started from the desktop. runas does not quote, so the arguments
+    # must have no spaces.
     $exe = Join-Path $ExeDir "$Name.exe"
-    if ($Arguments) { return Start-Process $exe -ArgumentList $Arguments -PassThru }
-    return Start-Process $exe -PassThru
+    $running = @(Get-Process -Name $Name -ErrorAction SilentlyContinue).Id
+    runas /trustlevel:0x20000 "$exe $Arguments" | Out-Null
+    $deadline = (Get-Date).AddSeconds(30)
+    do {
+        $process = Get-Process -Name $Name -ErrorAction SilentlyContinue | Where-Object Id -NotIn $running | Select-Object -First 1
+        if ($process) {
+            $null = $process.Handle   # keeps the exit code readable once it ends
+            return $process
+        }
+        Start-Sleep -Milliseconds 200
+    } while ((Get-Date) -lt $deadline)
+    throw "$Name.exe did not start."
 }
 
 function Wait-Exit($Process, [int]$Seconds = 600) {
@@ -176,12 +190,20 @@ function Close-Window($Window, [string]$Name, [string]$Problem) {
 Write-Host "Windows user: $env:USERDOMAIN\$env:USERNAME ($Sid)"
 Write-Host "explorer.exe sessions: $((Get-Process explorer -ErrorAction SilentlyContinue).SessionId -join ', ')"
 Write-Host "This process' session: $((Get-Process -Id $PID).SessionId)"
+$groups = Join-Path $env:TEMP 'e2e_groups.csv'
+runas /trustlevel:0x20000 "cmd.exe /c whoami /groups /fo csv > $groups" | Out-Null
+$deadline = (Get-Date).AddSeconds(15)
+while (-not ((Test-Path $groups) -and (Get-Item $groups).Length) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }
+Start-Sleep -Milliseconds 500
+$administrators = Import-Csv $groups -ErrorAction SilentlyContinue | Where-Object 'Group Name' -EQ 'BUILTIN\Administrators'
+Write-Host "The EXE files run with BUILTIN\Administrators: $($administrators.Attributes)"
+Test-That 'the EXE files run without administrator rights' { $administrators.Attributes -match 'deny only' }
 
 # ---------------------------------------------------------------------------------------
 Write-Host "`n== 1. The install wizard, with the lock screen chosen too"
 Reset-Machine
 $package = New-Package 5
-$process = Start-Exe install "-Source `"$package`""
+$process = Start-Exe install "-Source $package"
 $window = $null
 try {
     $window = Find-Window $InstallTitle $process
@@ -227,7 +249,7 @@ Test-NothingLeft
 # ---------------------------------------------------------------------------------------
 Write-Host "`n== 3. A silent install, then the app removes itself when the countdown is over"
 Reset-Machine
-$exitCode = Wait-Exit (Start-Exe install "-Silent -Source `"$package`"")
+$exitCode = Wait-Exit (Start-Exe install "-Silent -Source $package")
 Show-Log $InstallLog
 Test-That 'install.exe -Silent exited with 0' { $exitCode -eq 0 }
 Test-Installed $false
@@ -249,7 +271,7 @@ Test-NothingLeft
 # ---------------------------------------------------------------------------------------
 Write-Host "`n== 4. The install wizard when the countdown is over"
 Reset-Machine
-$process = Start-Exe install "-Source `"$(New-Package -1)`""
+$process = Start-Exe install "-Source $(New-Package -1)"
 $window = $null
 try {
     $window = Find-Window $InstallTitle $process
