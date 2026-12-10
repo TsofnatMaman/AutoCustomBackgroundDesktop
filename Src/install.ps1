@@ -1,10 +1,10 @@
-﻿# Installs the app for the Windows user whose desktop it is started from: downloads this
-# repository into their %APPDATA%\.wallpaper_countdown, registers a scheduled task that
-# runs Src/daily_run.ps1 daily and at logon, and runs it once.
+﻿# Installs the app for the current Windows user: downloads this repository into their
+# %APPDATA%\.wallpaper_countdown, registers a scheduled task that runs Src/daily_run.ps1
+# daily and at logon, and runs it once.
 #
-# Built into install.exe, which asks for administrator rights. The user may approve with
-# another (administrator) account, so the target user is found from the desktop session,
-# and nothing from the downloaded files runs in this elevated process.
+# It needs no administrator rights: the files, the task and the wallpaper are all the
+# user's own. A task made with administrator rights could not be changed or removed by
+# the user later, not even by the app's own uninstall.
 #
 #   install.exe           a wizard: shows what will be installed, lets the user choose the
 #                         daily time and where to show the countdown, and installs.
@@ -24,6 +24,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 'Tls12'
 if (-not $Source) { $Source = "https://github.com/$githubUsername/$githubRepoName/archive/refs/heads/$githubBranchName.zip" }
+$AppDir = Join-Path $env:APPDATA '.wallpaper_countdown'
 $LogFile = Join-Path $env:TEMP 'wallpaper_countdown_install.log'
 $Zip = Join-Path $env:TEMP "wallpaper_countdown_$([guid]::NewGuid()).zip"
 $ExitCode = 1
@@ -36,23 +37,18 @@ function Write-Log([string]$Message) {
 
 # --- Installing ---------------------------------------------------------------------
 
-function Get-DesktopUser {
-    # The owner of explorer.exe in this Windows session.
+function Get-InstallUser {
+    # The user running this, who must be the one signed in to this desktop: started as
+    # another account (for example with "Run as administrator" and an administrator's
+    # password), the installer would set the countdown up for that account instead.
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent()
     $session = (Get-Process -Id $PID).SessionId
-    $sids = @(Get-CimInstance Win32_Process -Filter "Name = 'explorer.exe' AND SessionId = $session" |
-        ForEach-Object { (Invoke-CimMethod -InputObject $_ -MethodName GetOwnerSid).Sid } |
-        Where-Object { $_ -like 'S-1-5-21-*' } | Sort-Object -Unique)
-    if ($sids.Count -ne 1) {
-        throw 'Could not tell which Windows user this desktop belongs to. Sign in as that user and run the installer again.'
+    $desktopUsers = @(Get-CimInstance Win32_Process -Filter "Name = 'explorer.exe' AND SessionId = $session" |
+        ForEach-Object { (Invoke-CimMethod -InputObject $_ -MethodName GetOwnerSid).Sid } | Where-Object { $_ })
+    if ($desktopUsers -and $desktopUsers -notcontains $me.User.Value) {
+        throw "The installer runs as $($me.Name), who is not the user signed in to this desktop. Start it again with a double-click, without ""Run as administrator""."
     }
-
-    $sid = [Security.Principal.SecurityIdentifier]$sids[0]
-    $profileKey = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid"
-    return [pscustomobject]@{
-        Sid     = $sid.Value
-        Account = $sid.Translate([Security.Principal.NTAccount]).Value
-        Profile = (Get-ItemProperty -LiteralPath $profileKey).ProfileImagePath
-    }
+    return [pscustomobject]@{ Sid = $me.User.Value; Account = $me.Name }
 }
 
 function Save-Download([string]$Url, [string]$Path) {
@@ -92,15 +88,14 @@ function Read-PackageConfig([string]$Zip) {
 }
 
 function Initialize-Installation {
-    # Finds the user, downloads the repository and reads its config.json.
-    $script:User = Get-DesktopUser
-    # The user's own TEMP folder: this process may run as another (administrator) account.
-    $script:LogFile = Join-Path $User.Profile 'AppData\Local\Temp\wallpaper_countdown_install.log'
-    $script:AppDir = Join-Path $User.Profile 'AppData\Roaming\.wallpaper_countdown'
+    # Checks the user, downloads the repository and reads its config.json.
+    $script:User = Get-InstallUser
     Write-Log "Installing for $($User.Account) from $Source."
 
     Save-Download $Source $Zip
     $script:Config = Read-PackageConfig $Zip
+    # Also goes to schtasks.exe (see Remove-AdministratorTask), so only plain characters.
+    if ($Config.system.taskName -notmatch '^[\w.-]+$') { throw 'config.json has no valid system.taskName.' }
     $script:TaskName = "$($Config.system.taskName)-$($User.Sid)"
     $script:TargetDate = $Config.wallpaper.targetDate -as [datetime]
     if (-not $TargetDate) { throw 'config.json has no valid wallpaper.targetDate.' }
@@ -113,36 +108,15 @@ function Initialize-Installation {
     }
 }
 
-function Remove-Tree([string]$Path) {
-    # Deletes a folder without following links inside it, since this process is elevated
-    # and the folder is writable by the user.
-    $item = Get-Item -LiteralPath $Path -Force
-    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-        $item.Delete()
-        return
-    }
-    if ($item.PSIsContainer) {
-        Get-ChildItem -LiteralPath $Path -Force | ForEach-Object { Remove-Tree $_.FullName }
-    }
-    Remove-Item -LiteralPath $Path -Force
-}
-
-function Install-Files([string]$Zip, [string]$AppDir, [string]$Account) {
+function Install-Files([string]$Zip, [string]$AppDir) {
     $staging = "$AppDir.new"
     try {
-        if (Test-Path $staging) { Remove-Tree $staging }
+        Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
         Expand-Archive -LiteralPath $Zip -DestinationPath $staging
-        if (Test-Path $AppDir) { Remove-Tree $AppDir }
+        if (Test-Path $AppDir) { Remove-Item -LiteralPath $AppDir -Recurse -Force }
         Move-Item -LiteralPath (Get-ChildItem -LiteralPath $staging -Directory)[0].FullName -Destination $AppDir
     }
-    finally {
-        if (Test-Path $staging) { Remove-Tree $staging }
-    }
-
-    # This process created the files, so give the user (who runs the task) full use of them.
-    $acl = Get-Acl -LiteralPath $AppDir
-    $acl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($Account, 'Modify', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
-    Set-Acl -LiteralPath $AppDir -AclObject $acl
+    finally { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 function Save-Settings([string]$AppDir, [bool]$Desktop, [bool]$LockScreen) {
@@ -161,7 +135,28 @@ function Register-Task([string]$Name, [string]$AppDir, [string]$Time, [string]$A
     # Runs late if the computer was off at the set time, and also on battery.
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -Compatibility Win8 -Hidden
     $principal = New-ScheduledTaskPrincipal -UserId $Account -LogonType Interactive -RunLevel Limited
-    Register-ScheduledTask -TaskName $Name -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'Updates the countdown wallpaper daily and at logon' -Force | Out-Null
+    $task = @{
+        TaskName = $Name; Action = $action; Trigger = $triggers; Settings = $settings; Principal = $principal
+        Description = 'Updates the countdown wallpaper daily and at logon'; Force = $true
+    }
+    try { Register-ScheduledTask @task | Out-Null }
+    catch {
+        if ($_.CategoryInfo.Category -ne 'PermissionDenied') { throw }
+        Remove-AdministratorTask $Name
+        Register-ScheduledTask @task | Out-Null
+    }
+}
+
+function Remove-AdministratorTask([string]$Name) {
+    # Earlier versions installed with administrator rights, and only an administrator can
+    # change or remove a task made that way. Windows asks for those rights for this one
+    # deletion, by schtasks.exe, which has no window to start anything else from.
+    Write-Log "The task $Name was made with administrator rights; asking to remove it."
+    Set-Status 'גרסה קודמת הותקנה בהרשאות מנהל: Windows יבקש אישור להסרת העדכון היומי שלה.'
+    try { $process = Start-Process schtasks.exe -ArgumentList "/Delete /TN $Name /F" -Verb RunAs -WindowStyle Hidden -PassThru }
+    catch { throw "The daily update of an earlier version, installed with administrator rights, can only be removed with an administrator's approval. ($_)" }
+    while (-not $process.HasExited) { Wait-Moment 500 }
+    if ($process.ExitCode -ne 0) { throw "Could not remove the daily update of an earlier version (schtasks exit code $($process.ExitCode))." }
 }
 
 function Invoke-FirstRun([string]$TaskName) {
@@ -184,7 +179,7 @@ function Invoke-FirstRun([string]$TaskName) {
 }
 
 $InstallSteps = @(
-    @{ Name = 'העתקת הקבצים'; Action = { Install-Files $Zip $AppDir $User.Account } }
+    @{ Name = 'העתקת הקבצים'; Action = { Install-Files $Zip $AppDir } }
     @{ Name = 'שמירת ההגדרות'; Action = { Save-Settings $AppDir $Choices.Desktop $Choices.LockScreen } }
     @{ Name = 'רישום העדכון היומי'; Action = { Register-Task $TaskName $AppDir $Choices.Time $User.Account } }
     @{
@@ -305,7 +300,7 @@ function Show-Done {
 
 function Show-Failure([string]$Message) {
     # Shows where the log is instead of opening it: a program started from here would get
-    # this process' rights, which may be an administrator's.
+    # this process' rights, which are an administrator's if it was run as one.
     $path = New-Object Windows.Forms.TextBox -Property @{
         Text = $LogFile; ReadOnly = $true; BorderStyle = 'None'; Width = 580
         BackColor = Get-Color White; ForeColor = Get-Color Gray; RightToLeft = 'No'

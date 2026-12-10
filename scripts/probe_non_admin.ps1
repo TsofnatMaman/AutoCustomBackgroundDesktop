@@ -52,14 +52,16 @@ if ($Mode -eq 'Check') {
             'result 0x{0:x}' -f (Get-ScheduledTaskInfo -TaskName "probe-own-$sid").LastTaskResult
         }
         Test-Step 'delete it' { Unregister-ScheduledTask -TaskName "probe-own-$sid" -Confirm:$false }
-        Test-Step 'update a task an administrator made for this user' { Register-Task "probe-admin-made-a-$sid" "$Probe\app" '02:30' $account }
+        try { Unregister-ScheduledTask -TaskName "probe-admin-made-a-$sid" -Confirm:$false }
+        catch { Write-Out "  the error for a task an administrator made: category $($_.CategoryInfo.Category), $($_.Exception.GetType().FullName), $($_.Exception.Message)" }
         Test-Step 'delete a task an administrator made for this user' { Unregister-ScheduledTask -TaskName "probe-admin-made-b-$sid" -Confirm:$false }
         Test-Step 'Get-DesktopUser of install.ps1' { (Get-DesktopUser).Account }
         Unregister-ScheduledTask -TaskName "probe-any-$sid" -Confirm:$false -ErrorAction SilentlyContinue
 
         if ($Zip) {
-            Test-Step 'install.ps1 -Silent, as it is now' {
-                $process = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File $Probe\Src\install.ps1 -Silent -Source $Zip" -Wait -PassThru -WindowStyle Hidden
+            Test-Step 'install.ps1 -Silent over the task an administrator made (as earlier versions did)' {
+                $process = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File $Probe\Src\install.ps1 -Silent -Source $Zip" -PassThru -WindowStyle Hidden
+                if (-not $process.WaitForExit(240000)) { Stop-Process -Id $process.Id -Force; throw 'still running after 4 minutes (a UAC prompt nobody can answer?)' }
                 "exit code $($process.ExitCode)"
             }
             Get-Content "$env:TEMP\wallpaper_countdown_install.log" -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object { Write-Out "    | $_" }
@@ -83,7 +85,8 @@ New-Item -ItemType Directory -Path $Probe | Out-Null
 Copy-Item "$repo\Src" -Destination $Probe -Recurse
 Copy-Item $PSCommandPath -Destination "$Probe\probe.ps1"
 icacls $Probe /grant '*S-1-1-0:(OI)(CI)M' | Out-Null
-Write-Host "UAC (EnableLUA): $((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System').EnableLUA)"
+$uac = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+Write-Host "UAC: EnableLUA $($uac.EnableLUA), ConsentPromptBehaviorAdmin $($uac.ConsentPromptBehaviorAdmin), ConsentPromptBehaviorUser $($uac.ConsentPromptBehaviorUser), PromptOnSecureDesktop $($uac.PromptOnSecureDesktop), EnableInstallerDetection $($uac.EnableInstallerDetection)"
 $me = [Security.Principal.WindowsIdentity]::GetCurrent()
 Write-Host "runner: $($me.Name), administrator: $(([Security.Principal.WindowsPrincipal]$me).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
 
@@ -111,6 +114,8 @@ $standard = "$env:COMPUTERNAME\$name"
 foreach ($who in @{ Account = $standard; Sid = $standardUser.SID.Value }, @{ Account = $me.Name; Sid = $me.User.Value }) {
     foreach ($copy in 'a', 'b') { Register-Task "probe-admin-made-$copy-$($who.Sid)" "$Probe\app" '03:30' $who.Account }
 }
+# The installer's own task, as an earlier, elevated version made it.
+Register-Task "ChangeWallpaperEveryDay-$($me.User.Value)" "$Probe\app" '03:30' $me.Name
 
 Write-Host "`n== A standard user"
 $standardOut = "$Probe\standard.txt"
@@ -121,17 +126,15 @@ try {
 catch { Write-Host "  Could not start a process as the standard user: $_" }
 Get-Content $standardOut -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ }
 
-Write-Host "`n== The runner's administrator, not elevated: started by a task with RunLevel Limited,"
-Write-Host "   which gets the same limited token as a program started from the desktop"
+Write-Host "`n== The runner's administrator without administrator rights (runas /trustlevel:0x20000)"
 $limitedOut = "$Probe\limited.txt"
-$command = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $Probe `
-    -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $Probe\probe.ps1 -Mode Check -Out $limitedOut -Zip $zipPath"
-$principal = New-ScheduledTaskPrincipal -UserId $me.Name -LogonType Interactive -RunLevel Limited
-Register-ScheduledTask -TaskName 'probe-runner' -Action $command -Principal $principal -Force | Out-Null
-Start-ScheduledTask -TaskName 'probe-runner'
-$deadline = (Get-Date).AddMinutes(15)
+Set-Location $Probe
+runas /trustlevel:0x20000 "powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Probe\probe.ps1 -Mode Check -Out $limitedOut -Zip $zipPath"
+$deadline = (Get-Date).AddMinutes(12)
 while (-not (Test-Path "$limitedOut.done") -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
 Get-Content $limitedOut -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ }
+Write-Host "the installer's task now: $((Get-ScheduledTask -TaskName "ChangeWallpaperEveryDay-$($me.User.Value)" -ErrorAction SilentlyContinue).State)"
 
 Get-ScheduledTask | Where-Object TaskName -Like 'probe-*' | Unregister-ScheduledTask -Confirm:$false
+Unregister-ScheduledTask -TaskName "ChangeWallpaperEveryDay-$($me.User.Value)" -Confirm:$false -ErrorAction SilentlyContinue
 Remove-LocalUser -Name $name

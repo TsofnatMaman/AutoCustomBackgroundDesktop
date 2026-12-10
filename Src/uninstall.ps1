@@ -94,7 +94,8 @@ function Show-NotInstalled {
 }
 
 # The app lives in the profile of the user it was installed for. Run as anyone else
-# (for example an administrator approving a UAC prompt), there is nothing to remove.
+# (for example with "Run as administrator" and another account's password), there is
+# nothing to remove.
 $installed = Test-Path $AppDir
 if (-not $installed) {
     Write-Log "Not installed for $Account."

@@ -39,7 +39,9 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows your pi
    | `wallpaper.targets` | The suggested places: the desktop, the lock screen or both. |
 
 4. Wait for the **Auto Update Config and Install** and **Build EXE** actions to finish.
-5. Download `release/install.exe` and run it on the computer, from the desktop of the user whose wallpaper should change. To install for someone else, send them just this file.
+5. Download `release/install.exe` and run it on the computer, from the desktop of the user whose wallpaper should change. It needs no administrator rights and installs only for that user. To install for someone else, send them just this file.
+
+   If an earlier version was installed with administrator rights, Windows asks once for an administrator's approval, only to remove that version's daily task, which the user cannot remove alone.
 
 The installer is a short wizard: it shows the date and a preview of the text, lets the user change the daily time and choose the desktop, the lock screen or both (starting from `wallpaper.time` and `wallpaper.targets`), then shows each install step with a progress bar and finally the new wallpaper. The choices are kept in `%APPDATA%\.wallpaper_countdown\settings.json`, so later changes to `config.json` do not override them. `install.exe -Silent` installs without a window, with the values in `config.json`.
 
