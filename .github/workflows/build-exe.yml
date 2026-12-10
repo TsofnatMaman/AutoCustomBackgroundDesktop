@@ -90,5 +90,6 @@ jobs:
           git diff --cached --quiet && exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'ci: update release exe files [skip ci]'
+          # No [skip ci]; see auto-update-config.yml.
+          git commit -m 'ci: update release exe files'
           git push origin "HEAD:refs/heads/$BRANCH"
