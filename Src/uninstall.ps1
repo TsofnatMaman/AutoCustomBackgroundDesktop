@@ -51,11 +51,7 @@ $UninstallSteps = @(
     }
     @{
         Name   = 'מחיקת הקבצים'
-        Action = {
-            Remove-Item -LiteralPath $AppDir -Recurse -Force
-            # Where earlier versions kept their logs.
-            Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'WallpaperCountdown') -Recurse -Force -ErrorAction SilentlyContinue
-        }
+        Action = { Remove-Item -LiteralPath $AppDir -Recurse -Force }
     }
 )
 
