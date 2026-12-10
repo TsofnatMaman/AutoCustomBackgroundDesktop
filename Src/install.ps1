@@ -216,9 +216,9 @@ function Write-Scene($Screen, $Graphics) {
     $sky = New-GradientBrush ([Drawing.RectangleF]::new(0, 0, $w, $h)) '#0a1d4d', '#3b2a9e', '#c2448f', '#ff8a3d' 90 0, .45, .75, 1
     $Graphics.FillRectangle($sky, 0, 0, $w, $h)
     $sky.Dispose()
-    Add-Glow $Graphics ($w * .5) ($h * .8) 300 160 Sun 170
+    Add-Glow $Graphics ($w * .5) ($h * .62) 320 180 Sun 170
     $sun = [Drawing.SolidBrush]::new((Get-Color Sun))
-    $Graphics.FillEllipse($sun, [single]($w * .5 - 40), [single]($h * .8 - 40), [single]80, [single]80)
+    $Graphics.FillEllipse($sun, [single]($w * .5 - 38), [single]($h * .62 - 38), [single]76, [single]76)
     $sun.Dispose()
     foreach ($ridge in @(
             @('#5b2bb0', @(0, .78), @(.18, .52), @(.34, .7), @(.55, .46), @(.74, .68), @(.9, .5), @(1, .62)),
@@ -249,7 +249,7 @@ function New-WallpaperPreview([string]$Text) {
     $caption.BackColor = Get-Color Dark 140
     $caption.Padding = [Windows.Forms.Padding]::new(12, 4, 12, 4)
     $size = $caption.PreferredSize
-    $caption.Location = [Drawing.Point]::new([int]((580 - $size.Width) / 2), [int](176 * .42 - $size.Height / 2))
+    $caption.Location = [Drawing.Point]::new([int]((580 - $size.Width) / 2), [int](176 * .3 - $size.Height / 2))
     $screen.Controls.Add($caption)
     return $screen
 }

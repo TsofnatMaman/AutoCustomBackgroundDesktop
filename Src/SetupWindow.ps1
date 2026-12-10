@@ -33,8 +33,7 @@ function Set-DoubleBuffered($Control) {
 }
 
 # --- Painting -----------------------------------------------------------------------
-# Paint handlers draw shapes only, and text with TextRenderer: the window is mirrored for
-# Hebrew, and pictures or GDI+ text drawn in it would be mirrored too.
+# Text is drawn with TextRenderer, as the window's own controls draw theirs.
 
 function New-RoundedPath([single]$X, [single]$Y, [single]$Width, [single]$Height, [single]$Radius) {
     $d = [Math]::Min(2 * $Radius, [Math]::Min($Width, $Height))
@@ -163,9 +162,10 @@ function Write-ProgressBar($Bar, $Graphics) {
     $Graphics.FillPath($empty, $track)
     $empty.Dispose()
 
-    # Mirrored for Hebrew, so it fills from the right.
     if ($Bar.Tag.Marquee) { $from = ($Bar.Tag.Offset - .3) * $area.Width; $width = .3 * $area.Width }
     else { $from = 0; $width = $area.Width * $Bar.Tag.Value / 100 }
+    # Fills from the right, the way Hebrew reads.
+    if ($Bar.RightToLeft -eq 'Yes') { $from = $area.Width - $from - $width }
     if ($width -gt 0) {
         $Graphics.SetClip($track)
         $fill = New-SunriseBrush $area
@@ -281,7 +281,7 @@ function New-Button([switch]$Primary) {
 }
 
 function New-SetupWindow([string]$Title) {
-    # Coordinates are left to right; the right-to-left layout mirrors them for Hebrew.
+    # Coordinates are left to right; Set-Header keeps the header's text at the right.
     $form = New-Object Windows.Forms.Form -Property @{
         Text = $Title; ClientSize = [Drawing.Size]::new(640, 500); StartPosition = 'CenterScreen'
         FormBorderStyle = 'FixedDialog'; MaximizeBox = $false; MinimizeBox = $false
@@ -291,7 +291,9 @@ function New-SetupWindow([string]$Title) {
 
     $page = New-Object Windows.Forms.FlowLayoutPanel -Property @{
         Dock = 'Fill'; FlowDirection = 'TopDown'; WrapContents = $false; BackColor = Get-Color Bg
-        Padding = [Windows.Forms.Padding]::new(28, 22, 28, 8)
+        # A right-to-left FlowLayoutPanel keeps both side paddings at the right, so these
+        # leave as much room at the right as at the left of the 580-pixel-wide content.
+        Padding = [Windows.Forms.Padding]::new(15, 22, 15, 8)
     }
 
     $header = New-Object Windows.Forms.Panel -Property @{ Dock = 'Top'; Height = 104 }
@@ -340,6 +342,8 @@ function Set-Header([string]$Title, [string]$Step) {
     $Window.Title.Text = $Title
     $Window.Step.Text = $Step
     $Window.Step.Visible = [bool]$Step
+    $right = $Window.Form.ClientSize.Width - 30
+    foreach ($label in $Window.Title, $Window.Step) { $label.Left = $right - $label.PreferredSize.Width }
 }
 
 function Set-Buttons([string]$Primary, [scriptblock]$OnPrimary, [string]$Secondary, [scriptblock]$OnSecondary) {
