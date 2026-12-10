@@ -304,11 +304,18 @@ function Show-Done {
 }
 
 function Show-Failure([string]$Message) {
+    # Shows where the log is instead of opening it: a program started from here would get
+    # this process' rights, which may be an administrator's.
+    $path = New-Object Windows.Forms.TextBox -Property @{
+        Text = $LogFile; ReadOnly = $true; BorderStyle = 'None'; Width = 580
+        BackColor = Get-Color White; ForeColor = Get-Color Gray; RightToLeft = 'No'
+    }
     Show-Page 'ההתקנה נכשלה' '' @(
         (New-Label $Message 11 Red)
-        (New-Label "פרטים נוספים ביומן ההתקנה: $LogFile" 9 Gray)
+        (New-Label 'פרטים נוספים ביומן ההתקנה:' 9 Gray)
+        $path
     )
-    Set-Buttons 'סגירה' { $Window.Form.Close() } 'פתיחת היומן' { Start-Process notepad.exe "`"$LogFile`"" }
+    Set-Buttons 'סגירה' { $Window.Form.Close() }
 }
 
 # --- Main ---------------------------------------------------------------------------
