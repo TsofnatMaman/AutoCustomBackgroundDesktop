@@ -1,13 +1,14 @@
 name: Auto Update Config and Install
 
-# Points Src/config.json and Src/install.ps1 at this repository, so a fork installs from
-# itself. Only on the default branch: installed copies follow the branch in config.json.
+# Points Src/config.json and Src/install.ps1 at this repository and branch, so a fork
+# installs from itself and each event's branch from that branch. Installed copies keep
+# following the branch they were installed from: they refuse a config.json that names
+# another one (Test-Config).
 on:
   push:
 
 jobs:
   update-files:
-    if: ${{ github.ref_name == github.event.repository.default_branch }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

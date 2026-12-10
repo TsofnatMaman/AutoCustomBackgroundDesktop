@@ -16,11 +16,13 @@ function Get-SafeImagePath([string]$ImagePath) {
 }
 
 function Test-Config($Config, $Installed) {
-    # True when a downloaded config is complete and names the same repository and task as
-    # the installed config, so a remote change cannot redirect the app.
+    # True when a downloaded config is complete and names the same repository, branch and
+    # task as the installed config, so a remote change cannot redirect the app: each event
+    # has its own branch, and an installation keeps following the one it came from.
     return [bool](
         $Config.github.username -eq $Installed.github.username -and
         $Config.github.repository -eq $Installed.github.repository -and
+        $Config.github.branch -ceq $Installed.github.branch -and
         $Config.system.taskName -eq $Installed.system.taskName -and
         $Config.github.branch -match '^[\w./-]+$' -and $Config.github.branch -notmatch '\.\.' -and
         (Get-SafeImagePath $Config.github.imagePath) -and
