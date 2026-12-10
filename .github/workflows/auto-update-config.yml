@@ -26,5 +26,7 @@ jobs:
           git diff --quiet -- Src/config.json Src/install.ps1 && exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'ci: synchronize repository metadata [skip ci]' -- Src/config.json Src/install.ps1
+          # No [skip ci]: a push made with the workflow's token starts no workflows anyway, and
+          # the mark would be copied into squash-merge messages and skip the merged commit's.
+          git commit -m 'ci: synchronize repository metadata' -- Src/config.json Src/install.ps1
           git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
