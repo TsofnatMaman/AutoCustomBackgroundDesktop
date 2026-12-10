@@ -1,4 +1,1 @@
 *.enc binary
-
-# The tutorial video source is documentation, not part of the app.
-scripts/video/** linguist-documentation
