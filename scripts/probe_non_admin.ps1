@@ -126,7 +126,9 @@ function New-ElevatedInstall([string]$AppDir) {
     $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$AppDir\Src\run_hidden.vbs`""
     $triggers = @((New-ScheduledTaskTrigger -Daily -At '03:30'), (New-ScheduledTaskTrigger -AtLogOn))
     $principal = New-ScheduledTaskPrincipal -UserId $account -LogonType Interactive -RunLevel Limited
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $triggers -Principal $principal -Force | Out-Null
+    # Replacing a task with -Force keeps its permissions, so a new one is made.
+    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $triggers -Principal $principal | Out-Null
     Write-Host "an elevated install: task $(Get-TaskState)"
 }
 
