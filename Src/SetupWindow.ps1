@@ -211,6 +211,62 @@ function Write-StepMarker($Marker, $Graphics) {
     Write-Centered $Graphics $look[1] (New-Font 10 -Bold) $text (Get-Color $look[2])
 }
 
+function Write-Option($Option, $Graphics) {
+    # A choice as a whole row: a rounded box at the right with a check mark, then its text.
+    $Graphics.SmoothingMode = 'AntiAlias'
+    Clear-Corners $Option $Graphics
+    $on = $Option.Checked
+    $row = New-RoundedPath 1 1 ($Option.Width - 2) ($Option.Height - 2) 12
+    $fill = [Drawing.SolidBrush]::new((Get-Color $(if ($on) { '#eef3fe' } else { 'White' })))
+    $edge = if ($on) { 'Blue' } elseif ($Option.Tag.Hover) { '#9fb6e6' } else { '#d3ddf0' }
+    $border = [Drawing.Pen]::new((Get-Color $edge), $(if ($on) { 1.5 } else { 1 }))
+    $Graphics.FillPath($fill, $row)
+    $Graphics.DrawPath($border, $row)
+    $fill.Dispose(); $border.Dispose(); $row.Dispose()
+
+    $size = 22
+    $box = [Drawing.RectangleF]::new($Option.Width - 16 - $size, ($Option.Height - $size) / 2, $size, $size)
+    $square = New-RoundedPath $box.X $box.Y $box.Width $box.Height 7
+    if ($on) {
+        $fill = New-GradientBrush $box 'Blue', 'Purple' 45
+        $Graphics.FillPath($fill, $square)
+        $fill.Dispose()
+        $tick = [Drawing.Pen]::new((Get-Color White), 2.4)
+        $tick.StartCap = $tick.EndCap = 'Round'
+        $tick.LineJoin = 'Round'
+        $Graphics.DrawLines($tick, [Drawing.PointF[]]@(
+                [Drawing.PointF]::new($box.X + 6, $box.Y + 11.5)
+                [Drawing.PointF]::new($box.X + 9.5, $box.Y + 15)
+                [Drawing.PointF]::new($box.X + 16, $box.Y + 7.5)))
+        $tick.Dispose()
+    }
+    else {
+        $fill = [Drawing.SolidBrush]::new((Get-Color White))
+        $ring = [Drawing.Pen]::new((Get-Color '#b4c2de'), 1.5)
+        $Graphics.FillPath($fill, $square)
+        $Graphics.DrawPath($ring, $square)
+        $fill.Dispose(); $ring.Dispose()
+    }
+    $square.Dispose()
+
+    $text = [Drawing.Rectangle]::new(14, 0, [int]$box.X - 12 - 14, $Option.Height)
+    $flags = [Windows.Forms.TextFormatFlags]'Right, VerticalCenter, SingleLine, RightToLeft, EndEllipsis'
+    [Windows.Forms.TextRenderer]::DrawText($Graphics, $Option.Text, $Option.Font, $text, (Get-Color Text), $flags)
+}
+
+function Write-Field($Field, $Graphics) {
+    # A rounded input box; blue while typing in it, red while what it holds is not valid.
+    $Graphics.SmoothingMode = 'AntiAlias'
+    Clear-Corners $Field $Graphics
+    $path = New-RoundedPath 1 1 ($Field.Width - 2) ($Field.Height - 2) 10
+    $edge = if (-not $Field.Tag.Valid) { 'Red' } elseif ($Field.Tag.Focused) { 'Blue' } else { '#c8d3ea' }
+    $fill = [Drawing.SolidBrush]::new((Get-Color White))
+    $border = [Drawing.Pen]::new((Get-Color $edge), $(if ($Field.Tag.Focused -or -not $Field.Tag.Valid) { 2 } else { 1.5 }))
+    $Graphics.FillPath($fill, $path)
+    $Graphics.DrawPath($border, $path)
+    $fill.Dispose(); $border.Dispose(); $path.Dispose()
+}
+
 # --- Controls -----------------------------------------------------------------------
 
 function New-Label([string]$Text, [float]$Size = 10, [string]$Color = 'Text', [switch]$Bold) {
@@ -280,8 +336,74 @@ function New-Button([switch]$Primary) {
     return $button
 }
 
+function New-Option([string]$Text, [bool]$Checked) {
+    # A check box drawn as a full-width row. Its text stays its name for screen readers.
+    $option = New-Object Windows.Forms.CheckBox -Property @{
+        Text = $Text; Checked = $Checked; AutoSize = $false; Size = [Drawing.Size]::new(544, 46)
+        Font = New-Font 10.5; Cursor = [Windows.Forms.Cursors]::Hand; Margin = [Windows.Forms.Padding]::new(0, 0, 0, 8)
+        Tag = @{ Hover = $false }
+    }
+    Set-DoubleBuffered $option
+    $option.add_MouseEnter({ param($option) $option.Tag.Hover = $true; $option.Invalidate() })
+    $option.add_MouseLeave({ param($option) $option.Tag.Hover = $false; $option.Invalidate() })
+    $option.add_Paint({ param($option, $paint) Write-Option $option $paint.Graphics })
+    return $option
+}
+
+function New-TimeField([string]$Time) {
+    # A rounded box for a time of day as HH:mm. Up and down change it by 15 minutes.
+    # Get-TimeField reads it: $null while what it holds is not a time.
+    $field = New-Object Windows.Forms.Panel -Property @{
+        Size = [Drawing.Size]::new(132, 44); Margin = [Windows.Forms.Padding]::new(0, 2, 0, 10)
+        Tag = @{ Valid = $true; Focused = $false }
+    }
+    Set-DoubleBuffered $field
+    $field.add_Paint({ param($field, $paint) Write-Field $field $paint.Graphics })
+    $box = New-Object Windows.Forms.TextBox -Property @{
+        Text = $Time; BorderStyle = 'None'; Font = New-Font 14 -Bold; TextAlign = 'Center'; MaxLength = 5
+        RightToLeft = 'No'; BackColor = Get-Color White; ForeColor = Get-Color Text
+        Location = [Drawing.Point]::new(12, 9); Width = 108
+    }
+    $box.add_TextChanged({
+        param($box)
+        $box.Parent.Tag.Valid = [bool](Get-TimeField $box.Parent)
+        $box.Parent.Invalidate()
+    })
+    $box.add_Enter({ param($box) $box.Parent.Tag.Focused = $true; $box.Parent.Invalidate() })
+    $box.add_Leave({
+        param($box)
+        $box.Parent.Tag.Focused = $false
+        $time = Get-TimeField $box.Parent
+        if ($time) { $box.Text = $time }
+        $box.Parent.Invalidate()
+    })
+    $box.add_KeyDown({
+        param($box, $key)
+        $step = @{ Up = 15; Down = -15 }["$($key.KeyCode)"]
+        if (-not $step) { return }
+        $key.SuppressKeyPress = $true
+        $time = Get-TimeField $box.Parent
+        if (-not $time) { return }
+        # Rounds to the quarter hour, then moves by one.
+        $minutes = [int]([TimeSpan]$time).TotalMinutes
+        $minutes = ([Math]::Floor($minutes / 15) * 15 + $(if ($step -gt 0 -or $minutes % 15 -eq 0) { $step } else { 0 }) + 1440) % 1440
+        $box.Text = [TimeSpan]::FromMinutes($minutes).ToString('hh\:mm')
+        $box.SelectAll()
+    })
+    $field.Controls.Add($box)
+    return $field
+}
+
+function Get-TimeField($Field) {
+    # The time in the field as HH:mm, or $null.
+    $text = $Field.Controls[0].Text.Trim()
+    if ($text -notmatch '^([01]?\d|2[0-3]):([0-5]\d)$') { return $null }
+    return '{0:00}:{1}' -f [int]$Matches[1], $Matches[2]
+}
+
 function New-SetupWindow([string]$Title) {
-    # Coordinates are left to right; Set-Header keeps the header's text at the right.
+    # Coordinates are left to right, so the right-to-left places are set here and by
+    # Set-Header and Set-Status: the text at the right, the main button at the far left.
     $form = New-Object Windows.Forms.Form -Property @{
         Text = $Title; ClientSize = [Drawing.Size]::new(640, 500); StartPosition = 'CenterScreen'
         FormBorderStyle = 'FixedDialog'; MaximizeBox = $false; MinimizeBox = $false
@@ -317,11 +439,11 @@ function New-SetupWindow([string]$Title) {
         $line.Dispose()
     })
     $status = New-Label '' 9 Gray
-    $status.Location = [Drawing.Point]::new(26, 27)
+    $status.Location = [Drawing.Point]::new(30, 27)
     $primary = New-Button -Primary
-    $primary.Location = [Drawing.Point]::new(480, 15)
+    $primary.Location = [Drawing.Point]::new(28, 15)
     $secondary = New-Button
-    $secondary.Location = [Drawing.Point]::new(336, 15)
+    $secondary.Location = [Drawing.Point]::new(172, 15)
     $footer.Controls.AddRange(@($status, $primary, $secondary))
 
     # The page fills what the header and footer leave, so it is added first.
@@ -342,8 +464,11 @@ function Set-Header([string]$Title, [string]$Step) {
     $Window.Title.Text = $Title
     $Window.Step.Text = $Step
     $Window.Step.Visible = [bool]$Step
-    $right = $Window.Form.ClientSize.Width - 30
-    foreach ($label in $Window.Title, $Window.Step) { $label.Left = $right - $label.PreferredSize.Width }
+    foreach ($label in $Window.Title, $Window.Step) { Set-AtRight $label }
+}
+
+function Set-AtRight($Label) {
+    $Label.Left = $Window.Form.ClientSize.Width - 30 - $Label.PreferredSize.Width
 }
 
 function Set-Buttons([string]$Primary, [scriptblock]$OnPrimary, [string]$Secondary, [scriptblock]$OnSecondary) {
@@ -369,6 +494,7 @@ function Show-Page([string]$Title, [string]$Step, [object[]]$Controls) {
 function Set-Status([string]$Text) {
     if ($Window) {
         $Window.Status.Text = $Text
+        Set-AtRight $Window.Status
         Update-Window
     }
 }

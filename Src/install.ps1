@@ -271,23 +271,18 @@ function Show-Ended {
 }
 
 function Show-Settings {
-    $script:TimeBox = New-Object Windows.Forms.DateTimePicker -Property @{
-        Format = 'Custom'; CustomFormat = 'HH:mm'; ShowUpDown = $true; Width = 90
-        RightToLeft = 'No'; Margin = [Windows.Forms.Padding]::new(0, 0, 0, 10)
-    }
-    $TimeBox.Value = [datetime]::Today + ([datetime]$Choices.Time).TimeOfDay
-
-    $script:DesktopBox = New-Object Windows.Forms.CheckBox -Property @{ Text = 'רקע שולחן העבודה'; Checked = $Choices.Desktop; AutoSize = $true }
-    $script:LockBox = New-Object Windows.Forms.CheckBox -Property @{ Text = 'מסך הנעילה'; Checked = $Choices.LockScreen; AutoSize = $true }
-    $requireOne = { $Window.Primary.Enabled = $DesktopBox.Checked -or $LockBox.Checked }
+    $script:TimeBox = New-TimeField ([datetime]$Choices.Time).ToString('HH:mm')
+    $script:DesktopBox = New-Option 'רקע שולחן העבודה' $Choices.Desktop
+    $script:LockBox = New-Option 'מסך הנעילה' $Choices.LockScreen
+    # A valid time and at least one place.
+    $requireOne = { $Window.Primary.Enabled = (Get-TimeField $TimeBox) -and ($DesktopBox.Checked -or $LockBox.Checked) }
     foreach ($box in $DesktopBox, $LockBox) { $box.add_CheckedChanged($requireOne) }
-
-    $LockBox.Margin = [Windows.Forms.Padding]::new(3, 3, 3, 10)
+    $TimeBox.Controls[0].add_TextChanged($requireOne)
 
     Show-Page 'הגדרות' 'מתי ואיפה להציג את הספירה' @(
         (New-Card @(
             (New-Label 'באיזו שעה לעדכן את הרקע בכל יום?' 11 -Bold)
-            (New-Label 'הרקע מתעדכן גם בכל כניסה למחשב.' 9.5 Gray)
+            (New-Label 'בשעון של 24 שעות. הרקע מתעדכן גם בכל כניסה למחשב.' 9.5 Gray)
             $TimeBox
         ))
         (New-Card @(
@@ -301,7 +296,7 @@ function Show-Settings {
 }
 
 function Start-Install {
-    $Choices.Time = $TimeBox.Value.ToString('HH:mm')
+    $Choices.Time = Get-TimeField $TimeBox
     $Choices.Desktop = $DesktopBox.Checked
     $Choices.LockScreen = $LockBox.Checked
 
