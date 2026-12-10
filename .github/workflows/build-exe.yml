@@ -8,7 +8,7 @@ on:
     paths:
       - Src/install.ps1
       - Src/uninstall.ps1
-      - Src/Setup.ps1
+      - Src/SetupWindow.ps1
       - Src/icons/**
       - scripts/build_exe.ps1
       - .github/workflows/build-exe.yml
@@ -82,7 +82,7 @@ jobs:
           BRANCH: ${{ needs.build.outputs.branch }}
           BUILT_FROM: ${{ needs.build.outputs.sha }}
         run: |
-          if ! git diff --quiet "$BUILT_FROM" HEAD -- Src/install.ps1 Src/uninstall.ps1 Src/Setup.ps1 Src/icons scripts/build_exe.ps1; then
+          if ! git diff --quiet "$BUILT_FROM" HEAD -- Src/install.ps1 Src/uninstall.ps1 Src/SetupWindow.ps1 Src/icons scripts/build_exe.ps1; then
             echo 'The sources changed during the build; a newer run will publish.'
             exit 0
           fi

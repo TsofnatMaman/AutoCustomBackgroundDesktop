@@ -48,7 +48,7 @@ function Start-Uninstall {
     # uninstall.ps1 deletes this folder, so run a copy of it once this process has exited.
     $copy = Join-Path $env:TEMP 'wallpaper_countdown_uninstall'
     New-Item -ItemType Directory -Force -Path $copy | Out-Null
-    Copy-Item -LiteralPath "$PSScriptRoot\uninstall.ps1", "$PSScriptRoot\Setup.ps1" -Destination $copy -Force
+    Copy-Item -LiteralPath "$PSScriptRoot\uninstall.ps1", "$PSScriptRoot\SetupWindow.ps1" -Destination $copy -Force
     Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$copy\uninstall.ps1`" -WaitForProcess $PID"
 }
 

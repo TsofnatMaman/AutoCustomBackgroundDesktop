@@ -88,13 +88,13 @@ function Read-KeyFromUser([switch]$WrongKey) {
     return $null
 }
 '@
-        # Records that it ran after daily_run.ps1 exited, with Setup.ps1 beside it,
+        # Records that it ran after daily_run.ps1 exited, with its window code beside it,
         # then deletes the app.
-        Set-File "$appDir\Src\Setup.ps1" '# shared code'
+        Set-File "$appDir\Src\SetupWindow.ps1" '# window code'
         Set-File "$appDir\Src\uninstall.ps1" @'
 param([int]$WaitForProcess)
 Wait-Process -Id $WaitForProcess -ErrorAction SilentlyContinue
-if (-not (Test-Path "$PSScriptRoot\Setup.ps1")) { exit 1 }
+if (-not (Test-Path "$PSScriptRoot\SetupWindow.ps1")) { exit 1 }
 Remove-Item -LiteralPath (Join-Path $env:APPDATA '.wallpaper_countdown') -Recurse -Force
 Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSScriptRoot
 '@

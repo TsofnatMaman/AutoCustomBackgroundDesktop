@@ -1,8 +1,7 @@
-﻿# What install.ps1 and uninstall.ps1 share: their window, with a colored header showing the
-# title and the current step, a page in the middle, and a status line and buttons at the
-# bottom; running a list of steps, with or without the window; and removing the app's
-# scheduled task. scripts/build_exe.ps1 copies this file into both EXE files. The scripts
-# that use it define Write-Log and $Window.
+﻿# The window of install.ps1 and uninstall.ps1: a colored header with the title and the
+# current step, a page in the middle, and a status line and buttons at the bottom. Also
+# runs a list of steps, with or without the window. build-exe.yml copies this file into
+# both EXE files; the scripts that use it define Write-Log and $Window.
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
@@ -219,22 +218,4 @@ function Invoke-Steps([object[]]$Steps, [string]$Title, [switch]$ContinueOnError
         if (-not $succeeded -and -not $ContinueOnError) { break }
     }
     return $succeeded
-}
-
-function Remove-Task([string]$Name) {
-    # Removes the app's scheduled task, if there is one. Earlier versions made it with
-    # administrator rights, and only an administrator can remove a task made that way: for
-    # it, Windows asks for those rights for this one deletion, by schtasks.exe, which has no
-    # window to start anything else from.
-    try { Unregister-ScheduledTask -TaskName $Name -Confirm:$false }
-    catch {
-        if ($_.CategoryInfo.Category -eq 'ObjectNotFound') { return }
-        if ($_.CategoryInfo.Category -ne 'PermissionDenied') { throw }
-        Write-Log "The task $Name was made with administrator rights; asking for them to remove it."
-        Set-Status 'העדכון היומי נרשם בהרשאות מנהל, ולכן Windows יבקש אישור להסרתו.'
-        try { $process = Start-Process schtasks.exe -ArgumentList "/Delete /TN $Name /F" -Verb RunAs -WindowStyle Hidden -PassThru }
-        catch { throw "Only an administrator can remove the daily update, since it was made with administrator rights. ($_)" }
-        while (-not $process.HasExited) { Wait-Moment 500 }
-        if ($process.ExitCode -ne 0) { throw "Could not remove the daily update (schtasks exit code $($process.ExitCode))." }
-    }
 }

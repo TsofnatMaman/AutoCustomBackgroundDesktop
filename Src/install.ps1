@@ -3,8 +3,7 @@
 # daily and at logon, and runs it once.
 #
 # It needs no administrator rights: the files, the task and the wallpaper are all the
-# user's own. A task made with administrator rights could later be changed or removed only
-# with them again, as the tasks of earlier versions are (see Remove-Task in Setup.ps1).
+# user's own.
 #
 #   install.exe           a wizard: shows what will be installed, lets the user choose the
 #                         daily time and where to show the countdown, and installs.
@@ -29,7 +28,7 @@ $LogFile = Join-Path $env:TEMP 'wallpaper_countdown_install.log'
 $Zip = Join-Path $env:TEMP "wallpaper_countdown_$([guid]::NewGuid()).zip"
 $ExitCode = 1
 $Window = $null
-. "$PSScriptRoot\Setup.ps1"
+. "$PSScriptRoot\SetupWindow.ps1"
 
 function Write-Log([string]$Message) {
     Add-Content -LiteralPath $LogFile -Value ('[{0:yyyy-MM-dd HH:mm:ss}] {1}' -f (Get-Date), $Message) -Encoding UTF8
@@ -94,9 +93,6 @@ function Initialize-Installation {
 
     Save-Download $Source $Zip
     $script:Config = Read-PackageConfig $Zip
-    # Also goes on schtasks.exe's command line (see Remove-Task in Setup.ps1), so only
-    # plain characters.
-    if ($Config.system.taskName -notmatch '^[\w.-]+$') { throw 'config.json has no valid system.taskName.' }
     $script:TaskName = "$($Config.system.taskName)-$($User.Sid)"
     $script:TargetDate = $Config.wallpaper.targetDate -as [datetime]
     if (-not $TargetDate) { throw 'config.json has no valid wallpaper.targetDate.' }
@@ -138,10 +134,7 @@ function Register-Task([string]$Name, [string]$AppDir, [string]$Time, [string]$A
     # Runs late if the computer was off at the set time, and also on battery.
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -Compatibility Win8 -Hidden
     $principal = New-ScheduledTaskPrincipal -UserId $Account -LogonType Interactive -RunLevel Limited
-    # Register-ScheduledTask -Force cannot replace a task made with administrator rights, as
-    # earlier versions made it, but Remove-Task can remove it.
-    Remove-Task $Name
-    Register-ScheduledTask -TaskName $Name -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'Updates the countdown wallpaper daily and at logon' | Out-Null
+    Register-ScheduledTask -TaskName $Name -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'Updates the countdown wallpaper daily and at logon' -Force | Out-Null
 }
 
 function Invoke-FirstRun([string]$TaskName) {
