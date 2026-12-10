@@ -6,17 +6,212 @@
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 
+# The look follows the guide page (docs/index.html): its palette, the navy "hero"
+# gradient with soft glows, the sunrise accent line, rounded cards, orange buttons and a
+# numbered timeline of steps.
 $Palette = @{
-    Navy = '#08193f'; Blue = '#1463e6'; Orange = '#ff6a13'; Green = '#1f883d'; Red = '#c62828'
-    Gray = '#6b7280'; Light = '#f3f4f6'; Dark = '#1f2937'; Text = '#111827'; White = '#ffffff'
+    Navy = '#08193f'; Blue = '#1463e6'; Purple = '#7b3fe4'; Pink = '#ff4f8b'; Orange = '#ff6a13'; Sun = '#ffb81c'
+    Green = '#12783b'; Red = '#b42318'; Gray = '#55627f'; Text = '#0e1a3b'; White = '#ffffff'
+    Bg = '#f4f7fd'; Line = '#dde5f4'; Light = '#eef2fa'; Dark = '#0a1535'
 }
+$Sunrise = @{ Colors = '#1463e6', '#7b3fe4', '#ff4f8b', '#ff6a13', '#ffb81c'; Positions = 0, .38, .68, .88, 1 }
 
-function Get-Color([string]$Name) { [Drawing.ColorTranslator]::FromHtml($Palette[$Name]) }
+function Get-Color([string]$Name, [int]$Alpha = 255) {
+    # A name from $Palette, or a color such as '#1463e6'.
+    $html = if ($Name.StartsWith('#')) { $Name } else { $Palette[$Name] }
+    return [Drawing.Color]::FromArgb($Alpha, [Drawing.ColorTranslator]::FromHtml($html))
+}
 
 function New-Font([float]$Size, [switch]$Bold) {
     $style = if ($Bold) { [Drawing.FontStyle]::Bold } else { [Drawing.FontStyle]::Regular }
     return [Drawing.Font]::new('Segoe UI', $Size, $style)
 }
+
+function Set-DoubleBuffered($Control) {
+    # Painted controls would otherwise flicker as they change.
+    [Windows.Forms.Control].GetProperty('DoubleBuffered', [Reflection.BindingFlags]'Instance, NonPublic').SetValue($Control, $true, $null)
+}
+
+# --- Painting -----------------------------------------------------------------------
+# Paint handlers draw shapes only, and text with TextRenderer: the window is mirrored for
+# Hebrew, and pictures or GDI+ text drawn in it would be mirrored too.
+
+function New-RoundedPath([single]$X, [single]$Y, [single]$Width, [single]$Height, [single]$Radius) {
+    $d = [Math]::Min(2 * $Radius, [Math]::Min($Width, $Height))
+    $path = [Drawing.Drawing2D.GraphicsPath]::new()
+    $path.AddArc($X, $Y, $d, $d, 180, 90)
+    $path.AddArc($X + $Width - $d, $Y, $d, $d, 270, 90)
+    $path.AddArc($X + $Width - $d, $Y + $Height - $d, $d, $d, 0, 90)
+    $path.AddArc($X, $Y + $Height - $d, $d, $d, 90, 90)
+    $path.CloseFigure()
+    return $path
+}
+
+function New-GradientBrush([Drawing.RectangleF]$Area, [string[]]$Colors, [single]$Angle, [single[]]$Positions) {
+    # $Angle in degrees, clockwise from left to right.
+    $brush = [Drawing.Drawing2D.LinearGradientBrush]::new($Area, (Get-Color $Colors[0]), (Get-Color $Colors[-1]), $Angle)
+    if ($Colors.Count -gt 2) {
+        if (-not $Positions) { $Positions = 0..($Colors.Count - 1) | ForEach-Object { $_ / ($Colors.Count - 1) } }
+        $blend = [Drawing.Drawing2D.ColorBlend]::new($Colors.Count)
+        $blend.Colors = [Drawing.Color[]]@($Colors | ForEach-Object { Get-Color $_ })
+        $blend.Positions = [single[]]$Positions
+        $brush.InterpolationColors = $blend
+    }
+    return $brush
+}
+
+function New-SunriseBrush([Drawing.RectangleF]$Area) {
+    return New-GradientBrush $Area $Sunrise.Colors 0 $Sunrise.Positions
+}
+
+function Add-Glow($Graphics, [single]$CenterX, [single]$CenterY, [single]$Width, [single]$Height, [string]$Color, [int]$Alpha) {
+    # A soft round light, like the radial gradients of the guide page.
+    $path = [Drawing.Drawing2D.GraphicsPath]::new()
+    $path.AddEllipse($CenterX - $Width / 2, $CenterY - $Height / 2, $Width, $Height)
+    $brush = [Drawing.Drawing2D.PathGradientBrush]::new($path)
+    $brush.CenterColor = Get-Color $Color $Alpha
+    $brush.SurroundColors = [Drawing.Color[]]@(Get-Color $Color 0)
+    $Graphics.FillPath($brush, $path)
+    $brush.Dispose()
+    $path.Dispose()
+}
+
+function Clear-Corners($Control, $Graphics) {
+    # A rounded control first fills its corners with its parent's color.
+    $brush = [Drawing.SolidBrush]::new($Control.Parent.BackColor)
+    $Graphics.FillRectangle($brush, $Control.ClientRectangle)
+    $brush.Dispose()
+}
+
+function Write-Centered($Graphics, [string]$Text, $Font, [Drawing.Rectangle]$Area, [Drawing.Color]$Color) {
+    $flags = [Windows.Forms.TextFormatFlags]'HorizontalCenter, VerticalCenter, SingleLine, NoPadding'
+    [Windows.Forms.TextRenderer]::DrawText($Graphics, $Text, $Font, $Area, $Color, $flags)
+}
+
+function Write-Header($Panel, $Graphics) {
+    $Graphics.SmoothingMode = 'AntiAlias'
+    $area = [Drawing.RectangleF]$Panel.ClientRectangle
+    $base = New-GradientBrush $area '#06143a', '#0b2a6b', '#12388a' 20
+    $Graphics.FillRectangle($base, $area)
+    $base.Dispose()
+    Add-Glow $Graphics ($area.Width * .78) 0 ($area.Width * .7) ($area.Height * 2.6) Purple 150
+    Add-Glow $Graphics $area.Width $area.Height ($area.Width * .6) ($area.Height * 2.4) Orange 120
+    Add-Glow $Graphics 0 0 ($area.Width * .6) ($area.Height * 2.4) Blue 150
+
+    # The faint grid of the guide page's hero.
+    $grid = [Drawing.Pen]::new((Get-Color White 14))
+    for ($x = 23; $x -lt $area.Width; $x += 46) { $Graphics.DrawLine($grid, $x, 0, $x, $area.Height) }
+    for ($y = 23; $y -lt $area.Height; $y += 46) { $Graphics.DrawLine($grid, 0, $y, $area.Width, $y) }
+    $grid.Dispose()
+
+    $accent = New-SunriseBrush ([Drawing.RectangleF]::new(0, $area.Height - 4, $area.Width, 4))
+    $Graphics.FillRectangle($accent, 0, $area.Height - 4, $area.Width, 4)
+    $accent.Dispose()
+}
+
+function Write-Card($Card, $Graphics) {
+    $look = @{
+        Card  = 'White', 'Line'
+        Error = '#fdeeec', '#f2c4be'
+        Info  = '#eaf1fd', '#c3d6f7'
+    }[$Card.Tag]
+    $Graphics.SmoothingMode = 'AntiAlias'
+    Clear-Corners $Card $Graphics
+    $path = New-RoundedPath .5 .5 ($Card.Width - 1) ($Card.Height - 1) 16
+    $fill = [Drawing.SolidBrush]::new((Get-Color $look[0]))
+    $border = [Drawing.Pen]::new((Get-Color $look[1]))
+    $Graphics.FillPath($fill, $path)
+    $Graphics.DrawPath($border, $path)
+    $fill.Dispose(); $border.Dispose(); $path.Dispose()
+}
+
+function Write-Button($Button, $Graphics) {
+    $Graphics.SmoothingMode = 'AntiAlias'
+    Clear-Corners $Button $Graphics
+    $area = [Drawing.RectangleF]::new(1, 1, $Button.Width - 2, $Button.Height - 2)
+    $path = New-RoundedPath $area.X $area.Y $area.Width $area.Height 12
+    if ($Button.Tag.Primary) {
+        $fill = if ($Button.Enabled) { New-GradientBrush $area '#ff8a2b', '#ff6a13', '#ff4f8b' 30 0, .5, 1 }
+                else { [Drawing.SolidBrush]::new((Get-Color '#c5cde0')) }
+        $Graphics.FillPath($fill, $path)
+        $fill.Dispose()
+        if ($Button.Tag.Hover -and $Button.Enabled) {
+            $light = [Drawing.SolidBrush]::new((Get-Color White 36))
+            $Graphics.FillPath($light, $path)
+            $light.Dispose()
+        }
+        $color = Get-Color White
+    }
+    else {
+        $fill = [Drawing.SolidBrush]::new((Get-Color White))
+        $border = [Drawing.Pen]::new((Get-Color $(if ($Button.Tag.Hover) { 'Blue' } else { '#c8d3ea' })), 1.5)
+        $Graphics.FillPath($fill, $path)
+        $Graphics.DrawPath($border, $path)
+        $fill.Dispose(); $border.Dispose()
+        $color = Get-Color Text
+    }
+    $path.Dispose()
+    Write-Centered $Graphics $Button.Text $Button.Font $Button.ClientRectangle $color
+}
+
+function Write-ProgressBar($Bar, $Graphics) {
+    $Graphics.SmoothingMode = 'AntiAlias'
+    Clear-Corners $Bar $Graphics
+    $area = [Drawing.RectangleF]::new(0, 0, $Bar.Width, $Bar.Height)
+    $track = New-RoundedPath 0 0 $area.Width $area.Height ($area.Height / 2)
+    $empty = [Drawing.SolidBrush]::new((Get-Color Line))
+    $Graphics.FillPath($empty, $track)
+    $empty.Dispose()
+
+    # Mirrored for Hebrew, so it fills from the right.
+    if ($Bar.Tag.Marquee) { $from = ($Bar.Tag.Offset - .3) * $area.Width; $width = .3 * $area.Width }
+    else { $from = 0; $width = $area.Width * $Bar.Tag.Value / 100 }
+    if ($width -gt 0) {
+        $Graphics.SetClip($track)
+        $fill = New-SunriseBrush $area
+        $Graphics.FillRectangle($fill, [single]$from, 0, [single]$width, $area.Height)
+        $fill.Dispose()
+        $Graphics.ResetClip()
+    }
+    $track.Dispose()
+}
+
+function Write-StepMarker($Marker, $Graphics) {
+    # A numbered circle on the timeline that joins the steps.
+    $Graphics.SmoothingMode = 'AntiAlias'
+    $step = $Marker.Tag
+    $x = $Marker.Width / 2; $y = $Marker.Height / 2; $r = 14
+    $line = [Drawing.Pen]::new((Get-Color '#d3ddf0'), 3)
+    if ($step.Index -gt 0) { $Graphics.DrawLine($line, $x, 0, $x, $y) }
+    if ($step.Index -lt $step.Count - 1) { $Graphics.DrawLine($line, $x, $y, $x, $Marker.Height) }
+    $line.Dispose()
+
+    $circle = [Drawing.RectangleF]::new($x - $r, $y - $r, 2 * $r, 2 * $r)
+    $look = @{
+        Pending = $null, "$($step.Index + 1)", 'Gray'
+        Active  = 'Active', "$($step.Index + 1)", 'White'
+        Done    = 'Green', '✓', 'White'
+        Skipped = '#e3e8f2', '–', 'Gray'
+        Failed  = 'Red', '✕', 'White'
+    }[$step.State]
+    if ($look[0] -eq 'Active') {
+        Add-Glow $Graphics $x $y (2 * $r + 14) (2 * $r + 14) Blue 110
+        $fill = New-GradientBrush $circle 'Blue', 'Purple' 45
+    }
+    elseif ($look[0]) { $fill = [Drawing.SolidBrush]::new((Get-Color $look[0])) }
+    else { $fill = [Drawing.SolidBrush]::new((Get-Color White)) }
+    $Graphics.FillEllipse($fill, $circle)
+    $fill.Dispose()
+    if (-not $look[0]) {
+        $ring = [Drawing.Pen]::new((Get-Color '#c3cee6'), 2)
+        $Graphics.DrawEllipse($ring, $circle)
+        $ring.Dispose()
+    }
+    $text = [Drawing.Rectangle]::new([int]($x - $r), [int]($y - $r), 2 * $r, 2 * $r)
+    Write-Centered $Graphics $look[1] (New-Font 10 -Bold) $text (Get-Color $look[2])
+}
+
+# --- Controls -----------------------------------------------------------------------
 
 function New-Label([string]$Text, [float]$Size = 10, [string]$Color = 'Text', [switch]$Bold) {
     return New-Object Windows.Forms.Label -Property @{
@@ -26,69 +221,105 @@ function New-Label([string]$Text, [float]$Size = 10, [string]$Color = 'Text', [s
     }
 }
 
-function New-ProgressBar([switch]$Marquee) {
-    $style = if ($Marquee) { 'Marquee' } else { 'Continuous' }
-    return New-Object Windows.Forms.ProgressBar -Property @{
-        Size = [Drawing.Size]::new(580, 12); Style = $style; Margin = [Windows.Forms.Padding]::new(0, 6, 0, 16)
+function New-Card([object[]]$Controls, [ValidateSet('Card', 'Error', 'Info')][string]$Style = 'Card') {
+    # A rounded box around controls, like the guide page's cards and callouts.
+    $fill = @{ Card = 'White'; Error = '#fdeeec'; Info = '#eaf1fd' }[$Style]
+    $card = New-Object Windows.Forms.FlowLayoutPanel -Property @{
+        FlowDirection = 'TopDown'; WrapContents = $false; AutoSize = $true; AutoSizeMode = 'GrowAndShrink'
+        MinimumSize = [Drawing.Size]::new(580, 0); MaximumSize = [Drawing.Size]::new(580, 0)
+        Padding = [Windows.Forms.Padding]::new(18, 14, 18, 6); Margin = [Windows.Forms.Padding]::new(0, 2, 0, 12)
+        BackColor = Get-Color $fill; Tag = $Style
     }
+    Set-DoubleBuffered $card
+    foreach ($control in $Controls) {
+        if ($control -is [Windows.Forms.Label]) { $control.MaximumSize = [Drawing.Size]::new(580 - 36, 0) }
+    }
+    $card.Controls.AddRange([Windows.Forms.Control[]]$Controls)
+    $card.add_Paint({ param($card, $paint) Write-Card $card $paint.Graphics })
+    return $card
+}
+
+function New-ProgressBar([switch]$Marquee) {
+    $bar = New-Object Windows.Forms.Panel -Property @{
+        Size = [Drawing.Size]::new(580, 10); Margin = [Windows.Forms.Padding]::new(0, 8, 0, 16)
+        Tag = @{ Value = 0; Marquee = [bool]$Marquee; Offset = 0.0; Shown = $false }
+    }
+    Set-DoubleBuffered $bar
+    $bar.add_Paint({ param($bar, $paint) Write-ProgressBar $bar $paint.Graphics })
+    if ($Marquee) {
+        $timer = New-Object Windows.Forms.Timer -Property @{ Interval = 30; Tag = $bar }
+        $timer.add_Tick({
+            param($timer)
+            $bar = $timer.Tag
+            if ($bar.Parent) { $bar.Tag.Shown = $true }
+            if ($bar.IsDisposed -or ($bar.Tag.Shown -and -not $bar.Parent)) { $timer.Stop(); $timer.Dispose(); return }
+            $bar.Tag.Offset = ($bar.Tag.Offset + .012) % 1.3
+            $bar.Invalidate()
+        })
+        $timer.Start()
+    }
+    return $bar
+}
+
+function Set-Progress($Bar, [double]$Percent) {
+    $Bar.Tag.Value = $Percent
+    $Bar.Invalidate()
 }
 
 function New-Button([switch]$Primary) {
     $button = New-Object Windows.Forms.Button -Property @{
-        Size = [Drawing.Size]::new(128, 38); FlatStyle = 'Flat'; Font = New-Font 10 -Bold
-        Cursor = [Windows.Forms.Cursors]::Hand; Visible = $false
+        Size = [Drawing.Size]::new(132, 42); FlatStyle = 'Flat'; Font = New-Font 10.5 -Bold
+        Cursor = [Windows.Forms.Cursors]::Hand; Visible = $false; BackColor = Get-Color White
+        Tag = @{ Primary = [bool]$Primary; Hover = $false }
     }
-    if ($Primary) {
-        $button.BackColor = Get-Color Blue
-        $button.ForeColor = Get-Color White
-        $button.FlatAppearance.BorderSize = 0
-    }
-    else {
-        $button.BackColor = Get-Color White
-        $button.FlatAppearance.BorderColor = Get-Color Gray
-    }
+    $button.FlatAppearance.BorderSize = 0
+    $button.FlatAppearance.MouseOverBackColor = $button.FlatAppearance.MouseDownBackColor = Get-Color White
+    $button.add_MouseEnter({ param($button) $button.Tag.Hover = $true; $button.Invalidate() })
+    $button.add_MouseLeave({ param($button) $button.Tag.Hover = $false; $button.Invalidate() })
+    $button.add_Paint({ param($button, $paint) Write-Button $button $paint.Graphics })
     return $button
 }
 
 function New-SetupWindow([string]$Title) {
     # Coordinates are left to right; the right-to-left layout mirrors them for Hebrew.
     $form = New-Object Windows.Forms.Form -Property @{
-        Text = $Title; ClientSize = [Drawing.Size]::new(640, 480); StartPosition = 'CenterScreen'
+        Text = $Title; ClientSize = [Drawing.Size]::new(640, 500); StartPosition = 'CenterScreen'
         FormBorderStyle = 'FixedDialog'; MaximizeBox = $false; MinimizeBox = $false
-        BackColor = Get-Color White; Font = New-Font 10; RightToLeft = 'Yes'; RightToLeftLayout = $true
+        BackColor = Get-Color Bg; ForeColor = Get-Color Text; Font = New-Font 10; RightToLeft = 'Yes'; RightToLeftLayout = $true
         Icon = [Drawing.Icon]::ExtractAssociatedIcon([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName)
     }
 
     $page = New-Object Windows.Forms.FlowLayoutPanel -Property @{
-        Dock = 'Fill'; FlowDirection = 'TopDown'; WrapContents = $false
-        Padding = [Windows.Forms.Padding]::new(28, 24, 28, 8)
+        Dock = 'Fill'; FlowDirection = 'TopDown'; WrapContents = $false; BackColor = Get-Color Bg
+        Padding = [Windows.Forms.Padding]::new(28, 22, 28, 8)
     }
 
-    $header = New-Object Windows.Forms.Panel -Property @{ Dock = 'Top'; Height = 92 }
-    $header.add_Paint({
-        param($panel, $paint)
-        $area = $panel.ClientRectangle
-        $gradient = [Drawing.Drawing2D.LinearGradientBrush]::new($area, (Get-Color Navy), (Get-Color Blue), [single]0)
-        $accent = [Drawing.SolidBrush]::new((Get-Color Orange))
-        $paint.Graphics.FillRectangle($gradient, $area)
-        $paint.Graphics.FillRectangle($accent, 0, $area.Height - 4, $area.Width, 4)
-        $gradient.Dispose()
-        $accent.Dispose()
-    })
-    $heading = New-Label '' 17 White -Bold
-    $subheading = New-Label '' 10 White
-    foreach ($label in $heading, $subheading) { $label.BackColor = [Drawing.Color]::Transparent }
-    $heading.Location = [Drawing.Point]::new(26, 14)
-    $subheading.Location = [Drawing.Point]::new(28, 54)
+    $header = New-Object Windows.Forms.Panel -Property @{ Dock = 'Top'; Height = 104 }
+    Set-DoubleBuffered $header
+    $header.add_Paint({ param($panel, $paint) Write-Header $panel $paint.Graphics })
+    $heading = New-Label '' 18 White -Bold
+    $heading.BackColor = [Drawing.Color]::Transparent
+    $heading.Location = [Drawing.Point]::new(24, 14)
+    # The current step, in a "pill" like the guide page's.
+    $subheading = New-Label '' 9.5 White -Bold
+    $subheading.BackColor = Get-Color White 34
+    $subheading.Padding = [Windows.Forms.Padding]::new(10, 3, 10, 3)
+    $subheading.Location = [Drawing.Point]::new(28, 60)
     $header.Controls.AddRange(@($heading, $subheading))
 
-    $footer = New-Object Windows.Forms.Panel -Property @{ Dock = 'Bottom'; Height = 66; BackColor = Get-Color Light }
+    $footer = New-Object Windows.Forms.Panel -Property @{ Dock = 'Bottom'; Height = 72; BackColor = Get-Color White }
+    $footer.add_Paint({
+        param($panel, $paint)
+        $line = [Drawing.Pen]::new((Get-Color Line))
+        $paint.Graphics.DrawLine($line, 0, 0, $panel.Width, 0)
+        $line.Dispose()
+    })
     $status = New-Label '' 9 Gray
-    $status.Location = [Drawing.Point]::new(26, 24)
+    $status.Location = [Drawing.Point]::new(26, 27)
     $primary = New-Button -Primary
-    $primary.Location = [Drawing.Point]::new(488, 14)
+    $primary.Location = [Drawing.Point]::new(480, 15)
     $secondary = New-Button
-    $secondary.Location = [Drawing.Point]::new(350, 14)
+    $secondary.Location = [Drawing.Point]::new(336, 15)
     $footer.Controls.AddRange(@($status, $primary, $secondary))
 
     # The page fills what the header and footer leave, so it is added first.
@@ -108,6 +339,7 @@ function New-SetupWindow([string]$Title) {
 function Set-Header([string]$Title, [string]$Step) {
     $Window.Title.Text = $Title
     $Window.Step.Text = $Step
+    $Window.Step.Visible = [bool]$Step
 }
 
 function Set-Buttons([string]$Primary, [scriptblock]$OnPrimary, [string]$Secondary, [scriptblock]$OnSecondary) {
@@ -152,32 +384,37 @@ function Wait-Moment([int]$Milliseconds) {
 
 function New-StepList([string[]]$Names) {
     $list = New-Object Windows.Forms.TableLayoutPanel -Property @{
-        ColumnCount = 2; RowCount = $Names.Count; AutoSize = $true; Margin = [Windows.Forms.Padding]::new(0, 4, 0, 8)
+        ColumnCount = 2; RowCount = $Names.Count; AutoSize = $true; Margin = [Windows.Forms.Padding]::new(0)
     }
-    foreach ($name in $Names) {
-        $marker = New-Label '' 11
-        $marker.Margin = [Windows.Forms.Padding]::new(0, 4, 8, 4)
-        $text = New-Label $name 11
-        $text.Margin = [Windows.Forms.Padding]::new(0, 4, 0, 4)
+    for ($i = 0; $i -lt $Names.Count; $i++) {
+        $marker = New-Object Windows.Forms.Panel -Property @{
+            Size = [Drawing.Size]::new(40, 42); Margin = [Windows.Forms.Padding]::new(0)
+            Tag = @{ Index = $i; Count = $Names.Count; State = 'Pending' }
+        }
+        Set-DoubleBuffered $marker
+        $marker.add_Paint({ param($marker, $paint) Write-StepMarker $marker $paint.Graphics })
+        $text = New-Label $Names[$i] 11
+        $text.Margin = [Windows.Forms.Padding]::new(10, 10, 0, 0)
         $list.Controls.AddRange(@($marker, $text))
-        Set-StepState $list ($list.Controls.Count / 2 - 1) 'Pending'
+        Set-StepState $list $i 'Pending'
     }
     return $list
 }
 
 function Set-StepState($List, [int]$Index, [string]$State) {
     $look = @{
-        Pending = '○', 'Gray', $false
-        Active  = '●', 'Blue', $true
-        Done    = '✔', 'Green', $false
-        Skipped = '–', 'Gray', $false
-        Failed  = '✖', 'Red', $true
+        Pending = 'Gray', $false
+        Active  = 'Text', $true
+        Done    = 'Text', $false
+        Skipped = 'Gray', $false
+        Failed  = 'Red', $true
     }[$State]
     $marker = $List.Controls[2 * $Index]
     $text = $List.Controls[2 * $Index + 1]
-    $marker.Text = $look[0]
-    $marker.ForeColor = $text.ForeColor = Get-Color $look[1]
-    $text.Font = New-Font 11 -Bold:$look[2]
+    $marker.Tag.State = $State
+    $marker.Invalidate()
+    $text.ForeColor = Get-Color $look[0]
+    $text.Font = New-Font 11 -Bold:$look[1]
 }
 
 function Invoke-Steps([object[]]$Steps, [string]$Title, [switch]$ContinueOnError) {
@@ -186,7 +423,7 @@ function Invoke-Steps([object[]]$Steps, [string]$Title, [switch]$ContinueOnError
     if ($Window) {
         $list = New-StepList ($Steps | ForEach-Object { $_.Name })
         $bar = New-ProgressBar
-        Show-Page $Title '' @($list, $bar)
+        Show-Page $Title '' @((New-Card @($list)), $bar)
     }
 
     $succeeded = $true
@@ -212,7 +449,7 @@ function Invoke-Steps([object[]]$Steps, [string]$Title, [switch]$ContinueOnError
         if ($Window) {
             Set-StepState $list $i $state
             Set-Status ''
-            $bar.Value = 100 * ($i + 1) / $Steps.Count
+            Set-Progress $bar (100 * ($i + 1) / $Steps.Count)
             Update-Window
         }
         if (-not $succeeded -and -not $ContinueOnError) { break }

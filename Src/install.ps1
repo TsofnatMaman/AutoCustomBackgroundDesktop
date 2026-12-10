@@ -206,17 +206,58 @@ function Get-HebrewDate([datetime]$Date) {
     return $Date.ToString('d בMMMM yyyy', [Globalization.CultureInfo]'he-IL')
 }
 
-function Show-Welcome {
-    $preview = New-Label $Config.wallpaper.text.Replace('{days}', $DaysLeft) 22 White -Bold
-    $preview.AutoSize = $false
-    $preview.Size = [Drawing.Size]::new(580, 96)
-    $preview.TextAlign = 'MiddleCenter'
-    $preview.BackColor = Get-Color Dark
-    $preview.Margin = [Windows.Forms.Padding]::new(0, 6, 0, 14)
+function Write-Scene($Screen, $Graphics) {
+    # A small screen with the sunrise scene of the guide page's wallpaper mock-up.
+    $Graphics.SmoothingMode = 'AntiAlias'
+    Clear-Corners $Screen $Graphics
+    $w = $Screen.Width; $h = $Screen.Height
+    $frame = New-RoundedPath 2.5 2.5 ($w - 5) ($h - 5) 14
+    $Graphics.SetClip($frame)
+    $sky = New-GradientBrush ([Drawing.RectangleF]::new(0, 0, $w, $h)) '#0a1d4d', '#3b2a9e', '#c2448f', '#ff8a3d' 90 0, .45, .75, 1
+    $Graphics.FillRectangle($sky, 0, 0, $w, $h)
+    $sky.Dispose()
+    Add-Glow $Graphics ($w * .5) ($h * .8) 300 160 Sun 170
+    $sun = [Drawing.SolidBrush]::new((Get-Color Sun))
+    $Graphics.FillEllipse($sun, [single]($w * .5 - 40), [single]($h * .8 - 40), [single]80, [single]80)
+    $sun.Dispose()
+    foreach ($ridge in @(
+            @('#5b2bb0', @(0, .78), @(.18, .52), @(.34, .7), @(.55, .46), @(.74, .68), @(.9, .5), @(1, .62)),
+            @('#0b2a6b', @(0, .9), @(.22, .66), @(.42, .86), @(.62, .7), @(.84, .9), @(1, .76)))) {
+        $points = [Drawing.PointF[]]@(
+            [Drawing.PointF]::new(0, $h)
+            foreach ($point in $ridge[1..($ridge.Count - 1)]) { [Drawing.PointF]::new($w * $point[0], $h * $point[1]) }
+            [Drawing.PointF]::new($w, $h))
+        $brush = [Drawing.SolidBrush]::new((Get-Color $ridge[0]))
+        $Graphics.FillPolygon($brush, $points)
+        $brush.Dispose()
+    }
+    $Graphics.ResetClip()
+    $border = [Drawing.Pen]::new((Get-Color Dark), 5)
+    $Graphics.DrawPath($border, $frame)
+    $border.Dispose()
+    $frame.Dispose()
+}
 
+function New-WallpaperPreview([string]$Text) {
+    $screen = New-Object Windows.Forms.Panel -Property @{
+        Size = [Drawing.Size]::new(580, 176); Margin = [Windows.Forms.Padding]::new(0, 4, 0, 14)
+    }
+    Set-DoubleBuffered $screen
+    $screen.add_Paint({ param($screen, $paint) Write-Scene $screen $paint.Graphics })
+    $caption = New-Label $Text 17 White -Bold
+    $caption.MaximumSize = [Drawing.Size]::new(540, 0)
+    $caption.BackColor = Get-Color Dark 140
+    $caption.Padding = [Windows.Forms.Padding]::new(12, 4, 12, 4)
+    $size = $caption.PreferredSize
+    $caption.Location = [Drawing.Point]::new([int]((580 - $size.Width) / 2), [int](176 * .42 - $size.Height / 2))
+    $screen.Controls.Add($caption)
+    return $screen
+}
+
+function Show-Welcome {
     Show-Page 'ברוכים הבאים' 'מה יותקן' @(
         (New-Label "רקע המחשב יציג ספירה לאחור עד $(Get-HebrewDate $TargetDate), ויתעדכן בכל יום." 11)
-        $preview
+        (New-WallpaperPreview $Config.wallpaper.text.Replace('{days}', $DaysLeft))
         (New-Label "ההתקנה היא עבור המשתמש $($User.Account)." 10 Gray)
     )
     Set-Buttons 'הבא' { Show-Settings } 'ביטול' { $Window.Form.Close() }
@@ -232,7 +273,7 @@ function Show-Ended {
 function Show-Settings {
     $script:TimeBox = New-Object Windows.Forms.DateTimePicker -Property @{
         Format = 'Custom'; CustomFormat = 'HH:mm'; ShowUpDown = $true; Width = 90
-        RightToLeft = 'No'; Margin = [Windows.Forms.Padding]::new(0, 0, 0, 18)
+        RightToLeft = 'No'; Margin = [Windows.Forms.Padding]::new(0, 0, 0, 10)
     }
     $TimeBox.Value = [datetime]::Today + ([datetime]$Choices.Time).TimeOfDay
 
@@ -241,12 +282,19 @@ function Show-Settings {
     $requireOne = { $Window.Primary.Enabled = $DesktopBox.Checked -or $LockBox.Checked }
     foreach ($box in $DesktopBox, $LockBox) { $box.add_CheckedChanged($requireOne) }
 
+    $LockBox.Margin = [Windows.Forms.Padding]::new(3, 3, 3, 10)
+
     Show-Page 'הגדרות' 'מתי ואיפה להציג את הספירה' @(
-        (New-Label 'באיזו שעה לעדכן את הרקע בכל יום? (הוא מתעדכן גם בכל כניסה למחשב)' 11)
-        $TimeBox
-        (New-Label 'איפה להציג את הספירה?' 11)
-        $DesktopBox
-        $LockBox
+        (New-Card @(
+            (New-Label 'באיזו שעה לעדכן את הרקע בכל יום?' 11 -Bold)
+            (New-Label 'הרקע מתעדכן גם בכל כניסה למחשב.' 9.5 Gray)
+            $TimeBox
+        ))
+        (New-Card @(
+            (New-Label 'איפה להציג את הספירה?' 11 -Bold)
+            $DesktopBox
+            $LockBox
+        ))
     )
     Set-Buttons 'התקנה' { Start-Install } 'הקודם' { Show-Welcome }
     & $requireOne
@@ -265,7 +313,8 @@ function Start-Install {
 
 function Show-Done {
     $picture = New-Object Windows.Forms.PictureBox -Property @{
-        Size = [Drawing.Size]::new(580, 200); SizeMode = 'Zoom'; BackColor = Get-Color Light
+        Size = [Drawing.Size]::new(580, 200); SizeMode = 'Zoom'; BackColor = Get-Color Dark
+        Padding = [Windows.Forms.Padding]::new(5)
     }
     $wallpaper = Join-Path $AppDir 'cache\wallpaper.png'
     if (Test-Path $wallpaper) {
@@ -285,10 +334,10 @@ function Show-Failure([string]$Message) {
     # this process' rights, which are an administrator's if it was run as one.
     $path = New-Object Windows.Forms.TextBox -Property @{
         Text = $LogFile; ReadOnly = $true; BorderStyle = 'None'; Width = 580
-        BackColor = Get-Color White; ForeColor = Get-Color Gray; RightToLeft = 'No'
+        BackColor = Get-Color Bg; ForeColor = Get-Color Gray; RightToLeft = 'No'
     }
     Show-Page 'ההתקנה נכשלה' '' @(
-        (New-Label $Message 11 Red)
+        (New-Card @((New-Label $Message 11 Red)) Error)
         (New-Label 'פרטים נוספים ביומן ההתקנה:' 9 Gray)
         $path
     )
