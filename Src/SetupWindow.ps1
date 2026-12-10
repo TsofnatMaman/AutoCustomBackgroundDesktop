@@ -270,8 +270,9 @@ function Write-Field($Field, $Graphics) {
 # --- Controls -----------------------------------------------------------------------
 
 function New-Label([string]$Text, [float]$Size = 10, [string]$Color = 'Text', [switch]$Bold) {
+    # As wide as the page, with its text at the right; see New-SetupWindow.
     return New-Object Windows.Forms.Label -Property @{
-        Text = $Text; AutoSize = $true; MaximumSize = [Drawing.Size]::new(580, 0)
+        Text = $Text; AutoSize = $true; MinimumSize = [Drawing.Size]::new(580, 0); MaximumSize = [Drawing.Size]::new(580, 0)
         Font = New-Font $Size -Bold:$Bold; ForeColor = Get-Color $Color
         Margin = [Windows.Forms.Padding]::new(0, 0, 0, 10)
     }
@@ -283,12 +284,12 @@ function New-Card([object[]]$Controls, [ValidateSet('Card', 'Error', 'Info')][st
     $card = New-Object Windows.Forms.FlowLayoutPanel -Property @{
         FlowDirection = 'TopDown'; WrapContents = $false; AutoSize = $true; AutoSizeMode = 'GrowAndShrink'
         MinimumSize = [Drawing.Size]::new(580, 0); MaximumSize = [Drawing.Size]::new(580, 0)
-        Padding = [Windows.Forms.Padding]::new(18, 14, 18, 6); Margin = [Windows.Forms.Padding]::new(0, 2, 0, 12)
+        Padding = [Windows.Forms.Padding]::new(9, 14, 9, 6); Margin = [Windows.Forms.Padding]::new(0, 2, 0, 12)
         BackColor = Get-Color $fill; Tag = $Style
     }
     Set-DoubleBuffered $card
     foreach ($control in $Controls) {
-        if ($control -is [Windows.Forms.Label]) { $control.MaximumSize = [Drawing.Size]::new(580 - 36, 0) }
+        if ($control -is [Windows.Forms.Label]) { $control.MinimumSize = $control.MaximumSize = [Drawing.Size]::new(544, 0) }
     }
     $card.Controls.AddRange([Windows.Forms.Control[]]$Controls)
     $card.add_Paint({ param($card, $paint) Write-Card $card $paint.Graphics })
@@ -339,7 +340,7 @@ function New-Button([switch]$Primary) {
 function New-Option([string]$Text, [bool]$Checked) {
     # A check box drawn as a full-width row. Its text stays its name for screen readers.
     $option = New-Object Windows.Forms.CheckBox -Property @{
-        Text = $Text; Checked = $Checked; AutoSize = $false; Size = [Drawing.Size]::new(544, 46)
+        Text = $Text; Checked = $Checked; AutoSize = $false; Size = [Drawing.Size]::new(544, 42)
         Font = New-Font 10.5; Cursor = [Windows.Forms.Cursors]::Hand; Margin = [Windows.Forms.Padding]::new(0, 0, 0, 8)
         Tag = @{ Hover = $false }
     }
@@ -405,7 +406,7 @@ function New-SetupWindow([string]$Title) {
     # Coordinates are left to right, so the right-to-left places are set here and by
     # Set-Header and Set-Status: the text at the right, the main button at the far left.
     $form = New-Object Windows.Forms.Form -Property @{
-        Text = $Title; ClientSize = [Drawing.Size]::new(640, 500); StartPosition = 'CenterScreen'
+        Text = $Title; ClientSize = [Drawing.Size]::new(640, 540); StartPosition = 'CenterScreen'
         FormBorderStyle = 'FixedDialog'; MaximizeBox = $false; MinimizeBox = $false
         BackColor = Get-Color Bg; ForeColor = Get-Color Text; Font = New-Font 10; RightToLeft = 'Yes'; RightToLeftLayout = $true
         Icon = [Drawing.Icon]::ExtractAssociatedIcon([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName)
@@ -413,8 +414,10 @@ function New-SetupWindow([string]$Title) {
 
     $page = New-Object Windows.Forms.FlowLayoutPanel -Property @{
         Dock = 'Fill'; FlowDirection = 'TopDown'; WrapContents = $false; BackColor = Get-Color Bg
-        # A right-to-left FlowLayoutPanel keeps both side paddings at the right, so these
-        # leave as much room at the right as at the left of the 580-pixel-wide content.
+        # A right-to-left FlowLayoutPanel puts both side paddings at the right of what it
+        # holds, so each is half the room wanted there; New-Card's are the same. Controls
+        # as wide as the page (580 pixels) then leave as much room at the left, and labels
+        # are that wide so that their text lines up at the right.
         Padding = [Windows.Forms.Padding]::new(15, 22, 15, 8)
     }
 
@@ -423,11 +426,13 @@ function New-SetupWindow([string]$Title) {
     $header.add_Paint({ param($panel, $paint) Write-Header $panel $paint.Graphics })
     $heading = New-Label '' 18 White -Bold
     $heading.BackColor = [Drawing.Color]::Transparent
+    $heading.MinimumSize = [Drawing.Size]::Empty
     $heading.Location = [Drawing.Point]::new(24, 14)
     # The current step, in a "pill" like the guide page's.
     $subheading = New-Label '' 9.5 White -Bold
     $subheading.BackColor = Get-Color White 34
     $subheading.Padding = [Windows.Forms.Padding]::new(10, 3, 10, 3)
+    $subheading.MinimumSize = [Drawing.Size]::Empty
     $subheading.Location = [Drawing.Point]::new(28, 60)
     $header.Controls.AddRange(@($heading, $subheading))
 
@@ -440,6 +445,7 @@ function New-SetupWindow([string]$Title) {
     })
     $status = New-Label '' 9 Gray
     $status.Location = [Drawing.Point]::new(30, 27)
+    $status.MinimumSize = [Drawing.Size]::Empty
     $primary = New-Button -Primary
     $primary.Location = [Drawing.Point]::new(28, 15)
     $secondary = New-Button
@@ -524,6 +530,8 @@ function New-StepList([string[]]$Names) {
         Set-DoubleBuffered $marker
         $marker.add_Paint({ param($marker, $paint) Write-StepMarker $marker $paint.Graphics })
         $text = New-Label $Names[$i] 11
+        $text.MinimumSize = [Drawing.Size]::Empty
+        $text.MaximumSize = [Drawing.Size]::new(480, 0)
         $text.Margin = [Windows.Forms.Padding]::new(10, 10, 0, 0)
         $list.Controls.AddRange(@($marker, $text))
         Set-StepState $list $i 'Pending'

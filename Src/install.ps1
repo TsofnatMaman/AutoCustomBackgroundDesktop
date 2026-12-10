@@ -245,6 +245,7 @@ function New-WallpaperPreview([string]$Text) {
     Set-DoubleBuffered $screen
     $screen.add_Paint({ param($screen, $paint) Write-Scene $screen $paint.Graphics })
     $caption = New-Label $Text 17 White -Bold
+    $caption.MinimumSize = [Drawing.Size]::Empty
     $caption.MaximumSize = [Drawing.Size]::new(540, 0)
     $caption.BackColor = Get-Color Dark 140
     $caption.Padding = [Windows.Forms.Padding]::new(12, 4, 12, 4)
