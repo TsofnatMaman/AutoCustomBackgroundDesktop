@@ -47,8 +47,10 @@ jobs:
         shell: powershell
         env:
           REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: ./Tests/EndToEnd.ps1 -Repository $env:REPOSITORY -Branch $env:BRANCH -ExeDir "$env:RUNNER_TEMP\exe" -ScreenshotDir "$env:RUNNER_TEMP\screenshots"
+        run: |
+          # The pull request's branch, else the branch the run is for.
+          $branch = if ($env:GITHUB_HEAD_REF) { $env:GITHUB_HEAD_REF } else { $env:GITHUB_REF_NAME }
+          ./Tests/EndToEnd.ps1 -Repository $env:REPOSITORY -Branch $branch -ExeDir "$env:RUNNER_TEMP\exe" -ScreenshotDir "$env:RUNNER_TEMP\screenshots"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

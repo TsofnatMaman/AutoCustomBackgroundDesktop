@@ -39,9 +39,10 @@ if ($Mode -eq 'Check') {
 
         $settings = New-ScheduledTaskSettingsSet -Compatibility Win8 -Hidden
         $principal = New-ScheduledTaskPrincipal -UserId $account -LogonType Interactive -RunLevel Limited
-        $action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit 0'
-        Test-Step 'register: logon trigger of any user (as in commit 4dbf94e)' {
-            Register-ScheduledTask -TaskName "probe-any-$sid" -Action $action -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Settings $settings -Principal $principal -Force | Out-Null
+        $command = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit 0'
+        Test-Step 'register: daily + logon of any user (as in commit 4dbf94e)' {
+            $triggers = @((New-ScheduledTaskTrigger -Daily -At '00:30'), (New-ScheduledTaskTrigger -AtLogOn))
+            Register-ScheduledTask -TaskName "probe-any-$sid" -Action $command -Trigger $triggers -Settings $settings -Principal $principal -Force | Out-Null
         }
         Test-Step 'register: daily + logon of this user (Register-Task of install.ps1)' { Register-Task "probe-own-$sid" "$Probe\app" '00:30' $account }
         Test-Step 'update it' { Register-Task "probe-own-$sid" "$Probe\app" '01:30' $account }
@@ -120,12 +121,15 @@ try {
 catch { Write-Host "  Could not start a process as the standard user: $_" }
 Get-Content $standardOut -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ }
 
-Write-Host "`n== The runner's administrator without administrator rights (runas /trustlevel:0x20000)"
+Write-Host "`n== The runner's administrator, not elevated: started by a task with RunLevel Limited,"
+Write-Host "   which gets the same limited token as a program started from the desktop"
 $limitedOut = "$Probe\limited.txt"
-Set-Location $Probe
-runas /trustlevel:0x20000 "powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Probe\probe.ps1 -Mode Check -Out $limitedOut -Zip $zipPath"
-Write-Host "  runas exit code: $LASTEXITCODE"
-$deadline = (Get-Date).AddMinutes(10)
+$command = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $Probe `
+    -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $Probe\probe.ps1 -Mode Check -Out $limitedOut -Zip $zipPath"
+$principal = New-ScheduledTaskPrincipal -UserId $me.Name -LogonType Interactive -RunLevel Limited
+Register-ScheduledTask -TaskName 'probe-runner' -Action $command -Principal $principal -Force | Out-Null
+Start-ScheduledTask -TaskName 'probe-runner'
+$deadline = (Get-Date).AddMinutes(15)
 while (-not (Test-Path "$limitedOut.done") -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
 Get-Content $limitedOut -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ }
 
