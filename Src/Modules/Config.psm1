@@ -1,26 +1,36 @@
-Import-Module "$PSScriptRoot/Logging.psm1"
-Import-Module "$PSScriptRoot/Downloads.psm1"
+# Reading and checking config.json.
 
-function Get-Config {
-    param(
-        [string]$ConfigFilePath,
-        [string]$LogFile = $null
-    )
+function Get-SafeImagePath([string]$ImagePath) {
+    # Returns github.imagePath as a clean relative path ("backgrounds/1.jpg"), or $null
+    # when it could point outside the app folder or change the download URL.
+    $path = ($ImagePath -replace '\\', '/').TrimStart('/')
+    if ($path -notmatch '\.(jpg|jpeg|png|bmp)$') { return $null }
 
-    if([string]::IsNullOrWhiteSpace($ConfigFilePath) -or -not (Test-Path $ConfigFilePath)) {
-        Write-Log -Message "Config File Path ($ConfigFilePath) not provided or does not exist." -Level "Warning" -LogFile $LogFile
-        throw "Config File Path ($ConfigFilePath) not provided or does not exist."
+    foreach ($segment in $path -split '/') {
+        # Windows drops trailing dots and spaces, so they are not allowed either.
+        if ($segment -notmatch '^[\w\-. ]+$' -or $segment -ne $segment.Trim() -or $segment.EndsWith('.')) {
+            return $null
+        }
     }
-
-    try {
-        $config = Get-Content $ConfigFilePath -Raw | ConvertFrom-Json
-        Write-Log -Message "Configuration loaded successfully" -Level "Info" -LogFile $LogFile
-        return $config
-    }
-    catch {
-        Write-Log -Message "Failed to parse configuration: $($_.Exception.Message)" -Level "Error" -LogFile $LogFile
-        throw $_
-    }
+    return $path
 }
 
-Export-ModuleMember -Function Get-Config
+function Test-Config($Config, $Installed) {
+    # True when a downloaded config is complete and still names the repository and the
+    # task the app was installed with, so a remote change cannot redirect the app.
+    return [bool](
+        $Config.github.username -eq $Installed.github.username -and
+        $Config.github.repository -eq $Installed.github.repository -and
+        $Config.system.taskName -eq $Installed.system.taskName -and
+        $Config.github.branch -match '^[\w./-]+$' -and $Config.github.branch -notmatch '\.\.' -and
+        (Get-SafeImagePath $Config.github.imagePath) -and
+        $Config.wallpaper.text -is [string] -and
+        ($Config.wallpaper.targetDate -as [datetime])
+    )
+}
+
+function Get-DaysRemaining($Config) {
+    return ([datetime]$Config.wallpaper.targetDate - (Get-Date).Date).Days
+}
+
+Export-ModuleMember -Function Get-SafeImagePath, Test-Config, Get-DaysRemaining

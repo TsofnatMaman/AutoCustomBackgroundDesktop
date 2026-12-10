@@ -1,132 +1,115 @@
-$ConfirmPreference = 'None'
+﻿# Removes the app for the current Windows user: clears the wallpaper, restores the lock
+# screen if the app changed it, removes the scheduled task and deletes the app folder.
+#
+#   uninstall.exe           asks for confirmation, then shows the steps as they run.
+#   uninstall.exe -Silent   removes the app without a window.
+#
+# daily_run.ps1 also starts it when the countdown is over, silently, from a copy in TEMP.
+param(
+    [switch]$Silent,
+    # The daily run that started this; its files are deleted only after it exits.
+    [int]$WaitForProcess
+)
 
-# Uninstall in the account where the wallpaper task runs.
-$currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
-$currentPrincipal = New-Object Security.Principal.WindowsPrincipal($currentIdentity)
-if ($currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Write-Host 'Run uninstall.exe without administrator elevation, from the Windows account where it was installed.'
-    exit 1
+$ErrorActionPreference = 'Stop'
+$AppDir = Join-Path $env:APPDATA '.wallpaper_countdown'
+$LogFile = Join-Path $env:TEMP 'wallpaper_countdown_uninstall.log'
+$Account = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+$ExitCode = 1
+$Window = $null
+. "$PSScriptRoot\SetupWindow.ps1"
+
+function Write-Log([string]$Message) {
+    Add-Content -LiteralPath $LogFile -Value ('[{0:yyyy-MM-dd HH:mm:ss}] {1}' -f (Get-Date), $Message) -Encoding UTF8
 }
 
-$localPath = Join-Path $env:APPDATA '.wallpaper_countdown'
+$UninstallSteps = @(
+    @{
+        Name   = 'החזרת רקע שולחן העבודה'
+        Action = {
+            Import-Module (Join-Path $AppDir 'Src\Modules\Wallpaper.psm1')
+            Set-ItemProperty 'HKCU:\Control Panel\Colors' -Name Background -Value '0 0 0'
+            Set-DesktopWallpaper ''
+        }
+    }
+    @{
+        Name   = 'החזרת מסך הנעילה'
+        Action = {
+            if (-not (Test-Path (Join-Path $AppDir 'cache\lockscreen-applied.flag'))) { return 'Skipped' }
+            Import-Module (Join-Path $AppDir 'Src\Modules\Wallpaper.psm1')
+            $stockImage = Get-ChildItem "$env:WINDIR\Web\Screen" -Filter *.jpg | Select-Object -First 1
+            Set-LockScreenImage $stockImage.FullName
+        }
+    }
+    @{
+        Name   = 'הסרת העדכון היומי'
+        Action = {
+            $config = Get-Content (Join-Path $AppDir 'Src\config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+            $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+            Unregister-ScheduledTask -TaskName "$($config.system.taskName)-$sid" -Confirm:$false
+        }
+    }
+    @{
+        Name   = 'מחיקת הקבצים'
+        Action = {
+            Remove-Item -LiteralPath $AppDir -Recurse -Force
+            # Where earlier versions kept their logs.
+            Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'WallpaperCountdown') -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+)
 
-function Write-Log {
-    param([string]$Message)
-    Write-Host "[UNINSTALL] $Message"
+function Uninstall-App {
+    # Runs every step even if one fails, so as much as possible is removed.
+    if (Invoke-Steps $UninstallSteps 'מסירים את הספירה לאחור' -ContinueOnError) {
+        Write-Log 'Uninstalled.'
+        $script:ExitCode = 0
+    }
+    else { Write-Log 'Could not uninstall completely.' }
 }
 
-function Set-BlackWallpaper {
-    Set-ItemProperty 'HKCU:\Control Panel\Colors' -Name Background -Value '0 0 0'
-    Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name Wallpaper -Value ''
-    RUNDLL32.EXE user32.dll,UpdatePerUserSystemParameters
-
-    Add-Type @"
-using System.Runtime.InteropServices;
-public class Native {
-    [DllImport("user32.dll")]
-    public static extern bool SystemParametersInfo(int uAction,int uParam,string lpvParam,int fuWinIni);
-}
-"@
-    [Native]::SystemParametersInfo(20, 0, $null, 3) | Out-Null
+function Show-Confirm {
+    Show-Page 'הסרת הספירה לאחור' '' @(
+        (New-Label "הספירה לאחור תוסר מהמחשב עבור $Account." 11)
+        (New-Label 'הרקע יחזור לרקע רגיל, העדכון היומי יבוטל וקבצי התוכנה יימחקו.' 11)
+    )
+    Set-Buttons 'הסרה' { Start-Uninstall } 'ביטול' { $Window.Form.Close() }
 }
 
-function Reset-LockScreen {
-    # A custom lock screen cannot be unset via a supported API.
-    # Replace an app-managed image with a stock Windows image.
-    $marker = Join-Path $localPath 'cache\lockscreen-applied.flag'
-    $wasApplied = Test-Path -LiteralPath $marker
-
-    if (-not $wasApplied) {
-        $configPath = Join-Path $localPath 'Src\config.json'
-        if (Test-Path -LiteralPath $configPath) {
-            try {
-                $config = Get-Content -LiteralPath $configPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-                $wasApplied = ($config.wallpaper.targets.lockScreen -eq $true)
-            }
-            catch {
-                Write-Log "Could not check lock-screen configuration: $($_.Exception.Message)"
-            }
-        }
+function Start-Uninstall {
+    $Window.Busy = $true
+    Uninstall-App
+    $Window.Busy = $false
+    if ($ExitCode -eq 0) { Set-Header 'הוסר בהצלחה' 'הספירה לאחור הוסרה מהמחשב.' }
+    else {
+        Set-Header 'ההסרה לא הושלמה' 'חלק מהשלבים נכשלו.'
+        Set-Status "פרטים ביומן: $LogFile"
     }
-
-    if (-not $wasApplied) {
-        Write-Log 'No lock-screen update recorded; leaving the existing lock screen unchanged.'
-        return
-    }
-
-    $screenFolder = Join-Path $env:WINDIR 'Web\Screen'
-    $stock = Join-Path $screenFolder 'img100.jpg'
-    if (-not (Test-Path -LiteralPath $stock -PathType Leaf)) {
-        $stock = Get-ChildItem -LiteralPath $screenFolder -File -ErrorAction SilentlyContinue |
-            Where-Object { $_.Extension -match '^\.(jpg|jpeg|png)$' } |
-            Sort-Object Name |
-            Select-Object -First 1 -ExpandProperty FullName
-    }
-
-    if (-not $stock) {
-        Write-Log 'Windows stock lock-screen image not found; existing lock screen left unchanged.'
-        return
-    }
-
-    try {
-        Import-Module (Join-Path $localPath 'Src\Modules\System.psm1') -ErrorAction Stop
-        $resetLog = Join-Path $env:LOCALAPPDATA 'WallpaperCountdown\logs\uninstall.log'
-        $logDir = Split-Path -Parent $resetLog
-        New-Item -ItemType Directory -Path $logDir -Force | Out-Null
-        if (-not (Set-LockScreenWallpaper -Path $stock -LogFile $resetLog)) {
-            throw "Windows rejected lock-screen reset; see $resetLog"
-        }
-        Write-Log "Lock screen restored to Windows stock image: $stock"
-    }
-    catch {
-        Write-Log "Lock-screen reset failed; leaving Windows settings intact: $($_.Exception.Message)"
-    }
+    Set-Buttons 'סגירה' { $Window.Form.Close() }
 }
 
-function Unregister-Task {
-    try {
-        $configPath = Join-Path $localPath 'Src\config.json'
-        if (-not (Test-Path -LiteralPath $configPath)) {
-            $taskName = 'ChangeWallpaperEveryDay'
-        }
-        else {
-            $cfg = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
-            $taskName = $cfg.system.taskName
-        }
-
-        $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-        $taskName = "$taskName-$sid"
-        $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-        if ($task) {
-            Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction Stop
-            Write-Log "Scheduled Task $taskName removed"
-        }
-        else {
-            Write-Log "Scheduled Task $taskName not found, skipping"
-        }
-    }
-    catch {
-        Write-Log "Failed to remove scheduled task: $($_.Exception.Message)"
-        throw
-    }
+function Show-NotInstalled {
+    Show-Page 'אין מה להסיר' '' @((New-Label "הספירה לאחור אינה מותקנת עבור $Account." 11))
+    Set-Buttons 'סגירה' { $Window.Form.Close() }
 }
 
-function Remove-Folder {
-    try {
-        if (Test-Path -LiteralPath $localPath) {
-            Remove-Item -LiteralPath $localPath -Recurse -Force -ErrorAction Stop
-            Write-Log "Deleted Folder $localPath"
-        }
-    }
-    catch {
-        Write-Log "Failed to delete folder ${localPath}: $($_.Exception.Message)"
-        throw
-    }
+# The app lives in the profile of the user it was installed for. Run as anyone else
+# (for example an administrator approving a UAC prompt), there is nothing to remove.
+$installed = Test-Path $AppDir
+if (-not $installed) {
+    Write-Log "Not installed for $Account."
+    $ExitCode = 0
 }
 
-Write-Log 'Starting uninstall...'
-Set-BlackWallpaper
-Reset-LockScreen
-Unregister-Task
-Remove-Folder
-Write-Log 'Uninstall completed'
+if ($Silent -or $WaitForProcess) {
+    if ($WaitForProcess) { Wait-Process -Id $WaitForProcess -Timeout 120 -ErrorAction SilentlyContinue }
+    if ($installed) { Uninstall-App }
+    # The temporary copy that daily_run.ps1 started.
+    if ($WaitForProcess) { Remove-Item -LiteralPath $PSScriptRoot -Recurse -Force -ErrorAction SilentlyContinue }
+}
+else {
+    $Window = New-SetupWindow 'הסרת שעון הספירה לאחור'
+    $Window.Form.add_Shown({ if ($installed) { Show-Confirm } else { Show-NotInstalled } })
+    [Windows.Forms.Application]::Run($Window.Form)
+}
+exit $ExitCode

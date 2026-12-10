@@ -1,241 +1,101 @@
 # Daily Countdown Wallpaper for Windows
 
-🌐 Landing page & guided tour: <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/>
+🌐 Landing page and video tutorial: <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/>
 
-Automatically sets your Windows desktop wallpaper to a base image with a **countdown text** rendered on top, updating daily until a target date. The app runs silently in the background via Windows Task Scheduler.
+Every day, the Windows desktop (and, if you want, the lock screen) shows your picture with a countdown to a date, such as "...עוד 12 ימים". The picture, date and text come from your fork of this repository, so you can change them on GitHub and every installed computer follows on its next run. When the date arrives, the app removes itself.
 
----
+## Setting up an event
 
-## Features
+1. Fork this repository and create a branch for the event.
+2. Upload a picture to `backgrounds/`.
+3. Edit `Src/config.json`:
 
-- Downloads a fresh base image and config daily from your GitHub repository.
-- Renders a customizable countdown text (with shadow and semi-transparent background) onto the image.
-- Sets the rendered image as the Windows desktop wallpaper, Windows lock screen, or both (desktop by default).
-- Runs silently — no visible PowerShell window.
-- Task Scheduler integration:
-  - Daily at a configured time (default `00:30`).
-  - At every user logon.
-  - Starts when available (catches up if the PC was off).
-  - Runs on battery.
-- Modular architecture with full Pester test coverage.
-- When the countdown reaches zero or below, the app displays an uninstall reminder.
+   ```json
+   {
+     "system": { "taskName": "ChangeWallpaperEveryDay" },
+     "github": {
+       "username": "YourGitHubUser",
+       "repository": "AutoCustomBackgroundDesktop",
+       "branch": "main",
+       "imagePath": "backgrounds/1.jpg"
+     },
+     "wallpaper": {
+       "targetDate": "2026-12-31",
+       "text": "...עוד {days} ימים",
+       "time": "00:30",
+       "targets": { "desktop": true, "lockScreen": false }
+     }
+   }
+   ```
 
----
+   | Key | Meaning |
+   |---|---|
+   | `system.taskName` | Name of the Windows scheduled task (the user's SID is appended). |
+   | `github.*` | Where the app downloads updates from. Filled in automatically on push. |
+   | `github.imagePath` | The picture, relative to the repository root. |
+   | `wallpaper.targetDate` | The date counted down to (`YYYY-MM-DD`). |
+   | `wallpaper.text` | The text drawn on the picture; `{days}` becomes the number of days left. |
+   | `wallpaper.time` | The suggested daily update time (`HH:mm`). It also updates at every logon. |
+   | `wallpaper.targets` | The suggested places: the desktop, the lock screen or both. |
 
-## Requirements
+4. Wait for the **Auto Update Config and Install** and **Build EXE** actions to finish.
+5. Download `release/install.exe` and run it on the computer, from the desktop of the user whose wallpaper should change. To install for someone else, send them just this file.
 
-- Windows 10 / 11
-- PowerShell 5.1+ (or PowerShell 7 with Windows compatibility)
-- .NET Framework (for `System.Drawing`)
-- Internet access (for initial install and daily config/image sync from GitHub)
+The installer is a short wizard: it shows the date and a preview of the text, lets the user change the daily time and choose the desktop, the lock screen or both (starting from `wallpaper.time` and `wallpaper.targets`), then shows each install step with a progress bar and finally the new wallpaper. The choices are kept in `%APPDATA%\.wallpaper_countdown\settings.json`, so later changes to `config.json` do not override them. `install.exe -Silent` installs without a window, with the values in `config.json`.
 
----
+Later changes to the picture, date or text in the repository are picked up on the next run, without reinstalling.
 
-## Installation
+## Keeping the pictures private (optional)
 
-1. Fork this repository, open new branch for each event and push your customizations (see [Configuration](#configuration) below).
-2. Download or use `release/install.exe`.
-3. Sign in to the Windows account whose wallpaper should change, then double-click `install.exe` normally and approve the automatic Windows UAC prompt. The installer detects the account owning the current Windows Explorer desktop, installs to that account's profile, and registers a limited interactive task for it. If multiple desktop users are detected in the session, installation stops rather than guessing.
+The repository can stay public while the pictures are readable only with an access key.
 
-The installer will:
-- Download the repository ZIP from GitHub into `%APPDATA%\.wallpaper_countdown`.
-- Load `Src/config.json` and register a Windows Scheduled Task (`ChangeWallpaperEveryDay`) that runs `Src/daily_run.ps1` silently via `Src/run_hidden.vbs`.
-- Validate that the scheduled task belongs to the same Windows account and is enabled.
-- Run `daily_run.ps1` immediately so the wallpaper is updated right away.
+1. Open <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/#encrypt>, click **Generate** and save the key. Never commit it.
+2. Drop your pictures on the page and download the `.enc` files. Nothing leaves your computer.
+3. Upload the `.enc` files to `backgrounds/` instead of the pictures. Keep `github.imagePath` as the original name (`backgrounds/1.jpg`); the app looks for `backgrounds/1.jpg.enc` by itself.
+4. Send the key privately to whoever installs.
 
----
+During installation, and whenever the key stops working (new key, or pictures encrypted only later), a small window asks for the key, at most once every 20 hours. A key is kept only if it opens the picture, encrypted with Windows DPAPI for that Windows user.
 
-## Configuration
+Only the pictures are encrypted: `config.json` and file names stay public, and pictures pushed earlier without encryption stay in the repository history. The format (`WPE1`: AES-256-CBC with HMAC-SHA256, key from PBKDF2-SHA256 with 200,000 rounds) is described in `Src/Modules/Crypto.psm1`.
 
-Edit `Src/config.json` before pushing to GitHub (the installer will pick it up automatically, and the daily run will keep it in sync):
+## Uninstalling
 
-```json
-{
-  "system": {
-    "taskName": "ChangeWallpaperEveryDay",
-    "appFolder": ".wallpaper_countdown"
-  },
-  "github": {
-    "username": "YourGitHubUsername",
-    "repository": "YourRepoName",
-    "branch": "main",
-    "imagePath": "backgrounds/1.jpg"
-  },
-  "wallpaper": {
-    "targetDate": "2026-12-31",
-    "text": "...עוד {days} ימים",
-    "time": "00:30",
-    "targets": {
-      "desktop": true,
-      "lockScreen": false
-    }
-  }
-}
-```
+Run `release/uninstall.exe` as the same Windows user. After one confirmation it shows its steps as it clears the wallpaper, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_countdown`. `uninstall.exe -Silent` does the same without a window, and so does the app itself, automatically, on the target date.
 
-| Key | Description |
+## How it works
+
+| File | Role |
 |---|---|
-| `system.taskName` | Name of the Windows Scheduled Task. |
-| `system.appFolder` | Folder name under `%APPDATA%` used for local storage. |
-| `github.username` | Your GitHub username (owner of the fork). *Automatically updates when pushed* |
-| `github.repository` | Repository name. *Automatically updates when pushed* |
-| `github.branch` | Branch to pull config and image from. *Automatically updates when pushed*|
-| `github.imagePath` | Relative path to the base wallpaper image in the repo. **Changes take effect on the next daily run.** |
-| `wallpaper.targetDate` | The target countdown date (`YYYY-MM-DD`). |
-| `wallpaper.text` | Text rendered on the wallpaper. Use `{days}` as a placeholder for the day count. |
-| `wallpaper.time` | Daily trigger time for the Scheduled Task (`HH:mm`). |
-| `wallpaper.targets.desktop` | Enable desktop updates (`true` or `false`). |
-| `wallpaper.targets.lockScreen` | Enable lock screen updates (`true` or `false`). |
+| `Src/install.ps1` | Built into `install.exe`. Downloads the repository to `%APPDATA%\.wallpaper_countdown`, registers the scheduled task and runs it once. |
+| `Src/run_hidden.vbs` | Started by the scheduled task; runs `daily_run.ps1` without a window. |
+| `Src/daily_run.ps1` | The daily update: refresh `config.json` and the picture, draw the countdown, set the wallpaper; uninstall on the target date. |
+| `Src/uninstall.ps1` | Built into `uninstall.exe`. |
+| `Src/SetupWindow.ps1` | The window of the installer and the uninstaller, and the step runner they share. |
+| `Src/Modules/Config.psm1` | Validates downloaded config files and counts the days. |
+| `Src/Modules/Remote.psm1` | Downloads files from the repository. |
+| `Src/Modules/Crypto.psm1` | Decrypts `.enc` pictures and stores the key. |
+| `Src/Modules/KeyPrompt.psm1` | The window that asks for the key. |
+| `Src/Modules/Image.psm1` | Draws the countdown on the picture. |
+| `Src/Modules/Wallpaper.psm1` | Sets the desktop wallpaper and the lock screen. |
 
-> **Note:** GitHub Actions workflows automatically run on push:
-> - `.github/workflows/auto-update-config.yml` keeps `Src/config.json` and `Src/install.ps1` aligned with the current GitHub context.
-> - `.github/workflows/build-exe.yml` builds `install.exe` and `uninstall.exe`, then updates `release/*.exe`.
+Downloaded files are not trusted blindly: a new `config.json` must keep the installed repository and task name, `imagePath` must stay inside the repository, and sizes are limited. If a download fails, the last good picture is used.
 
----
-
-## Keeping images private (optional encryption)
-
-The repository can stay public while the images are unreadable to everyone who does not have the access key. Images are encrypted **in the browser** before they are uploaded, and `install.exe` decrypts them locally.
-
-**For the person who uploads images**
-
-1. Open the encryption page: <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/#encrypt>
-2. Click **Generate** to create a key, then copy and save it. Without the key the images cannot be recovered. Never commit the key.
-3. Drop your images on the page and download the `.enc` files. Nothing leaves your computer; the page cannot open network connections.
-4. Upload the `.enc` files to `backgrounds/` (for example with **Add file → Upload files** on GitHub). Do **not** upload the original images.
-5. Keep `github.imagePath` pointing at the original name, such as `backgrounds/1.jpg`. The app asks for `backgrounds/1.jpg.enc` automatically.
-6. Give the key to the people who install, through a private channel.
-
-**For the person who installs**
-
-Run `install.exe`. When the repository contains encrypted images, a small window asks for the key. A wrong key is rejected on the spot. If encrypted images appear later (or the key changes), the daily run notices that the download fails although `<imagePath>.enc` exists and opens the same window, at most once every 20 hours. The key is kept only if it really decrypts the image; choosing "Later" changes nothing. The key is stored encrypted with Windows DPAPI for that Windows user only, and is never written to the repository.
-
-**Good to know**
-
-- Only the images are encrypted. `config.json` (target date, text) and file names stay public.
-- Anyone who has the key can decrypt every image encrypted with it. Use a different key per event, and re-encrypt if a key leaks.
-- Images that were already pushed unencrypted remain visible in the repository history.
-- Format and algorithms: `WPE1` = AES-256-CBC + HMAC-SHA256, key from PBKDF2-SHA256 (200,000 iterations). See `Src/Modules/Crypto.psm1`. Requires .NET Framework 4.7.2 or newer (default on current Windows 10/11).
-- Unencrypted images keep working. If a key is stored but only a plain image exists, the app falls back to the plain one.
-
----
-
-## How It Works
-
-1. **Install** — `install.ps1` downloads the repo ZIP, extracts it to `%APPDATA%\.wallpaper_countdown`, registers the scheduled task, and runs the first daily update.
-2. **Daily run** — `Src/daily_run.ps1` orchestrates each update:
-   - Polls `Src/config.json` from GitHub to stay in sync with any config changes you push.
-   - Downloads the latest base image from `github.imagePath`.
-   - Computes the number of days remaining until `wallpaper.targetDate`.
-   - If days remaining ≤ 0: prints a completion message prompting you to run `uninstall.exe`.
-   - Otherwise: renders the countdown text onto the image using GDI+ (`System.Drawing`) and applies it to the selected destinations: desktop via `SystemParametersInfo`, lock screen via the Windows Runtime `LockScreen.SetImageFileAsync` API.
-3. **Silent execution** — `Src/run_hidden.vbs` launches `daily_run.ps1` via `wscript.exe` with window style `0` (hidden), so no console window appears.
-
-### Module overview
-
-| Module | Responsibility |
-|---|---|
-| `Src/Modules/Logging.psm1` | File-based structured logging (`Initialize-Logging`, `Write-Log`). |
-| `Src/Modules/Config.psm1` | Reads and validates `config.json` (`Get-Config`). |
-| `Src/Modules/Downloads.psm1` | Polls remote config and images from GitHub with cache-busting headers (`Get-RemoteBaseUrl`, `Poll-RemoteConfig`, `Poll-Img`). |
-| `Src/Modules/Crypto.psm1` | Decrypts `.enc` images and stores the access key per Windows user (`Unprotect-WpeFile`, `Save-WpeKey`, `Get-WpeKey`). |
-| `Src/Modules/Countdown.psm1` | Calculates days remaining and formats the display text (`Get-DaysRemaining`, `Get-DaysText`). |
-| `Src/Modules/Image.psm1` | Renders text overlay onto the base image and saves a JPEG (`Export-CountdownImage`). |
-| `Src/Modules/System.psm1` | Sets the desktop wallpaper (`Set-Wallpaper`) and lock screen (`Set-LockScreenWallpaper`) via Windows APIs. |
-| `Src/Modules/WallpaperTarget.psm1` | Validates independent wallpaper destinations (`Get-WallpaperTargets`) with a backward-compatible desktop default. |
-
-### Lock screen notes
-
-The project creator selects targets independently using `wallpaper.targets.desktop` and `wallpaper.targets.lockScreen` in `Src/config.json`. Existing configurations default to desktop only, and legacy `applyTo` remains supported. The daily countdown image is reused for each selected destination. The option is available through configuration (there is no graphical settings screen).
-
-Lock screen updates use the Windows Runtime API and must run as a supported 64-bit Windows process under the signed-in user. Windows-managed or organization-enforced lock screens may reject changes; failures are recorded in the application log without preventing the desktop update. The feature does not change system-wide lock screen policies or protected Windows files. Validate on your target Windows 10/11 version before deploying.
-
----
-
-## Uninstallation
-
-From the same Windows account used for installation, run `uninstall.exe` (or `Src/uninstall.ps1`) **without elevation**. The uninstaller will:
-- Clear the desktop wallpaper (set to black / blank).
-- Remove the Windows Scheduled Task.
-- Delete the `%APPDATA%\.wallpaper_countdown` folder.
-
-> If the countdown has already reached zero, the daily run will print a reminder with the path to `uninstall.exe`.
-
----
+The daily run logs to `%APPDATA%\.wallpaper_countdown\logs` (its last 30 runs); the installer and uninstaller log to `%TEMP%\wallpaper_countdown_install.log` and `wallpaper_countdown_uninstall.log`. Nothing stays behind after uninstalling except these two files in `%TEMP%`, which Windows cleans up.
 
 ## Development
 
-### Run tests
-
-Install [Pester](https://pester.dev/) v5 and run:
+Run the tests on Windows with [Pester](https://pester.dev/) 5:
 
 ```powershell
-Import-Module Pester -RequiredVersion 5.7.1 -Force
-
 Invoke-Pester .\Tests
 ```
 
-### Run tests with code coverage
-
-```powershell
-$config = New-PesterConfiguration
-
-$config.Run.Path = ".\Tests"
-
-$config.CodeCoverage.Enabled = $true
-$config.CodeCoverage.Path = ".\Src\Modules\*.psm1"
-
-$config.CodeCoverage.OutputFormat = "JaCoCo"
-$config.CodeCoverage.OutputPath = ".\coverage.xml"
-
-Invoke-Pester -Configuration $config
+```bash
+python3 -m unittest discover -s Tests -p 'test_*.py'
 ```
 
-### Generate HTML coverage report
+GitHub Actions:
 
-```powershell
-reportgenerator `
-  -reports:coverage.xml `
-  -targetdir:coverage-report `
-  -sourcedirs:Src\Modules
-```
-
-### Build EXE
-
-EXE files are built automatically on `push` events that modify `Src/install.ps1` by `.github/workflows/build-exe.yml`.
-
-The workflow:
-- builds `install.exe` and `uninstall.exe` on `windows-latest`.
-- commits them into `release/install.exe` and `release/uninstall.exe`.
-- uploads them as GitHub Actions artifacts (`exes-<branch>-<sha>`).
-
-If you want to build locally, install the [ps2exe](https://github.com/MScholtes/PS2EXE) module, then:
-
-```powershell
-Invoke-ps2exe .\Src\install.ps1 .\install.exe `
-   -noConsole `
-   -requireAdmin `
-   -iconFile .\Src\icons\install.ico `
-   -title "Wallpaper Installer" `
-   -description "Installs wallpaper automation"
-
-Invoke-ps2exe .\Src\uninstall.ps1 .\uninstall.exe `
-  -noConsole `
-  -iconFile .\Src\icons\uninstall.ico `
-  -title "Wallpaper Uninstaller" `
-  -description "Uninstalls wallpaper automation"
-```
-
-### Verify the per-user task
-
-Run this from a **non-elevated** PowerShell in the account where you installed the app:
-
-```powershell
-$cfg = Get-Content "$env:APPDATA\.wallpaper_countdown\Src\config.json" -Raw | ConvertFrom-Json
-$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-$name = "$($cfg.system.taskName)-$sid"
-Get-ScheduledTask -TaskName $name -ErrorAction Stop | Format-List TaskName,State,Actions,Triggers,Principal
-Get-ScheduledTaskInfo -TaskName $name | Format-List LastRunTime,LastTaskResult,NextRunTime
-```
-
-Installer diagnostics: `<target user's profile>\AppData\Local\WallpaperCountdown\logs\install.log`. An administrator's previous installation remains in the admin profile until separately cleaned up. The new installer uses the active desktop account instead of the UAC administrator account. The installer requests elevation automatically through its EXE manifest (UAC); run it from the intended user's desktop. The first update runs through the task in the target user's interactive session.
+- `auto-update-config.yml` points `Src/config.json` and `Src/install.ps1` at the fork (default branch only).
+- `build-exe.yml` builds the EXE files with `scripts/build_exe.ps1` ([ps2exe](https://github.com/MScholtes/PS2EXE)) and commits them to `release/`.
+- `windows-wallpaper-tests.yml` runs the tests, then builds the EXE files and runs `Tests/EndToEnd.ps1`, which clicks through their windows on the runner and uploads screenshots of them.

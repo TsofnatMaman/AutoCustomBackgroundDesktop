@@ -1,159 +1,51 @@
-﻿Import-Module "$PSScriptRoot/Logging.psm1"
+Add-Type -AssemblyName System.Drawing
 
-function Export-CountdownImage {
-    param(
-        [string]$Base,
-        [string]$Output,
-        [string]$Text,
-        [string]$LogFile
-    )
+$MaxPixels = 120000000
 
-    Write-Log -Message "=== Export-CountdownImage START ===" -Level "Info" -LogFile $LogFile
-    Write-Log -Message "Base Image: $Base" -Level "Debug" -LogFile $LogFile
-    Write-Log -Message "Output Path: $Output" -Level "Debug" -LogFile $LogFile
-    Write-Log -Message "Text: $Text" -Level "Debug" -LogFile $LogFile
+function Test-ImageBytes([byte[]]$Bytes) {
+    # True when the bytes are a readable image of a reasonable size.
+    $stream = [IO.MemoryStream]::new($Bytes)
+    try {
+        $image = [Drawing.Image]::FromStream($stream, $false, $true)
+        try { return [long]$image.Width * $image.Height -le $MaxPixels } finally { $image.Dispose() }
+    }
+    catch { return $false }
+    finally { $stream.Dispose() }
+}
 
-    $ms = $null
-    $image = $null
-    $graphics = $null
-    $font = $null
-    $brushText = $null
-    $brushShadow = $null
-    $brushBg = $null
-    $encParams = $null
-    $encParam = $null
-    $tempOutput = $null
+function Export-CountdownImage([string]$BasePath, [string]$OutputPath, [string]$Text) {
+    # Draws $Text in the middle of the image, with a shadow on a dark translucent box,
+    # and saves the result as PNG.
+    $source = [Drawing.Image]::FromFile($BasePath)
+    try { $bitmap = [Drawing.Bitmap]::new($source) } finally { $source.Dispose() }
 
     try {
-        if ([string]::IsNullOrWhiteSpace($Base) -or -not (Test-Path $Base)) {
-            Write-Log -Message "Base image validation failed" -Level "Error" -LogFile $LogFile
-            throw "Base image not found"
-        }
+        $graphics = [Drawing.Graphics]::FromImage($bitmap)
+        $graphics.SmoothingMode = 'HighQuality'
+        $graphics.TextRenderingHint = 'AntiAlias'
+        $font = [Drawing.Font]::new('David', 72, [Drawing.FontStyle]::Bold)
+        $boxBrush = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(120, 0, 0, 0))
+        $shadowBrush = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(150, 0, 0, 0))
+        $centered = [Drawing.StringFormat]::new()
+        $centered.Alignment = 'Center'
+        $centered.LineAlignment = 'Center'
 
-        $outDir = Split-Path $Output -Parent
-        Write-Log -Message "Resolved output directory: $outDir" -Level "Debug" -LogFile $LogFile
+        $size = $graphics.MeasureString($Text, $font)
+        $x = $bitmap.Width / 2
+        $y = $bitmap.Height / 2
+        $padding = 30
+        $box = [Drawing.RectangleF]::new($x - $size.Width / 2 - $padding, $y - $size.Height / 2 - $padding, $size.Width + 2 * $padding, $size.Height + 2 * $padding)
 
-        if ($outDir -and -not (Test-Path $outDir)) {
-            Write-Log -Message "Output directory missing. Creating..." -Level "Info" -LogFile $LogFile
-            New-Item -ItemType Directory -Path $outDir -Force | Out-Null
-            Write-Log -Message "Output directory created" -Level "Info" -LogFile $LogFile
-        }
-
-        Write-Log -Message "Loading System.Drawing assembly" -Level "Debug" -LogFile $LogFile
-        Add-Type -AssemblyName System.Drawing
-
-        Write-Log -Message "Loading base image into memory (MemoryStream)" -Level "Info" -LogFile $LogFile
-        $bytes = [System.IO.File]::ReadAllBytes($Base)
-        $ms = New-Object System.IO.MemoryStream(, $bytes)
-        $image = [System.Drawing.Image]::FromStream($ms)
-
-        Write-Log -Message "Image dimensions: $($image.Width)x$($image.Height)" -Level "Debug" -LogFile $LogFile
-
-        Write-Log -Message "Creating graphics context with rendering hints" -Level "Debug" -LogFile $LogFile
-        $graphics = [System.Drawing.Graphics]::FromImage($image)
-        $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
-        $graphics.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
-
-        Write-Log -Message "Setting up font with Hebrew fallback" -Level "Debug" -LogFile $LogFile
-        try {
-            $fontFamily = New-Object System.Drawing.FontFamily("David")
-        }
-        catch {
-            Write-Log -Message "David font unavailable, falling back to Arial" -Level "Warning" -LogFile $LogFile
-            $fontFamily = New-Object System.Drawing.FontFamily("Arial")
-        }
-        $fontSize = 72
-        $font = New-Object System.Drawing.Font($fontFamily, $fontSize, [System.Drawing.FontStyle]::Bold)
-
-        Write-Log -Message "Creating brushes (text, shadow, background)" -Level "Debug" -LogFile $LogFile
-        $brushText = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)
-        $brushShadow = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(150, 0, 0, 0))
-        $brushBg = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(120, 0, 0, 0))
-
-        $stringFormat = New-Object System.Drawing.StringFormat
-        $stringFormat.Alignment = [System.Drawing.StringAlignment]::Center
-        $stringFormat.LineAlignment = [System.Drawing.StringAlignment]::Center
-
-        Write-Log -Message "Measuring text size" -Level "Debug" -LogFile $LogFile
-        $textSize = $graphics.MeasureString($Text, $font)
-
-        $cx = [single]($image.Width / 2.0)
-        $cy = [single]($image.Height / 2.0)
-        $halfTextW = [single]($textSize.Width / 2.0)
-        $halfTextH = [single]($textSize.Height / 2.0)
-
-        $padding = [single]30
-        $shadowOffsetX = [single]4
-        $shadowOffsetY = [single]4
-
-        $rectX = [single]($cx - $halfTextW - $padding)
-        $rectY = [single]($cy - $halfTextH - $padding)
-        $rectWidth = [single]($textSize.Width + ($padding * 2))
-        $rectHeight = [single]($textSize.Height + ($padding * 2))
-
-        Write-Log -Message "Drawing background rectangle" -Level "Debug" -LogFile $LogFile
-        [void]$graphics.FillRectangle($brushBg, $rectX, $rectY, $rectWidth, $rectHeight)
-
-        $shadowPoint = New-Object System.Drawing.PointF(([single]($cx + $shadowOffsetX)), ([single]($cy + $shadowOffsetY)))
-        Write-Log -Message "Drawing shadow text" -Level "Debug" -LogFile $LogFile
-        [void]$graphics.DrawString($Text, $font, $brushShadow, $shadowPoint, $stringFormat)
-
-        $point = New-Object System.Drawing.PointF($cx, $cy)
-        Write-Log -Message "Drawing main text" -Level "Info" -LogFile $LogFile
-        [void]$graphics.DrawString($Text, $font, $brushText, $point, $stringFormat)
-
-        $extension = [System.IO.Path]::GetExtension($Output).ToLowerInvariant()
-        if ($extension -notin @('.png', '.jpg', '.jpeg', '.bmp')) {
-            throw "Unsupported output image extension: $extension"
-        }
-        $tempOutput = "$Output.$([guid]::NewGuid().ToString('N')).tmp"
-        Write-Log -Message "Saving $extension image -> $Output" -Level "Info" -LogFile $LogFile
-        if ($extension -eq '.png') {
-            $image.Save($tempOutput, [System.Drawing.Imaging.ImageFormat]::Png)
-        }
-        elseif ($extension -eq '.bmp') {
-            $image.Save($tempOutput, [System.Drawing.Imaging.ImageFormat]::Bmp)
-        }
-        else {
-            $jpegCodec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq "image/jpeg" }
-            $encParams = New-Object System.Drawing.Imaging.EncoderParameters 1
-            $encParam = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, 95L)
-            $encParams.Param[0] = $encParam
-            $image.Save($tempOutput, $jpegCodec, $encParams)
-        }
-
-        if (-not (Test-Path $tempOutput)) {
-            throw "Temporary output image was not created"
-        }
-
-        Move-Item -Force $tempOutput $Output
-        
-        Write-Log -Message "Image saved successfully" -Level "Info" -LogFile $LogFile
-        Write-Log -Message "=== Export-CountdownImage SUCCESS ===" -Level "Info" -LogFile $LogFile
-
-        return $true
-    }
-    catch {
-        Write-Log -Message "Rendering failed: $($_.Exception.Message)" -Level "Error" -LogFile $LogFile
-        Write-Log -Message "=== Export-CountdownImage FAILED ===" -Level "Error" -LogFile $LogFile
-        return $false
+        $graphics.FillRectangle($boxBrush, $box)
+        $graphics.DrawString($Text, $font, $shadowBrush, [Drawing.PointF]::new($x + 4, $y + 4), $centered)
+        $graphics.DrawString($Text, $font, [Drawing.Brushes]::White, [Drawing.PointF]::new($x, $y), $centered)
+        $bitmap.Save($OutputPath, [Drawing.Imaging.ImageFormat]::Png)
     }
     finally {
-        Write-Log -Message "Cleaning up resources" -Level "Debug" -LogFile $LogFile
-
-        if ($tempOutput -and (Test-Path -LiteralPath $tempOutput)) { Remove-Item -LiteralPath $tempOutput -Force -ErrorAction SilentlyContinue }
-        if ($encParam) { $encParam.Dispose() }
-        if ($encParams) { $encParams.Dispose() }
-        if ($brushBg) { $brushBg.Dispose(); Write-Log -Message "Background brush disposed" -Level "Debug" -LogFile $LogFile }
-        if ($brushShadow) { $brushShadow.Dispose(); Write-Log -Message "Shadow brush disposed" -Level "Debug" -LogFile $LogFile }
-        if ($brushText) { $brushText.Dispose(); Write-Log -Message "Text brush disposed" -Level "Debug" -LogFile $LogFile }
-        if ($font) { $font.Dispose(); Write-Log -Message "Font disposed" -Level "Debug" -LogFile $LogFile }
-        if ($graphics) { $graphics.Dispose(); Write-Log -Message "Graphics disposed" -Level "Debug" -LogFile $LogFile }
-        if ($image) { $image.Dispose(); Write-Log -Message "Image disposed" -Level "Debug" -LogFile $LogFile }
-        if ($ms) { $ms.Dispose(); Write-Log -Message "MemoryStream disposed" -Level "Debug" -LogFile $LogFile }
-
-        Write-Log -Message "=== Export-CountdownImage END ===" -Level "Info" -LogFile $LogFile
+        foreach ($item in $centered, $shadowBrush, $boxBrush, $font, $graphics, $bitmap) {
+            if ($item) { $item.Dispose() }
+        }
     }
 }
 
-Export-ModuleMember -Function Export-CountdownImage
+Export-ModuleMember -Function Test-ImageBytes, Export-CountdownImage

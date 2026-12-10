@@ -1,13 +1,9 @@
 name: Auto Update Config and Install
 
+# Points Src/config.json and Src/install.ps1 at this repository, so a fork installs from
+# itself. Only on the default branch: installed copies follow the branch in config.json.
 on:
   push:
-    branches:
-      - '**'
-
-# Metadata sync only makes sense on the repository's default branch. Running it
-# on feature branches rewrote config.json to point at the branch itself, and
-# merging such a branch would make every installed client follow it.
 
 jobs:
   update-files:
@@ -15,41 +11,19 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Test repository metadata safety
-        run: python3 -m unittest discover -s Tests -p 'test_repo_metadata_security.py' -v
+      - name: Test the sync script
+        run: python3 -m unittest discover -s Tests -p 'test_*.py' -v
 
-      - name: Sync repository metadata safely
-        id: sync
+      - name: Sync repository and branch
         run: python3 scripts/sync_repo_metadata.py
 
-      - name: Commit and push changes
+      - name: Commit changes
         run: |
-          if git diff --quiet -- Src/config.json Src/install.ps1; then
-            echo 'Config and installer are already up to date.'
-            exit 0
-          fi
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git diff --quiet -- Src/config.json Src/install.ps1 && exit 0
           git config user.name 'github-actions[bot]'
-          git add -- Src/config.json Src/install.ps1
-          git commit -m 'ci: synchronize repository metadata [skip ci]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'ci: synchronize repository metadata [skip ci]' -- Src/config.json Src/install.ps1
           git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
-
-      - name: Summary
-        env:
-          CONFIG_UPDATED: ${{ steps.sync.outputs.config-updated }}
-          INSTALL_UPDATED: ${{ steps.sync.outputs.install-updated }}
-        run: |
-          {
-            echo '## Update Summary'
-            printf 'Repository: %s\n' "$GITHUB_REPOSITORY"
-            printf 'Branch: %s\n' "$GITHUB_REF_NAME"
-            printf 'Config Updated: %s\n' "$CONFIG_UPDATED"
-            printf 'Install Updated: %s\n' "$INSTALL_UPDATED"
-          } >> "$GITHUB_STEP_SUMMARY"
