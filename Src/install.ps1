@@ -109,7 +109,11 @@ function Install-Files([string]$Zip, [string]$AppDir) {
     $staging = "$AppDir.new"
     try {
         Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
-        Expand-Archive -LiteralPath $Zip -DestinationPath $staging
+        # Not Expand-Archive: it lives in a script module, which Windows refuses to load
+        # where the execution policy blocks scripts (the default on Windows client), and
+        # then the installer fails with "the module could not be loaded".
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($Zip, $staging)
         if (Test-Path $AppDir) { Remove-Item -LiteralPath $AppDir -Recurse -Force }
         Move-Item -LiteralPath (Get-ChildItem -LiteralPath $staging -Directory)[0].FullName -Destination $AppDir
     }
