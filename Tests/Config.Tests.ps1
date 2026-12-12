@@ -15,6 +15,7 @@ Describe 'Get-SafeImagePath' {
         @{ Value = 'backgrounds\1.jpg'; Expected = 'backgrounds/1.jpg' }
         @{ Value = '/images/bg.PNG'; Expected = 'images/bg.PNG' }
         @{ Value = 'רקעים/תמונה 1.jpeg'; Expected = 'רקעים/תמונה 1.jpeg' }
+        @{ Value = 'backgrounds\12.jpg.enc'; Expected = 'backgrounds/12.jpg.enc' }
     ) {
         Get-SafeImagePath $Value | Should -Be $Expected
     }
@@ -27,6 +28,9 @@ Describe 'Get-SafeImagePath' {
         @{ Value = 'a/b%2e.jpg' }
         @{ Value = 'a//b.jpg' }
         @{ Value = 'a/b.ps1' }
+        @{ Value = 'a/b.enc' }
+        @{ Value = 'a/b.ps1.enc' }
+        @{ Value = 'a/b.jpg.enc.enc' }
         @{ Value = 'a./b.jpg' }
         @{ Value = 'a /b.jpg' }
         @{ Value = '' }

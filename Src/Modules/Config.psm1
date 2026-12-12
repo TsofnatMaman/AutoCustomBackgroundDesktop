@@ -2,9 +2,10 @@
 
 function Get-SafeImagePath([string]$ImagePath) {
     # Returns github.imagePath as a clean relative path ("backgrounds/1.jpg"), or $null
-    # when it could point outside the app folder or change the download URL.
+    # when it could point outside the app folder or change the download URL. It names the
+    # file as it is in the repository: an encrypted image ends in ".enc" ("backgrounds/1.jpg.enc").
     $path = ($ImagePath -replace '\\', '/').TrimStart('/')
-    if ($path -notmatch '\.(jpg|jpeg|png|bmp)$') { return $null }
+    if ($path -notmatch '\.(jpg|jpeg|png|bmp)(\.enc)?$') { return $null }
 
     foreach ($segment in $path -split '/') {
         # Windows drops trailing dots and spaces, so they are not allowed either.

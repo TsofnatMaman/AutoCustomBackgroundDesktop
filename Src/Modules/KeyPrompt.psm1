@@ -1,4 +1,5 @@
 ﻿Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace WallpaperCountdown -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);'
 
 function New-Control([string]$Type, [int[]]$Bounds, [hashtable]$Properties) {
     $Properties.Bounds = [System.Drawing.Rectangle]::new($Bounds[0], $Bounds[1], $Bounds[2], $Bounds[3])
@@ -30,6 +31,10 @@ function Read-KeyFromUser([switch]$WrongKey) {
     $form.Controls.AddRange(@($message, $box, $note, $ok, $later))
     $form.AcceptButton = $ok
     $form.CancelButton = $later
+    # The scheduled task starts this process with a hidden window (run_hidden.vbs), and
+    # Windows then hides the first window the process shows. Showing it once more makes
+    # it appear.
+    $form.add_Shown({ param($form) [WallpaperCountdown.Native]::ShowWindow($form.Handle, 5) | Out-Null; $form.Activate() })
     try {
         if ($form.ShowDialog() -eq 'OK' -and $box.Text.Trim()) { return $box.Text }
         return $null

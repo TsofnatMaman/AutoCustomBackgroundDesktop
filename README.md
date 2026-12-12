@@ -51,7 +51,7 @@ The repository can stay public while the pictures are readable only with an acce
 
 1. Open <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/#encrypt>, click **Generate** and save the key. Never commit it.
 2. Drop your pictures on the page and download the `.enc` files. Nothing leaves your computer.
-3. Upload the `.enc` files to `backgrounds/` instead of the pictures. Keep `github.imagePath` as the original name (`backgrounds/1.jpg`); the app looks for `backgrounds/1.jpg.enc` by itself.
+3. Upload the `.enc` files to `backgrounds/` instead of the pictures. Set `github.imagePath` to the encrypted file, `.enc` included (`backgrounds/1.jpg.enc`): a path ending in `.enc` is opened with the key, any other path is a plain picture.
 4. Send the key privately to whoever installs.
 
 During installation, and whenever the key stops working (new key, or pictures encrypted only later), a small window asks for the key, at most once every 20 hours. A key is kept only if it opens the picture, encrypted with Windows DPAPI for that Windows user.
