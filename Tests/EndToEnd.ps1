@@ -179,7 +179,7 @@ function Test-Installed([bool]$LockScreen) {
     Test-That 'install.ps1 logged success' { (Get-Log $InstallLog) -match 'Installed\.' }
     Test-That 'the task runs daily and at logon' { (Get-ScheduledTask -TaskName $TaskName).Triggers.Count -eq 2 }
     Test-That 'the first run set the desktop wallpaper' { $logs -match 'Desktop wallpaper set' }
-    Test-That 'Windows uses it as the desktop wallpaper' { (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -like '*\cache\wallpaper.png' }
+    Test-That 'Windows uses it as the desktop wallpaper' { (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -like '*\cache\desktop-*.png' }
     Test-That "the lock screen choice was saved ($LockScreen)" { (Get-Content "$AppDir\settings.json" -Raw | ConvertFrom-Json).targets.lockScreen -eq $LockScreen }
     Test-That "the lock screen was set only if chosen ($LockScreen)" { (Test-Path "$AppDir\cache\lockscreen-applied.flag") -eq $LockScreen }
 }
