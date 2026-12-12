@@ -11,7 +11,7 @@ function Read-KeyFromUser([switch]$WrongKey) {
     $form = New-Object System.Windows.Forms.Form -Property @{
         Text = 'Wallpaper Countdown'
         ClientSize = [System.Drawing.Size]::new(420, 190)
-        StartPosition = 'CenterScreen'
+        StartPosition = 'Manual'
         FormBorderStyle = 'FixedDialog'
         MaximizeBox = $false
         MinimizeBox = $false
@@ -29,6 +29,9 @@ function Read-KeyFromUser([switch]$WrongKey) {
     $later = New-Control Button (195, 145, 100, 28) @{ Text = 'אחר כך / Later'; DialogResult = 'Cancel' }
 
     $form.Controls.AddRange(@($message, $box, $note, $ok, $later))
+    # On the main screen, where the installer's window is.
+    $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $form.Location = [System.Drawing.Point]::new($screen.X + [int](($screen.Width - $form.Width) / 2), $screen.Y + [int](($screen.Height - $form.Height) / 2))
     $form.AcceptButton = $ok
     $form.CancelButton = $later
     # The scheduled task starts this process with a hidden window (run_hidden.vbs), and

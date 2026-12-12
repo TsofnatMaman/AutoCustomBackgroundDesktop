@@ -17,7 +17,7 @@ param(
 # Set by .github/workflows/auto-update-config.yml from the repository and branch.
 $githubUsername = 'TsofnatMaman'
 $githubRepoName = 'AutoCustomBackgroundDesktop'
-$githubBranchName = 'main'
+$githubBranchName = 'claude/optimistic-cori-14c9ob'
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -86,6 +86,32 @@ function Read-PackageConfig([string]$Zip) {
     finally { $archive.Dispose() }
 }
 
+function Read-PackageEntry([string]$Zip, [string]$Path) {
+    # The bytes of a file of the archive, given its path in the repository, or $null.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
+    try {
+        $pattern = '^[^/\\]+[/\\]' + ([regex]::Escape($Path.Replace('\', '/').TrimStart('/')) -replace '/', '[/\\]') + '$'
+        $entry = $archive.Entries | Where-Object FullName -Match $pattern | Select-Object -First 1
+        if (-not $entry) { return $null }
+        $stream = $entry.Open()
+        $copy = [IO.MemoryStream]::new()
+        try { $stream.CopyTo($copy); return , $copy.ToArray() }
+        finally { $stream.Dispose(); $copy.Dispose() }
+    }
+    finally { $archive.Dispose() }
+}
+
+function Import-PackageCrypto([string]$Zip) {
+    # Loads the repository's Src/Modules/Crypto.psm1, to check the access key here. From
+    # its text, not as a file: Windows can refuse to load script files.
+    $bytes = Read-PackageEntry $Zip 'Src/Modules/Crypto.psm1'
+    if (-not $bytes) { return $false }
+    $text = [Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xFEFF)
+    New-Module -Name WpeCrypto -ScriptBlock ([scriptblock]::Create($text)) | Import-Module -Global
+    return $true
+}
+
 function Initialize-Installation {
     # Checks the user, downloads the repository and reads its config.json.
     $script:User = Get-InstallUser
@@ -102,6 +128,19 @@ function Initialize-Installation {
         Time       = $Config.wallpaper.time
         Desktop    = $Config.wallpaper.targets.desktop -ne $false
         LockScreen = $Config.wallpaper.targets.lockScreen -eq $true
+        Key        = $null
+    }
+
+    # An encrypted image ("<image>.enc") needs the access key. It is asked for here, and
+    # checked against the image in the download, so that the first update has it. If the
+    # image cannot be checked, daily_run.ps1 asks for the key itself.
+    $script:EncryptedImage = $null
+    if ($Config.github.imagePath -match '\.enc$') {
+        try {
+            $image = Read-PackageEntry $Zip $Config.github.imagePath
+            if ($image -and (Import-PackageCrypto $Zip)) { $script:EncryptedImage = $image }
+        }
+        catch { Write-Log "The access key cannot be checked here: $_" }
     }
 }
 
@@ -125,6 +164,8 @@ function Save-Settings([string]$AppDir, [bool]$Desktop, [bool]$LockScreen) {
     # repository may change.
     @{ targets = @{ desktop = $Desktop; lockScreen = $LockScreen } } | ConvertTo-Json |
         Set-Content -LiteralPath (Join-Path $AppDir 'settings.json') -Encoding UTF8
+    # The access key, stored for this Windows user only.
+    if ($Choices.Key) { Save-WpeKey (Join-Path $AppDir 'key.dat') $Choices.Key }
 }
 
 function Register-Task([string]$Name, [string]$AppDir, [string]$Time, [string]$Account) {
@@ -167,7 +208,7 @@ $InstallSteps = @(
     @{
         Name   = 'עדכון ראשון של הרקע'
         Action = {
-            Set-Status 'אם ייפתח חלון של קוד גישה, הזינו בו את הקוד שקיבלתם.'
+            Set-Status $(if ($Choices.Key) { 'מעדכנים את הרקע...' } else { 'אם ייפתח חלון של קוד גישה, הזינו בו את הקוד שקיבלתם.' })
             Invoke-FirstRun $TaskName
         }
     }
@@ -292,15 +333,54 @@ function Show-Settings {
             $LockBox
         ))
     )
-    Set-Buttons 'התקנה' { Start-Install } 'הקודם' { Show-Welcome }
+    Set-Buttons $(if ($EncryptedImage) { 'הבא' } else { 'התקנה' }) { Save-Choices; if ($EncryptedImage) { Show-Key } else { Start-Install } } 'הקודם' { Show-Welcome }
     & $requireOne
 }
 
-function Start-Install {
+function Save-Choices {
     $Choices.Time = Get-TimeField $TimeBox
     $Choices.Desktop = $DesktopBox.Checked
     $Choices.LockScreen = $LockBox.Checked
+}
 
+function Show-Key {
+    $script:KeyField = New-KeyField
+    $script:KeyBox = $KeyField.Controls[0]
+    $script:KeyError = New-Label '' 9.5 Red
+    $KeyBox.add_TextChanged({ $KeyError.Text = ''; $KeyField.Tag.Valid = $true; $KeyField.Invalidate(); $Window.Primary.Enabled = [bool]$KeyBox.Text.Trim() })
+
+    Show-Page 'קוד גישה' 'התמונות מוצפנות' @(
+        (New-Card @(
+            (New-Label 'הזינו את קוד הגישה שקיבלתם' 11 -Bold)
+            (New-Label 'הקוד נשמר רק במחשב הזה, ופותח את התמונות בכל עדכון.' 9.5 Gray)
+            $KeyField
+            $KeyError
+        ))
+    )
+    Set-Buttons 'התקנה' { Confirm-Key } 'הקודם' { Show-Settings }
+    $Window.Primary.Enabled = $false
+    $KeyBox.Focus() | Out-Null
+}
+
+function Confirm-Key {
+    $Window.Primary.Enabled = $false
+    Set-Status 'בודקים את הקוד...'
+    $correct = try { Unprotect-WpeBytes $EncryptedImage $KeyBox.Text | Out-Null; $true } catch { $false }
+    Set-Status ''
+    if (-not $correct) {
+        $KeyError.Text = 'הקוד שגוי, נסו שוב.'
+        $KeyField.Tag.Valid = $false
+        $KeyField.Invalidate()
+        $KeyBox.SelectAll()
+        $KeyBox.Focus() | Out-Null
+        $Window.Primary.Enabled = $true
+        return
+    }
+    $Choices.Key = $KeyBox.Text
+    Start-Install
+}
+
+function Start-Install {
     $Window.Busy = $true
     $installed = Install-App
     $Window.Busy = $false

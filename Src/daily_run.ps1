@@ -110,8 +110,19 @@ function Get-BaseImage($Config) {
         return $lastDownload
     }
     if (Test-Path $lastDownload) { return $lastDownload }
-    # The copy that came with the installation of an encrypted image is encrypted too.
     if ($imagePath.EndsWith('.enc', [StringComparison]::OrdinalIgnoreCase)) {
+        # The copy that came with the installation is encrypted too: open it with the key.
+        $installed = Join-Path $AppDir $imagePath
+        if ((Test-Path -LiteralPath $installed) -and (Test-Path $KeyPath)) {
+            try {
+                $image = Unprotect-WpeBytes ([IO.File]::ReadAllBytes($installed)) (Read-WpeKey $KeyPath)
+                if (Test-ImageBytes $image) {
+                    [IO.File]::WriteAllBytes($lastDownload, $image)
+                    return $lastDownload
+                }
+            }
+            catch { Write-Log "The stored key did not open the installed image: $_" }
+        }
         throw "The encrypted image $imagePath could not be opened: it was not downloaded, or no key was given."
     }
     return Join-Path $AppDir $imagePath
