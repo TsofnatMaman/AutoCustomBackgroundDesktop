@@ -10,7 +10,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.IO.Compression.FileSystem
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing, System.IO.Compression.FileSystem
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
@@ -27,6 +27,8 @@ public static class E2EMouse {
 '@
 
 $RepoRoot = Split-Path $PSScriptRoot
+Import-Module "$RepoRoot\Src\Modules\Crypto.psm1"
+$AccessKey = 'e2e-access-key-2468'
 $AppDir = Join-Path $env:APPDATA '.wallpaper_countdown'
 $Sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $TaskName = "ChangeWallpaperEveryDay-$Sid"
@@ -51,7 +53,7 @@ function Show-Log([string]$Path) {
     (Get-Log $Path) -split "`r?`n" | Where-Object { $_ } | ForEach-Object { Write-Host "    | $_" }
 }
 
-function New-Package([int]$DaysAhead) {
+function New-Package([int]$DaysAhead, [switch]$Encrypted) {
     # A ZIP like GitHub's of this checkout, with a target date $DaysAhead from today. Its
     # repository does not exist, so the app's downloads fail and it uses the installed files.
     $staging = Join-Path $env:TEMP "e2e_package_$([guid]::NewGuid())"
@@ -61,6 +63,12 @@ function New-Package([int]$DaysAhead) {
     $config = Get-Content "$folder\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
     $config.github.username = 'e2e-no-such-user-0'
     $config.wallpaper.targetDate = (Get-Date).AddDays($DaysAhead).ToString('yyyy-MM-dd')
+    if ($Encrypted) {
+        # The picture is encrypted, as docs/index.html does, and the config names that file.
+        $picture = [IO.File]::ReadAllBytes("$folder\backgrounds\1.jpg")
+        [IO.File]::WriteAllBytes("$folder\backgrounds\e2e.jpg.enc", (Protect-WpeBytes $picture $AccessKey))
+        $config.github.imagePath = 'backgrounds/e2e.jpg.enc'
+    }
     $config | ConvertTo-Json -Depth 5 | Set-Content "$folder\Src\config.json" -Encoding UTF8
 
     $zip = "$staging.zip"
@@ -132,6 +140,24 @@ function Invoke-Control($Window, [string]$Name, [int]$Seconds = 120) {
     [E2EMouse]::SetForegroundWindow([IntPtr]$Window.Current.NativeWindowHandle) | Out-Null
     Start-Sleep -Milliseconds 300
     [E2EMouse]::Click([int]($area.X + $area.Width / 2), [int]($area.Y + $area.Height / 2))
+}
+
+function Enter-Text($Window, [string]$Text) {
+    # Types into the window's text box: clicks it, clears it and types.
+    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Edit)
+    $deadline = (Get-Date).AddSeconds(30)
+    do {
+        $edit = $Window.FindFirst('Descendants', $condition)
+        if (-not $edit) { Start-Sleep -Milliseconds 300 }
+    } while (-not $edit -and (Get-Date) -lt $deadline)
+    if (-not $edit) { throw 'The text box did not appear.' }
+    $area = $edit.Current.BoundingRectangle
+    [E2EMouse]::SetForegroundWindow([IntPtr]$Window.Current.NativeWindowHandle) | Out-Null
+    Start-Sleep -Milliseconds 300
+    [E2EMouse]::Click([int]($area.X + $area.Width / 2), [int]($area.Y + $area.Height / 2))
+    Start-Sleep -Milliseconds 300
+    [Windows.Forms.SendKeys]::SendWait('{END}+{HOME}{DEL}')
+    [Windows.Forms.SendKeys]::SendWait($Text)
 }
 
 function Save-Screenshot($Window, [string]$Name) {
@@ -314,6 +340,41 @@ try {
 catch { Close-Window $window '6-uninstall-not-installed' $_ }
 Test-That 'uninstall.exe exited with 0' { (Wait-Exit $process 60) -eq 0 }
 Test-That 'it logged that the app is not installed' { (Get-Log $UninstallLog) -match 'Not installed' }
+
+# ---------------------------------------------------------------------------------------
+Write-Host "`n== 8. The install wizard asks for the access key when the image is encrypted"
+Reset-Machine
+$process = Start-Exe install "-Source $(New-Package 5 -Encrypted)"
+$window = $null
+try {
+    $window = Find-Window $InstallTitle $process
+    Wait-Control $window 'הבא' | Out-Null
+    Invoke-Control $window 'הבא'
+    Wait-Control $window 'מתי ואיפה להציג את הספירה' | Out-Null
+    Invoke-Control $window 'הבא'
+    Wait-Control $window 'התמונות מוצפנות' | Out-Null
+    Enter-Text $window 'a wrong key'
+    Invoke-Control $window 'התקנה'
+    Wait-Control $window 'הקוד שגוי, נסו שוב.' 60 | Out-Null
+    Save-Screenshot $window '10-key-wrong'
+    Enter-Text $window $AccessKey
+    Save-Screenshot $window '11-key-typed'
+    Invoke-Control $window 'התקנה'
+    Wait-Control $window 'סיום' 600 | Out-Null
+    Save-Screenshot $window '12-key-done'
+    Invoke-Control $window 'סיום'
+}
+catch { Close-Window $window '8-install-key' $_ }
+$exitCode = Wait-Exit $process 60
+Show-Log $InstallLog
+Test-That 'install.exe exited with 0' { $exitCode -eq 0 }
+Test-Installed $false
+Test-That 'the key was stored for this user' { Test-Path "$AppDir\key.dat" }
+Test-That 'the first update used it without asking' { -not ((Get-ChildItem "$AppDir\logs" -Filter *.log | Get-Content -Raw -Encoding UTF8) -match 'Saved the new image key') }
+Remove-Item "$AppDir\key.dat" -Force -ErrorAction SilentlyContinue
+$exitCode = Wait-Exit (Start-Exe uninstall '-Silent')
+Test-That 'uninstall.exe -Silent exited with 0' { $exitCode -eq 0 }
+Test-NothingLeft
 
 # ---------------------------------------------------------------------------------------
 Write-Host "`n== 7. The key window is visible when the daily run is started hidden"

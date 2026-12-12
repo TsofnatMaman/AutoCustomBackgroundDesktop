@@ -227,6 +227,24 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
             Get-PromptCount | Should -Be 0
         }
 
+        It 'opens the installed copy with the stored key when the download fails' {
+            Remove-Item "$env:TEST_REMOTE\backgrounds\1.png.enc"
+            Set-File "$appDir\backgrounds\1.png.enc" (Protect-WpeBytes (New-ImageBytes $red) $key)
+            Save-WpeKey "$appDir\key.dat" $key
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be $red
+            Get-PromptCount | Should -Be 0
+        }
+
+        It 'fails when the download fails and there is no key for the installed copy' {
+            Remove-Item "$env:TEST_REMOTE\backgrounds\1.png.enc"
+            Set-File "$appDir\backgrounds\1.png.enc" (Protect-WpeBytes (New-ImageBytes $red) $key)
+
+            Invoke-DailyRun | Should -Be 1
+            Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeFalse
+        }
+
         It 'asks for the key and stores it when it opens the image' {
             $env:TEST_TYPED_KEY = $key
 
