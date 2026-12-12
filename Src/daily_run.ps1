@@ -146,7 +146,13 @@ try {
 
     $targets = Get-Targets $config
     if ($targets.desktop -ne $false) {
-        Set-DesktopWallpaper $wallpaper
+        # A copy with a new name each time: for a path it already shows, Windows can keep
+        # the old picture on the desktop although the file changed.
+        $desktopFile = Join-Path $CacheDir ('desktop-{0:yyyyMMddHHmmss}.png' -f (Get-Date))
+        Copy-Item -LiteralPath $wallpaper -Destination $desktopFile
+        Set-DesktopWallpaper $desktopFile
+        Get-ChildItem -LiteralPath $CacheDir -Filter 'desktop-*.png' | Where-Object FullName -NE $desktopFile |
+            Remove-Item -Force -ErrorAction SilentlyContinue
         Write-Log 'Desktop wallpaper set.'
     }
     if ($targets.lockScreen -eq $true) {
