@@ -286,8 +286,20 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
 
         It 'sets only the desktop by default' {
             Invoke-DailyRun | Should -Be 0
-            Get-Content "$env:TEST_OUT\desktop.txt" | Should -BeLike '*\cache\wallpaper.png'
+            Get-Content "$env:TEST_OUT\desktop.txt" | Should -BeLike '*\cache\desktop-*.png'
             Test-Path "$env:TEST_OUT\lockscreen.txt" | Should -BeFalse
+        }
+
+        It 'sets the desktop from a file with a new name each run, and keeps only the latest' {
+            Invoke-DailyRun | Should -Be 0
+            $first = Get-Content "$env:TEST_OUT\desktop.txt"
+            Start-Sleep -Seconds 2
+            Invoke-DailyRun | Should -Be 0
+            $second = Get-Content "$env:TEST_OUT\desktop.txt"
+
+            $second | Should -Not -Be $first
+            Test-Path $first | Should -BeFalse
+            Test-Path $second | Should -BeTrue
         }
 
         It 'sets the lock screen too when asked, and records it for uninstall.ps1' {
