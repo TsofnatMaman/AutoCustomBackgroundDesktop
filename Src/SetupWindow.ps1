@@ -395,6 +395,24 @@ function New-TimeField([string]$Time) {
     return $field
 }
 
+function New-KeyField {
+    # A rounded box for a secret, shown as dots. The text is in $field.Controls[0].
+    $field = New-Object Windows.Forms.Panel -Property @{
+        Size = [Drawing.Size]::new(544, 46); Margin = [Windows.Forms.Padding]::new(0, 4, 0, 10)
+        Tag = @{ Valid = $true; Focused = $false }
+    }
+    Set-DoubleBuffered $field
+    $field.add_Paint({ param($field, $paint) Write-Field $field $paint.Graphics })
+    $box = New-Object Windows.Forms.TextBox -Property @{
+        UseSystemPasswordChar = $true; BorderStyle = 'None'; Font = New-Font 13; RightToLeft = 'No'
+        BackColor = Get-Color White; ForeColor = Get-Color Text; Location = [Drawing.Point]::new(14, 10); Width = 516
+    }
+    $box.add_Enter({ param($box) $box.Parent.Tag.Focused = $true; $box.Parent.Invalidate() })
+    $box.add_Leave({ param($box) $box.Parent.Tag.Focused = $false; $box.Parent.Invalidate() })
+    $field.Controls.Add($box)
+    return $field
+}
+
 function Get-TimeField($Field) {
     # The time in the field as HH:mm, or $null.
     $text = $Field.Controls[0].Text.Trim()
@@ -460,6 +478,7 @@ function New-SetupWindow([string]$Title) {
         Primary = $primary; Secondary = $secondary; OnPrimary = $null; OnSecondary = $null; Busy = $false
     }
     # The handlers run later, once the caller has stored the window in $Window.
+    $form.AcceptButton = $primary
     $primary.add_Click({ & $Window.OnPrimary })
     $secondary.add_Click({ & $Window.OnSecondary })
     $form.add_FormClosing({ param($form, $closing) if ($Window.Busy) { $closing.Cancel = $true } })
