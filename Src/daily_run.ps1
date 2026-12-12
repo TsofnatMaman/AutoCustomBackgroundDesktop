@@ -79,17 +79,19 @@ function Request-Key([byte[]]$Encrypted) {
 }
 
 function Get-RemoteImage([string]$Url) {
-    # Returns the image's bytes, or $null. An encrypted copy ("<image>.enc", made with
-    # docs/index.html) is used when the stored key opens it; otherwise the plain image.
-    # If only the encrypted copy works, the user is asked for the key.
-    $image = $null
-    $encrypted = Get-Download "$Url.enc"
-    if ($null -ne $encrypted -and (Test-Path $KeyPath)) {
-        try { $image = Unprotect-WpeBytes $encrypted (Read-WpeKey $KeyPath) }
-        catch { Write-Log "The stored key did not open the image: $_" }
+    # Returns the image's bytes, or $null. A URL ending in ".enc" is an encrypted image,
+    # made with docs/index.html: the stored key opens it, and if it does not, the user is
+    # asked for the key. Any other URL is a plain image.
+    $image = Get-Download $Url
+    if ($null -ne $image -and $Url.EndsWith('.enc', [StringComparison]::OrdinalIgnoreCase)) {
+        $encrypted = $image
+        $image = $null
+        if (Test-Path $KeyPath) {
+            try { $image = Unprotect-WpeBytes $encrypted (Read-WpeKey $KeyPath) }
+            catch { Write-Log "The stored key did not open the image: $_" }
+        }
+        if ($null -eq $image) { $image = Request-Key $encrypted }
     }
-    if ($null -eq $image) { $image = Get-Download $Url }
-    if ($null -eq $image -and $null -ne $encrypted) { $image = Request-Key $encrypted }
 
     if ($null -eq $image -or -not (Test-ImageBytes $image)) { return $null }
     return , $image
@@ -108,6 +110,10 @@ function Get-BaseImage($Config) {
         return $lastDownload
     }
     if (Test-Path $lastDownload) { return $lastDownload }
+    # The copy that came with the installation of an encrypted image is encrypted too.
+    if ($imagePath.EndsWith('.enc', [StringComparison]::OrdinalIgnoreCase)) {
+        throw "The encrypted image $imagePath could not be opened: it was not downloaded, or no key was given."
+    }
     return Join-Path $AppDir $imagePath
 }
 

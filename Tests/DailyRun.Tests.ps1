@@ -202,8 +202,10 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
 
     Context 'encrypted images' {
         BeforeEach {
+            # The config names the file as it is in the repository.
+            Set-File "$appDir\Src\config.json" (New-ConfigJson -ImagePath 'backgrounds/1.png.enc')
+            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -ImagePath 'backgrounds/1.png.enc')
             Set-File "$env:TEST_REMOTE\backgrounds\1.png.enc" (Protect-WpeBytes (New-ImageBytes $blue) $key)
-            Set-File "$appDir\backgrounds\1.png" (New-ImageBytes $green)
         }
 
         It 'decrypts with the stored key without asking' {
@@ -214,11 +216,14 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
             Get-PromptCount | Should -Be 0
         }
 
-        It 'prefers the plain image when there is no key' {
-            Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
+        It 'does not look for an encrypted copy of a plain path' {
+            Set-File "$appDir\Src\config.json" (New-ConfigJson)
+            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson)
+            Set-File "$appDir\backgrounds\1.png" (New-ImageBytes $green)
+            Save-WpeKey "$appDir\key.dat" $key
 
             Invoke-DailyRun | Should -Be 0
-            Get-WallpaperColor | Should -Be $red
+            Get-WallpaperColor | Should -Be $green
             Get-PromptCount | Should -Be 0
         }
 
@@ -243,15 +248,15 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
         It 'stores nothing when the typed key is wrong, and allows three tries' {
             $env:TEST_TYPED_KEY = 'a wrong key'
 
-            Invoke-DailyRun | Should -Be 0
-            Get-WallpaperColor | Should -Be $green
+            Invoke-DailyRun | Should -Be 1
+            Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeFalse
             Get-PromptCount | Should -Be 3
             Test-Path "$appDir\key.dat" | Should -BeFalse
         }
 
         It 'asks at most once every 20 hours' {
-            Invoke-DailyRun | Should -Be 0
-            Invoke-DailyRun | Should -Be 0
+            Invoke-DailyRun | Should -Be 1
+            Invoke-DailyRun | Should -Be 1
             Get-PromptCount | Should -Be 1
         }
     }

@@ -315,6 +315,42 @@ catch { Close-Window $window '6-uninstall-not-installed' $_ }
 Test-That 'uninstall.exe exited with 0' { (Wait-Exit $process 60) -eq 0 }
 Test-That 'it logged that the app is not installed' { (Get-Log $UninstallLog) -match 'Not installed' }
 
+# ---------------------------------------------------------------------------------------
+Write-Host "`n== 7. The key window is visible when the daily run is started hidden"
+# The scheduled task starts daily_run.ps1 through run_hidden.vbs, with a hidden window. The
+# key window is shown from that process, and must not be hidden with it.
+$probeDir = Join-Path $env:TEMP "e2e_probe_$([guid]::NewGuid())"
+New-Item -ItemType Directory -Force -Path $probeDir | Out-Null
+Copy-Item "$RepoRoot\Src\run_hidden.vbs", "$RepoRoot\Src\Modules\KeyPrompt.psm1" -Destination $probeDir
+Set-Content "$probeDir\daily_run.ps1" -Encoding UTF8 -Value @'
+Import-Module "$PSScriptRoot\KeyPrompt.psm1"
+$key = Read-KeyFromUser
+Set-Content "$PSScriptRoot\result.txt" "asked, typed [$key]"
+'@
+$probe = Start-Process wscript.exe -ArgumentList "`"$probeDir\run_hidden.vbs`"" -PassThru
+$window = $null
+try {
+    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Wallpaper Countdown')
+    $deadline = (Get-Date).AddSeconds(40)
+    do {
+        $window = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', $condition)
+        if (-not $window) { Start-Sleep -Milliseconds 500 }
+    } while (-not $window -and (Get-Date) -lt $deadline)
+    Test-That 'the key window opened and is visible' { $window -and -not $window.Current.IsOffscreen }
+    if ($window) {
+        Save-Screenshot $window '9-key-prompt'
+        Invoke-Control $window 'אחר כך / Later' 10
+    }
+}
+catch { Write-Host "  $_" }
+$closed = $probe.WaitForExit(20000)
+Test-That 'the window closed with its button and the run went on' { $closed -and (Test-Path "$probeDir\result.txt") }
+# What is left if the window never appeared: the hidden PowerShell that waits for it.
+Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" | Where-Object { $_.CommandLine -like "*$probeDir*" } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Stop-Process -Id $probe.Id -Force -ErrorAction SilentlyContinue
+Remove-Item $probeDir -Recurse -Force -ErrorAction SilentlyContinue
+
 Write-Host ''
 if ($failures) { Write-Host "$failures check(s) failed."; exit 1 }
 Write-Host 'All checks passed.'
