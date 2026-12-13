@@ -382,16 +382,19 @@ Write-Host "`n== 7. The key window is visible when the daily run is started hidd
 # key window is shown from that process, and must not be hidden with it.
 $probeDir = Join-Path $env:TEMP "e2e_probe_$([guid]::NewGuid())"
 New-Item -ItemType Directory -Force -Path $probeDir | Out-Null
-Copy-Item "$RepoRoot\Src\run_hidden.vbs", "$RepoRoot\Src\Modules\KeyPrompt.psm1" -Destination $probeDir
+New-Item -ItemType Directory -Force -Path "$probeDir\Modules" | Out-Null
+Copy-Item "$RepoRoot\Src\run_hidden.vbs", "$RepoRoot\Src\SetupWindow.ps1" -Destination $probeDir
+Copy-Item "$RepoRoot\Src\Modules\KeyPrompt.psm1" -Destination "$probeDir\Modules"
+Copy-Item "$RepoRoot\Src\icons" -Destination $probeDir -Recurse
 Set-Content "$probeDir\daily_run.ps1" -Encoding UTF8 -Value @'
-Import-Module "$PSScriptRoot\KeyPrompt.psm1"
+Import-Module "$PSScriptRoot\Modules\KeyPrompt.psm1"
 $key = Read-KeyFromUser
 Set-Content "$PSScriptRoot\result.txt" "asked, typed [$key]"
 '@
 $probe = Start-Process wscript.exe -ArgumentList "`"$probeDir\run_hidden.vbs`"" -PassThru
 $window = $null
 try {
-    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Wallpaper Countdown')
+    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'קוד גישה - שעון הספירה לאחור')
     $deadline = (Get-Date).AddSeconds(40)
     do {
         $window = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', $condition)
@@ -400,7 +403,7 @@ try {
     Test-That 'the key window opened and is visible' { $window -and -not $window.Current.IsOffscreen }
     if ($window) {
         Save-Screenshot $window '9-key-prompt'
-        Invoke-Control $window 'אחר כך / Later' 10
+        Invoke-Control $window 'אחר כך' 10
     }
 }
 catch { Write-Host "  $_" }
