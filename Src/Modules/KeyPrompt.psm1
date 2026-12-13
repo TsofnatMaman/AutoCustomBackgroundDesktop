@@ -1,11 +1,13 @@
 ﻿Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-Add-Type -Namespace WallpaperCountdown -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);'
+Add-Type -Namespace WallpaperCountdown -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command); [DllImport("shell32.dll")] public static extern int SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string id);'
 
 # The window is the installer's own: same styling helpers, same look.
 . "$PSScriptRoot\..\SetupWindow.ps1"
 
 function Read-KeyFromUser([switch]$WrongKey) {
     # Asks for the key that decrypts the images. Returns $null when the user skips.
+    # Its own taskbar identity: the button then shows this window's icon, not PowerShell's.
+    try { [WallpaperCountdown.Native]::SetCurrentProcessExplicitAppUserModelID('WallpaperCountdown.KeyPrompt') | Out-Null } catch { }
     $script:Window = New-SetupWindow 'קוד גישה - שעון הספירה לאחור'
     $form = $Window.Form
     $form.ClientSize = [System.Drawing.Size]::new(640, 410)
