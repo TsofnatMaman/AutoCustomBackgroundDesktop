@@ -168,15 +168,21 @@ function Save-Settings([string]$AppDir, [bool]$Desktop, [bool]$LockScreen) {
     if ($Choices.Key) { Save-WpeKey (Join-Path $AppDir 'key.dat') $Choices.Key }
 }
 
-function New-TimeChangeTrigger {
-    # Fires when the system clock is changed (event 1 of Kernel-General), so the day count
-    # follows a new date at once and not only at the next daily run.
-    $trigger = New-CimInstance -ClientOnly -ClassName MSFT_TaskEventTrigger -Namespace Root/Microsoft/Windows/TaskScheduler -Property @{
-        Enabled = $true
-        Delay = 'PT5S'
-        Subscription = '<QueryList><Query Id="0" Path="System"><Select Path="System">*[System[Provider[@Name=''Microsoft-Windows-Kernel-General''] and EventID=1]]</Select></Query></QueryList>'
-    }
-    return $trigger
+function Add-TimeChangeTrigger([string]$Name) {
+    # Adds a trigger that fires when the system clock is changed (event 1 of Kernel-General),
+    # so the day count follows a new date at once and not only at the next daily run. The
+    # cmdlets cannot build an event trigger, so it is added to the task's XML.
+    $xml = [xml](Export-ScheduledTask -TaskName $Name)
+    $space = $xml.DocumentElement.NamespaceURI
+    $trigger = $xml.CreateElement('EventTrigger', $space)
+    $enabled = $trigger.AppendChild($xml.CreateElement('Enabled', $space))
+    $enabled.InnerText = 'true'
+    $subscription = $trigger.AppendChild($xml.CreateElement('Subscription', $space))
+    $subscription.InnerText = '<QueryList><Query Id="0" Path="System"><Select Path="System">*[System[Provider[@Name=''Microsoft-Windows-Kernel-General''] and EventID=1]]</Select></Query></QueryList>'
+    $delay = $trigger.AppendChild($xml.CreateElement('Delay', $space))
+    $delay.InnerText = 'PT5S'
+    $xml.Task.Triggers.AppendChild($trigger) | Out-Null
+    Register-ScheduledTask -TaskName $Name -Xml $xml.OuterXml -Force | Out-Null
 }
 
 function Register-Task([string]$Name, [string]$AppDir, [string]$Time, [string]$Account) {
@@ -186,12 +192,12 @@ function Register-Task([string]$Name, [string]$AppDir, [string]$Time, [string]$A
     $triggers = @(
         New-ScheduledTaskTrigger -Daily -At $Time
         New-ScheduledTaskTrigger -AtLogOn -User $Account
-        New-TimeChangeTrigger
     )
     # Runs late if the computer was off at the set time, and also on battery.
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -Compatibility Win8 -Hidden
     $principal = New-ScheduledTaskPrincipal -UserId $Account -LogonType Interactive -RunLevel Limited
     Register-ScheduledTask -TaskName $Name -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'Updates the countdown wallpaper daily, at logon and when the clock is changed' -Force | Out-Null
+    Add-TimeChangeTrigger $Name
 }
 
 function Invoke-FirstRun([string]$TaskName) {
