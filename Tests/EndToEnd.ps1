@@ -177,7 +177,7 @@ function Save-Screenshot($Window, [string]$Name) {
 function Test-Installed([bool]$LockScreen) {
     $logs = Get-ChildItem "$AppDir\logs" -Filter *.log -ErrorAction SilentlyContinue | Get-Content -Raw -Encoding UTF8
     Test-That 'install.ps1 logged success' { (Get-Log $InstallLog) -match 'Installed\.' }
-    Test-That 'the task runs daily and at logon' { (Get-ScheduledTask -TaskName $TaskName).Triggers.Count -eq 2 }
+    Test-That 'the task runs daily, at logon and when the clock is changed' { (Get-ScheduledTask -TaskName $TaskName).Triggers.Count -eq 3 }
     Test-That 'the first run set the desktop wallpaper' { $logs -match 'Desktop wallpaper set' }
     Test-That 'Windows uses it as the desktop wallpaper' { (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -like '*\cache\desktop-*.png' }
     Test-That "the lock screen choice was saved ($LockScreen)" { (Get-Content "$AppDir\settings.json" -Raw | ConvertFrom-Json).targets.lockScreen -eq $LockScreen }

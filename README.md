@@ -35,7 +35,7 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows your pi
    | `github.imagePath` | The picture, relative to the repository root. |
    | `wallpaper.targetDate` | The date counted down to (`YYYY-MM-DD`). |
    | `wallpaper.text` | The text drawn on the picture; `{days}` becomes the number of days left. |
-   | `wallpaper.time` | The suggested daily update time (`HH:mm`). It also updates at every logon. |
+   | `wallpaper.time` | The suggested daily update time (`HH:mm`). It also updates at every logon and when the system clock is changed. |
    | `wallpaper.targets` | The suggested places: the desktop, the lock screen or both. |
 
 4. Wait for the **Auto Update Config and Install** and **Build EXE** actions to finish.
