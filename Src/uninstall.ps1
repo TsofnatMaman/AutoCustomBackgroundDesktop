@@ -3,17 +3,11 @@
 #
 #   uninstall.exe           asks for confirmation, then shows the steps as they run.
 #   uninstall.exe -Silent   removes the app without a window.
-#
-# daily_run.ps1 also starts it when the countdown is over, silently, from a copy in TEMP.
-param(
-    [switch]$Silent,
-    # The daily run that started this; its files are deleted only after it exits.
-    [int]$WaitForProcess
-)
+param([switch]$Silent)
 
 $ErrorActionPreference = 'Stop'
-$AppDir = Join-Path $env:APPDATA '.wallpaper_countdown'
-$LogFile = Join-Path $env:TEMP 'wallpaper_countdown_uninstall.log'
+$AppDir = Join-Path $env:APPDATA '.wallpaper_rotation'
+$LogFile = Join-Path $env:TEMP 'wallpaper_rotation_uninstall.log'
 $Account = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $ExitCode = 1
 $Window = $null
@@ -57,7 +51,7 @@ $UninstallSteps = @(
 
 function Uninstall-App {
     # Runs every step even if one fails, so as much as possible is removed.
-    if (Invoke-Steps $UninstallSteps 'מסירים את הספירה לאחור' -ContinueOnError) {
+    if (Invoke-Steps $UninstallSteps 'מסירים את החלפת הרקע' -ContinueOnError) {
         Write-Log 'Uninstalled.'
         $script:ExitCode = 0
     }
@@ -65,8 +59,8 @@ function Uninstall-App {
 }
 
 function Show-Confirm {
-    Show-Page 'הסרת הספירה לאחור' '' @(
-        (New-Label "הספירה לאחור תוסר מהמחשב עבור $Account." 11)
+    Show-Page 'הסרת החלפת הרקע' '' @(
+        (New-Label "החלפת הרקע תוסר מהמחשב עבור $Account." 11)
         (New-Label 'הרקע יחזור לרקע רגיל, העדכון היומי יבוטל וקבצי התוכנה יימחקו.' 11)
     )
     Set-Buttons 'הסרה' { Start-Uninstall } 'ביטול' { $Window.Form.Close() }
@@ -76,7 +70,7 @@ function Start-Uninstall {
     $Window.Busy = $true
     Uninstall-App
     $Window.Busy = $false
-    if ($ExitCode -eq 0) { Set-Header 'הוסר בהצלחה' 'הספירה לאחור הוסרה מהמחשב.' }
+    if ($ExitCode -eq 0) { Set-Header 'הוסר בהצלחה' 'החלפת הרקע הוסרה מהמחשב.' }
     else {
         Set-Header 'ההסרה לא הושלמה' 'חלק מהשלבים נכשלו.'
         Set-Status "פרטים ביומן: $LogFile"
@@ -85,7 +79,7 @@ function Start-Uninstall {
 }
 
 function Show-NotInstalled {
-    Show-Page 'אין מה להסיר' '' @((New-Label "הספירה לאחור אינה מותקנת עבור $Account." 11))
+    Show-Page 'אין מה להסיר' '' @((New-Label "החלפת הרקע אינה מותקנת עבור $Account." 11))
     Set-Buttons 'סגירה' { $Window.Form.Close() }
 }
 
@@ -98,14 +92,11 @@ if (-not $installed) {
     $ExitCode = 0
 }
 
-if ($Silent -or $WaitForProcess) {
-    if ($WaitForProcess) { Wait-Process -Id $WaitForProcess -Timeout 120 -ErrorAction SilentlyContinue }
+if ($Silent) {
     if ($installed) { Uninstall-App }
-    # The temporary copy that daily_run.ps1 started.
-    if ($WaitForProcess) { Remove-Item -LiteralPath $PSScriptRoot -Recurse -Force -ErrorAction SilentlyContinue }
 }
 else {
-    $Window = New-SetupWindow 'הסרת שעון הספירה לאחור'
+    $Window = New-SetupWindow 'הסרת החלפת הרקע'
     $Window.Form.add_Shown({ if ($installed) { Show-Confirm } else { Show-NotInstalled } })
     [Windows.Forms.Application]::Run($Window.Form)
 }

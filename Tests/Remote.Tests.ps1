@@ -29,3 +29,18 @@ Describe 'Get-RemoteBytes' {
         { Get-RemoteBytes 'https://example.com/file' 2 } | Should -Throw '*larger than 2 bytes*'
     }
 }
+
+Describe 'Get-RemoteFileNames' {
+    BeforeEach {
+        $listing = '[{"name":"1.jpg","type":"file"},{"name":"2.png","type":"file"},{"name":"old","type":"dir"}]'
+        Mock Invoke-WebRequest { [pscustomobject]@{ RawContentStream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($listing)) } } -ModuleName Remote
+        $config = '{ "github": { "username": "user", "repository": "repo", "branch": "feat/x" } }' | ConvertFrom-Json
+    }
+
+    It 'lists the files of the folder on the configured branch, not its subfolders' {
+        Get-RemoteFileNames $config 'backgrounds' | Should -Be '1.jpg', '2.png'
+        Should -Invoke Invoke-WebRequest -ModuleName Remote -ParameterFilter {
+            $Uri -eq 'https://api.github.com/repos/user/repo/contents/backgrounds?ref=feat%2Fx'
+        }
+    }
+}

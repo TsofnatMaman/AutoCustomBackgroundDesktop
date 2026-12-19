@@ -1,9 +1,10 @@
-# Runs the real daily_run.ps1 in a separate Windows PowerShell process, inside a fake user
-# profile. The network, the wallpaper calls, the key window and uninstall.ps1 are replaced
-# by stand-ins that read from and write to test folders.
+﻿# Runs the real daily_run.ps1 in a separate Windows PowerShell process, inside a fake user
+# profile. The network, the wallpaper calls and the key window are replaced by stand-ins
+# that read from and write to test folders.
 
 BeforeAll {
     Import-Module "$PSScriptRoot/../Src/Modules/Crypto.psm1" -Force
+    Import-Module "$PSScriptRoot/../Src/Modules/Config.psm1" -Force
     Add-Type -AssemblyName System.Drawing
 
     $red = '255,0,0'
@@ -24,12 +25,12 @@ BeforeAll {
         finally { $graphics.Dispose(); $bitmap.Dispose(); $stream.Dispose() }
     }
 
-    function New-ConfigJson([string]$Username = 'user', [string]$ImagePath = 'backgrounds/1.png',
-        [string]$TargetDate = '2999-01-01', [string]$Text = '{days}', [bool]$LockScreen = $false) {
+    function New-ConfigJson([string]$Username = 'user', [string]$ImageDir = 'backgrounds',
+        [string]$Time = '00:30', [bool]$LockScreen = $false) {
         @{
             system    = @{ taskName = 'Test' }
-            github    = @{ username = $Username; repository = 'repo'; branch = 'main'; imagePath = $ImagePath }
-            wallpaper = @{ targetDate = $TargetDate; text = $Text; time = '00:30'; targets = @{ desktop = $true; lockScreen = $LockScreen } }
+            github    = @{ username = $Username; repository = 'repo'; branch = 'main'; imageDir = $ImageDir }
+            wallpaper = @{ time = $Time; targets = @{ desktop = $true; lockScreen = $LockScreen } }
         } | ConvertTo-Json -Depth 3
     }
 
@@ -44,9 +45,13 @@ BeforeAll {
     }
 
     function Get-WallpaperColor {
-        # The corner keeps the base image's color; the text is drawn in the middle.
         $bitmap = [Drawing.Bitmap]::new("$appDir\cache\wallpaper.png")
         try { $pixel = $bitmap.GetPixel(0, 0); "$($pixel.R),$($pixel.G),$($pixel.B)" } finally { $bitmap.Dispose() }
+    }
+
+    function Get-ColorOf([string]$Name) {
+        # The color the test images of this name were made with.
+        @{ '1.png' = $red; '2.png' = $green; '3.png' = $blue }[$Name]
     }
 
     function Get-PromptCount {
@@ -65,12 +70,17 @@ Describe 'daily_run.ps1' {
         $env:TEST_REMOTE = Join-Path $root 'remote'
         $env:TEST_OUT = Join-Path $root 'out'
         $env:TEST_TYPED_KEY = ''
-        $appDir = Join-Path $env:APPDATA '.wallpaper_countdown'
+        $appDir = Join-Path $env:APPDATA '.wallpaper_rotation'
         New-Item -ItemType Directory -Force -Path "$appDir\Src", $env:TEST_REMOTE, $env:TEST_OUT | Out-Null
         Copy-Item "$PSScriptRoot\..\Src\daily_run.ps1", "$PSScriptRoot\..\Src\Modules" -Destination "$appDir\Src" -Recurse
 
         Set-File "$appDir\Src\Modules\Remote.psm1" @'
 function Get-RawUrl($Config, [string]$File) { $File }
+function Get-RemoteFileNames($Config, [string]$Folder) {
+    $path = Join-Path $env:TEST_REMOTE $Folder
+    if (-not (Test-Path -LiteralPath $path)) { throw "404: $Folder" }
+    return @(Get-ChildItem -LiteralPath $path -File | ForEach-Object Name)
+}
 function Get-RemoteBytes([string]$Url, [long]$MaxBytes) {
     $path = Join-Path $env:TEST_REMOTE $Url
     if (-not (Test-Path -LiteralPath $path)) { throw "404: $Url" }
@@ -88,17 +98,6 @@ function Read-KeyFromUser([switch]$WrongKey) {
     return $null
 }
 '@
-        # Records that it ran after daily_run.ps1 exited, with its window code beside it,
-        # then deletes the app.
-        Set-File "$appDir\Src\SetupWindow.ps1" '# window code'
-        Set-File "$appDir\Src\uninstall.ps1" @'
-param([int]$WaitForProcess)
-Wait-Process -Id $WaitForProcess -ErrorAction SilentlyContinue
-if (-not (Test-Path "$PSScriptRoot\SetupWindow.ps1")) { exit 1 }
-Remove-Item -LiteralPath (Join-Path $env:APPDATA '.wallpaper_countdown') -Recurse -Force
-Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSScriptRoot
-'@
-
         Set-File "$appDir\Src\config.json" (New-ConfigJson)
         Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson)
     }
@@ -110,16 +109,16 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
 
     Context 'config.json' {
         It 'replaces the local config with a valid one from the repository' {
-            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -Text 'new text {days}')
+            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -Time '04:15')
             Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
 
             Invoke-DailyRun | Should -Be 0
-            Get-Content "$appDir\Src\config.json" -Raw | Should -Match 'new text'
+            Get-Content "$appDir\Src\config.json" -Raw | Should -Match '"time":\s*"04:15"'
         }
 
         It 'keeps the local config when the repository copy <Case>' -TestCases @(
             @{ Case = 'names another repository'; Remote = { New-ConfigJson -Username 'attacker' } }
-            @{ Case = 'has an unsafe image path'; Remote = { New-ConfigJson -ImagePath '../../x.png' } }
+            @{ Case = 'has an unsafe image folder'; Remote = { New-ConfigJson -ImageDir '../../x' } }
             @{ Case = 'is not JSON'; Remote = { 'not json' } }
         ) {
             Set-File "$env:TEST_REMOTE\Src\config.json" (& $Remote)
@@ -139,8 +138,8 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
             Get-Content "$appDir\Src\config.json" -Raw | Should -Be $before
         }
 
-        It 'changes nothing when the local image path leaves the app folder' {
-            Set-File "$appDir\Src\config.json" (New-ConfigJson -ImagePath '../outside.png')
+        It 'changes nothing when the local image folder leaves the app folder' {
+            Set-File "$appDir\Src\config.json" (New-ConfigJson -ImageDir '../outside')
             Remove-Item "$env:TEST_REMOTE\Src\config.json"
 
             Invoke-DailyRun | Should -Be 1
@@ -161,7 +160,7 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
             Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
             Set-File "$appDir\backgrounds\1.png" (New-ImageBytes $green)
             Invoke-DailyRun | Should -Be 0
-            Remove-Item "$env:TEST_REMOTE\backgrounds\1.png", "$appDir\cache\wallpaper.png"
+            Remove-Item "$env:TEST_REMOTE\backgrounds", "$appDir\cache\wallpaper.png" -Recurse
 
             Invoke-DailyRun | Should -Be 0
             Get-WallpaperColor | Should -Be $red
@@ -172,7 +171,7 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
 
             Invoke-DailyRun | Should -Be 0
             Get-ChildItem "$appDir\logs" -Filter 'daily_run_*.log' | Should -HaveCount 1
-            Get-ChildItem $env:APPDATA -Force | ForEach-Object Name | Should -Be '.wallpaper_countdown'
+            Get-ChildItem $env:APPDATA -Force | ForEach-Object Name | Should -Be '.wallpaper_rotation'
             # Windows PowerShell keeps its own caches in %LOCALAPPDATA%\Microsoft.
             $files = Get-ChildItem $env:LOCALAPPDATA -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object FullName
             Write-Host ($files -join "`n")
@@ -202,9 +201,6 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
 
     Context 'encrypted images' {
         BeforeEach {
-            # The config names the file as it is in the repository.
-            Set-File "$appDir\Src\config.json" (New-ConfigJson -ImagePath 'backgrounds/1.png.enc')
-            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -ImagePath 'backgrounds/1.png.enc')
             Set-File "$env:TEST_REMOTE\backgrounds\1.png.enc" (Protect-WpeBytes (New-ImageBytes $blue) $key)
         }
 
@@ -216,10 +212,9 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
             Get-PromptCount | Should -Be 0
         }
 
-        It 'does not look for an encrypted copy of a plain path' {
-            Set-File "$appDir\Src\config.json" (New-ConfigJson)
-            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson)
-            Set-File "$appDir\backgrounds\1.png" (New-ImageBytes $green)
+        It 'does not ask for the key for a plain image' {
+            Remove-Item "$env:TEST_REMOTE\backgrounds\1.png.enc"
+            Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $green)
             Save-WpeKey "$appDir\key.dat" $key
 
             Invoke-DailyRun | Should -Be 0
@@ -228,7 +223,7 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
         }
 
         It 'opens the installed copy with the stored key when the download fails' {
-            Remove-Item "$env:TEST_REMOTE\backgrounds\1.png.enc"
+            Remove-Item "$env:TEST_REMOTE\backgrounds" -Recurse
             Set-File "$appDir\backgrounds\1.png.enc" (Protect-WpeBytes (New-ImageBytes $red) $key)
             Save-WpeKey "$appDir\key.dat" $key
 
@@ -238,7 +233,7 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
         }
 
         It 'fails when the download fails and there is no key for the installed copy' {
-            Remove-Item "$env:TEST_REMOTE\backgrounds\1.png.enc"
+            Remove-Item "$env:TEST_REMOTE\backgrounds" -Recurse
             Set-File "$appDir\backgrounds\1.png.enc" (Protect-WpeBytes (New-ImageBytes $red) $key)
 
             Invoke-DailyRun | Should -Be 1
@@ -320,27 +315,52 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
         }
     }
 
-    Context 'the target date' {
-        It 'uninstalls the app once the countdown is over' {
-            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -TargetDate '2000-01-01')
-
-            Invoke-DailyRun | Should -Be 0
-            $deadline = (Get-Date).AddSeconds(30)
-            while (-not (Test-Path "$env:TEST_OUT\uninstalled.txt") -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }
-            Test-Path "$env:TEST_OUT\uninstalled.txt" | Should -BeTrue
-            # A copy in TEMP ran, since uninstall.ps1 deletes the app folder.
-            Get-Content "$env:TEST_OUT\uninstalled.txt" | Should -BeLike '*\Temp\wallpaper_countdown_uninstall'
-            Test-Path $appDir | Should -BeFalse
-            Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeFalse
+    Context 'the image of the day' {
+        BeforeEach {
+            foreach ($name in '1.png', '2.png', '3.png') {
+                Set-File "$env:TEST_REMOTE\backgrounds\$name" (New-ImageBytes (Get-ColorOf $name))
+            }
+            Set-File "$env:TEST_REMOTE\backgrounds\readme.txt" 'not an image'
         }
 
-        It 'keeps the app before the target date' {
-            Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
+        It 'shows the numbered image that is due today' {
+            $due = Select-DailyImage @('1.png', '2.png', '3.png') (Get-Date)
 
             Invoke-DailyRun | Should -Be 0
-            Start-Sleep -Seconds 2
-            Test-Path "$env:TEST_OUT\uninstalled.txt" | Should -BeFalse
-            Test-Path $appDir | Should -BeTrue
+            Get-WallpaperColor | Should -Be (Get-ColorOf $due)
+        }
+
+        It 'follows a deleted image at once' {
+            $due = Select-DailyImage @('1.png', '2.png', '3.png') (Get-Date)
+            Remove-Item "$env:TEST_REMOTE\backgrounds\$due"
+            $left = @('1.png', '2.png', '3.png') | Where-Object { $_ -ne $due }
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be (Get-ColorOf (Select-DailyImage $left (Get-Date)))
+        }
+
+        It 'follows an added image at once' {
+            Remove-Item "$env:TEST_REMOTE\backgrounds\2.png", "$env:TEST_REMOTE\backgrounds\3.png"
+            Set-File "$env:TEST_REMOTE\backgrounds\10.png" (New-ImageBytes $blue)
+            $due = Select-DailyImage @('1.png', '10.png') (Get-Date)
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be $(if ($due -eq '1.png') { $red } else { $blue })
+        }
+
+        It 'lists the installed images when the repository cannot be reached' {
+            Remove-Item "$env:TEST_REMOTE\backgrounds" -Recurse
+            Set-File "$appDir\backgrounds\2.png" (New-ImageBytes $green)
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be $green
+        }
+
+        It 'fails when the folder has no numbered image' {
+            Remove-Item "$env:TEST_REMOTE\backgrounds\*.png"
+
+            Invoke-DailyRun | Should -Be 1
+            Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeFalse
         }
     }
 }

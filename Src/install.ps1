@@ -1,12 +1,12 @@
 ﻿# Installs the app for the current Windows user: downloads this repository into their
-# %APPDATA%\.wallpaper_countdown, registers a scheduled task that runs Src/daily_run.ps1
+# %APPDATA%\.wallpaper_rotation, registers a scheduled task that runs Src/daily_run.ps1
 # daily and at logon, and runs it once.
 #
 # It needs no administrator rights: the files, the task and the wallpaper are all the
 # user's own.
 #
 #   install.exe           a wizard: shows what will be installed, lets the user choose the
-#                         daily time and where to show the countdown, and installs.
+#                         daily time and where to show the wallpaper, and installs.
 #   install.exe -Silent   installs with the time and places in the repository's config.json.
 param(
     [switch]$Silent,
@@ -23,9 +23,9 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 'Tls12'
 if (-not $Source) { $Source = "https://github.com/$githubUsername/$githubRepoName/archive/refs/heads/$githubBranchName.zip" }
-$AppDir = Join-Path $env:APPDATA '.wallpaper_countdown'
-$LogFile = Join-Path $env:TEMP 'wallpaper_countdown_install.log'
-$Zip = Join-Path $env:TEMP "wallpaper_countdown_$([guid]::NewGuid()).zip"
+$AppDir = Join-Path $env:APPDATA '.wallpaper_rotation'
+$LogFile = Join-Path $env:TEMP 'wallpaper_rotation_install.log'
+$Zip = Join-Path $env:TEMP "wallpaper_rotation_$([guid]::NewGuid()).zip"
 $ExitCode = 1
 $Window = $null
 . "$PSScriptRoot\SetupWindow.ps1"
@@ -39,7 +39,7 @@ function Write-Log([string]$Message) {
 function Get-InstallUser {
     # The user running this, who must be the one signed in to this desktop: started as
     # another account (for example with "Run as administrator" and an administrator's
-    # password), the installer would set the countdown up for that account instead.
+    # password), the installer would set the wallpaper up for that account instead.
     $me = [Security.Principal.WindowsIdentity]::GetCurrent()
     $session = (Get-Process -Id $PID).SessionId
     $desktopUsers = @(Get-CimInstance Win32_Process -Filter "Name = 'explorer.exe' AND SessionId = $session" |
@@ -102,6 +102,22 @@ function Read-PackageEntry([string]$Zip, [string]$Path) {
     finally { $archive.Dispose() }
 }
 
+function Find-EncryptedImage([string]$Zip, [string]$Folder) {
+    # The repository path of the first numbered encrypted image in the folder, or $null.
+    $path = ($Folder -replace '\\', '/').Trim('/')
+    $pattern = '^[^/\\]+[/\\]' + ([regex]::Escape($path) -replace '/', '[/\\]') + '[/\\](\d+\.(?:jpg|jpeg|png|bmp)\.enc)$'
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
+    try {
+        $names = @($archive.Entries | ForEach-Object { [regex]::Match($_.FullName, $pattern) } |
+            Where-Object Success | ForEach-Object { $_.Groups[1].Value })
+    }
+    finally { $archive.Dispose() }
+    if (-not $names) { return $null }
+    $first = $names | Sort-Object { [int]($_ -replace '\D.*$') }, { $_ } | Select-Object -First 1
+    return "$path/$first"
+}
+
 function Import-PackageCrypto([string]$Zip) {
     # Loads the repository's Src/Modules/Crypto.psm1, to check the access key here. From
     # its text, not as a file: Windows can refuse to load script files.
@@ -120,10 +136,7 @@ function Initialize-Installation {
     Save-Download $Source $Zip
     $script:Config = Read-PackageConfig $Zip
     $script:TaskName = "$($Config.system.taskName)-$($User.Sid)"
-    $script:TargetDate = $Config.wallpaper.targetDate -as [datetime]
-    if (-not $TargetDate) { throw 'config.json has no valid wallpaper.targetDate.' }
     if (-not ($Config.wallpaper.time -as [datetime])) { throw 'config.json has no valid wallpaper.time.' }
-    $script:DaysLeft = ($TargetDate - (Get-Date).Date).Days
     $script:Choices = @{
         Time       = $Config.wallpaper.time
         Desktop    = $Config.wallpaper.targets.desktop -ne $false
@@ -131,17 +144,18 @@ function Initialize-Installation {
         Key        = $null
     }
 
-    # An encrypted image ("<image>.enc") needs the access key. It is asked for here, and
-    # checked against the image in the download, so that the first update has it. If the
-    # image cannot be checked, daily_run.ps1 asks for the key itself.
+    # Encrypted images ("<number>.<ext>.enc") need the access key. It is asked for here,
+    # and checked against the first one in the download, so that the first update has it.
+    # If it cannot be checked, daily_run.ps1 asks for the key itself.
     $script:EncryptedImage = $null
-    if ($Config.github.imagePath -match '\.enc$') {
-        try {
-            $image = Read-PackageEntry $Zip $Config.github.imagePath
+    try {
+        $path = Find-EncryptedImage $Zip $Config.github.imageDir
+        if ($path) {
+            $image = Read-PackageEntry $Zip $path
             if ($image -and (Import-PackageCrypto $Zip)) { $script:EncryptedImage = $image }
         }
-        catch { Write-Log "The access key cannot be checked here: $_" }
     }
+    catch { Write-Log "The access key cannot be checked here: $_" }
 }
 
 function Install-Files([string]$Zip, [string]$AppDir) {
@@ -179,7 +193,7 @@ function Register-Task([string]$Name, [string]$AppDir, [string]$Time, [string]$A
     # Runs late if the computer was off at the set time, and also on battery.
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -Compatibility Win8 -Hidden
     $principal = New-ScheduledTaskPrincipal -UserId $Account -LogonType Interactive -RunLevel Limited
-    Register-ScheduledTask -TaskName $Name -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'Updates the countdown wallpaper daily and at logon' -Force | Out-Null
+    Register-ScheduledTask -TaskName $Name -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'Changes the wallpaper daily and at logon' -Force | Out-Null
 }
 
 function Invoke-FirstRun([string]$TaskName) {
@@ -227,7 +241,7 @@ function Install-App {
 
 # --- The wizard's pages -------------------------------------------------------------
 
-$Title = 'התקנת שעון הספירה לאחור'
+$Title = 'התקנת החלפת הרקע'
 
 function Start-Wizard {
     $Window.Busy = $true
@@ -240,11 +254,7 @@ function Start-Wizard {
         return
     }
     $Window.Busy = $false
-    if ($DaysLeft -le 0) { Show-Ended } else { Show-Welcome }
-}
-
-function Get-HebrewDate([datetime]$Date) {
-    return $Date.ToString('d בMMMM yyyy', [Globalization.CultureInfo]'he-IL')
+    Show-Welcome
 }
 
 function Write-Scene($Screen, $Graphics) {
@@ -279,37 +289,22 @@ function Write-Scene($Screen, $Graphics) {
     $frame.Dispose()
 }
 
-function New-WallpaperPreview([string]$Text) {
+function New-WallpaperPreview {
     $screen = New-Object Windows.Forms.Panel -Property @{
         Size = [Drawing.Size]::new(580, 176); Margin = [Windows.Forms.Padding]::new(0, 4, 0, 14)
     }
     Set-DoubleBuffered $screen
     $screen.add_Paint({ param($screen, $paint) Write-Scene $screen $paint.Graphics })
-    $caption = New-Label $Text 17 White -Bold
-    $caption.MinimumSize = [Drawing.Size]::Empty
-    $caption.MaximumSize = [Drawing.Size]::new(540, 0)
-    $caption.BackColor = Get-Color Dark 140
-    $caption.Padding = [Windows.Forms.Padding]::new(12, 4, 12, 4)
-    $size = $caption.PreferredSize
-    $caption.Location = [Drawing.Point]::new([int]((580 - $size.Width) / 2), [int](176 * .3 - $size.Height / 2))
-    $screen.Controls.Add($caption)
     return $screen
 }
 
 function Show-Welcome {
     Show-Page 'ברוכים הבאים' 'מה יותקן' @(
-        (New-Label "רקע המחשב יציג ספירה לאחור עד $(Get-HebrewDate $TargetDate), ויתעדכן בכל יום." 11)
-        (New-WallpaperPreview $Config.wallpaper.text.Replace('{days}', $DaysLeft))
+        (New-Label 'רקע המחשב יתחלף בכל יום בתמונה הבאה, לפי הסדר, וחוזר להתחלה אחרי התמונה האחרונה.' 11)
+        (New-WallpaperPreview)
         (New-Label "ההתקנה היא עבור המשתמש $($User.Account)." 10 Gray)
     )
     Set-Buttons 'הבא' { Show-Settings } 'ביטול' { $Window.Form.Close() }
-}
-
-function Show-Ended {
-    Show-Page 'הספירה כבר הסתיימה' '' @(
-        (New-Label "תאריך היעד, $(Get-HebrewDate $TargetDate), כבר עבר, ולכן אין מה להתקין." 11)
-    )
-    Set-Buttons 'סגירה' { $Window.Form.Close() }
 }
 
 function Show-Settings {
@@ -321,14 +316,14 @@ function Show-Settings {
     foreach ($box in $DesktopBox, $LockBox) { $box.add_CheckedChanged($requireOne) }
     $TimeBox.Controls[0].add_TextChanged($requireOne)
 
-    Show-Page 'הגדרות' 'מתי ואיפה להציג את הספירה' @(
+    Show-Page 'הגדרות' 'מתי ואיפה להחליף את הרקע' @(
         (New-Card @(
             (New-Label 'באיזו שעה לעדכן את הרקע בכל יום?' 11 -Bold)
             (New-Label 'בשעון של 24 שעות. הרקע מתעדכן גם בכל כניסה למחשב.' 9.5 Gray)
             $TimeBox
         ))
         (New-Card @(
-            (New-Label 'איפה להציג את הספירה?' 11 -Bold)
+            (New-Label 'איפה להחליף את הרקע?' 11 -Bold)
             $DesktopBox
             $LockBox
         ))
@@ -399,7 +394,7 @@ function Show-Done {
 
     $places = @(if ($Choices.Desktop) { 'שולחן העבודה' }; if ($Choices.LockScreen) { 'מסך הנעילה' }) -join ' ועל '
     Show-Page 'ההתקנה הסתיימה' 'הכול מוכן' @(
-        (New-Label "הספירה מוצגת על $places ומתעדכנת בכל יום בשעה $($Choices.Time). כך היא נראית עכשיו:" 11)
+        (New-Label "הרקע מוחלף על $places בכל יום בשעה $($Choices.Time). כך הוא נראה עכשיו:" 11)
         $picture
     )
     Set-Buttons 'סיום' { $Window.Form.Close() }
@@ -425,7 +420,6 @@ function Show-Failure([string]$Message) {
 try {
     if ($Silent) {
         Initialize-Installation
-        if ($DaysLeft -le 0) { throw "The target date $($Config.wallpaper.targetDate) has passed; there is nothing to install." }
         Install-App | Out-Null
     }
     else {

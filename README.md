@@ -1,14 +1,16 @@
-# Daily Countdown Wallpaper for Windows
+# Rotating Wallpaper for Windows
 
 🌐 Landing page and video tutorial: <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/>
 
-Every day, the Windows desktop (and, if you want, the lock screen) shows your picture with a countdown to a date, such as "...עוד 12 ימים". The picture, date and text come from your fork of this repository, so you can change them on GitHub and every installed computer follows on its next run. When the date arrives, the app removes itself.
+Every day, the Windows desktop (and, if you want, the lock screen) shows the next picture from your fork of this repository, in order, and starts again from the first one after the last. Pictures are named by numbers; add or delete files on GitHub and every installed computer follows on its next run.
 
-## Setting up an event
+> This is the **numbered-rotation** branch. Fork from here for a wallpaper that changes picture each day. For one picture with a countdown to a date, use `main`.
 
-1. Fork this repository and create a branch for the event.
-2. Upload a picture to `backgrounds/`.
-3. Edit `Src/config.json`:
+## Setting up
+
+1. Fork this repository and create a branch for the event (or use this one).
+2. Put the pictures in `backgrounds/`, named by a number and the extension: `1.jpg`, `2.png`, `3.jpeg`, `10.bmp`... (`jpg`, `jpeg`, `png` or `bmp`). Other names are ignored.
+3. Optionally edit `Src/config.json`:
 
    ```json
    {
@@ -17,11 +19,9 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows your pi
        "username": "YourGitHubUser",
        "repository": "AutoCustomBackgroundDesktop",
        "branch": "main",
-       "imagePath": "backgrounds/1.jpg"
+       "imageDir": "backgrounds"
      },
      "wallpaper": {
-       "targetDate": "2026-12-31",
-       "text": "...עוד {days} ימים",
        "time": "00:30",
        "targets": { "desktop": true, "lockScreen": false }
      }
@@ -32,18 +32,23 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows your pi
    |---|---|
    | `system.taskName` | Name of the Windows scheduled task (the user's SID is appended). |
    | `github.*` | Where the app downloads updates from. Filled in automatically on push. |
-   | `github.imagePath` | The picture, relative to the repository root. |
-   | `wallpaper.targetDate` | The date counted down to (`YYYY-MM-DD`). |
-   | `wallpaper.text` | The text drawn on the picture; `{days}` becomes the number of days left. |
+   | `github.imageDir` | The folder with the numbered pictures, relative to the repository root. |
    | `wallpaper.time` | The suggested daily update time (`HH:mm`). It also updates at every logon. |
    | `wallpaper.targets` | The suggested places: the desktop, the lock screen or both. |
 
 4. Wait for the **Auto Update Config and Install** and **Build EXE** actions to finish.
 5. Download `release/install.exe` and run it on the computer, from the desktop of the user whose wallpaper should change. It needs no administrator rights and installs only for that user. To install for someone else, send them just this file.
 
-The installer is a short wizard: it shows the date and a preview of the text, lets the user change the daily time and choose the desktop, the lock screen or both (starting from `wallpaper.time` and `wallpaper.targets`), then shows each install step with a progress bar and finally the new wallpaper. The choices are kept in `%APPDATA%\.wallpaper_countdown\settings.json`, so later changes to `config.json` do not override them. `install.exe -Silent` installs without a window, with the values in `config.json`.
+The installer is a short wizard: it lets the user change the daily time and choose the desktop, the lock screen or both (starting from `wallpaper.time` and `wallpaper.targets`), then shows each install step with a progress bar and finally the new wallpaper. The choices are kept in `%APPDATA%\.wallpaper_rotation\settings.json`, so later changes to `config.json` do not override them. `install.exe -Silent` installs without a window, with the values in `config.json`.
 
-Later changes to the picture, date or text in the repository are picked up on the next run, without reinstalling.
+## Which picture is shown
+
+The numbered files are sorted by number (`2` before `10`), and the picture of a day is the one at position *days since 2000-01-01 modulo the number of pictures*. So:
+
+- every computer shows the same picture on the same day, and it stays the same all day;
+- after the last picture it goes back to the first;
+- adding or deleting a picture needs nothing else: the app lists the folder on GitHub on every run, so the rotation continues over the files that exist (the day's picture can shift, since the count changed);
+- if GitHub cannot be reached, the pictures that came with the installation are listed instead, and the last downloaded picture is used when a download fails.
 
 ## Keeping the pictures private (optional)
 
@@ -51,7 +56,7 @@ The repository can stay public while the pictures are readable only with an acce
 
 1. Open <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/#encrypt>, click **Generate** and save the key. Never commit it.
 2. Drop your pictures on the page and download the `.enc` files. Nothing leaves your computer.
-3. Upload the `.enc` files to `backgrounds/` instead of the pictures. Set `github.imagePath` to the encrypted file, `.enc` included (`backgrounds/1.jpg.enc`): a path ending in `.enc` is opened with the key, any other path is a plain picture.
+3. Upload the `.enc` files to `backgrounds/` instead of the pictures. Name each file by its number, `.enc` included (`1.jpg.enc`, `2.png.enc`): a file ending in `.enc` is opened with the key, any other file is a plain picture. Encrypted and plain pictures can be mixed.
 4. Send the key privately to whoever installs.
 
 During installation, and whenever the key stops working (new key, or pictures encrypted only later), a small window asks for the key, at most once every 20 hours. A key is kept only if it opens the picture, encrypted with Windows DPAPI for that Windows user.
@@ -60,27 +65,27 @@ Only the pictures are encrypted: `config.json` and file names stay public, and p
 
 ## Uninstalling
 
-Run `release/uninstall.exe` as the same Windows user. After one confirmation it shows its steps as it clears the wallpaper, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_countdown`. `uninstall.exe -Silent` does the same without a window, and so does the app itself, automatically, on the target date.
+Run `release/uninstall.exe` as the same Windows user. After one confirmation it shows its steps as it clears the wallpaper, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_rotation`. `uninstall.exe -Silent` does the same without a window.
 
 ## How it works
 
 | File | Role |
 |---|---|
-| `Src/install.ps1` | Built into `install.exe`. Downloads the repository to `%APPDATA%\.wallpaper_countdown`, registers the scheduled task and runs it once. |
+| `Src/install.ps1` | Built into `install.exe`. Downloads the repository to `%APPDATA%\.wallpaper_rotation`, registers the scheduled task and runs it once. |
 | `Src/run_hidden.vbs` | Started by the scheduled task; runs `daily_run.ps1` without a window. |
-| `Src/daily_run.ps1` | The daily update: refresh `config.json` and the picture, draw the countdown, set the wallpaper; uninstall on the target date. |
+| `Src/daily_run.ps1` | The daily update: refresh `config.json`, pick the day's picture, download it and set the wallpaper. |
 | `Src/uninstall.ps1` | Built into `uninstall.exe`. |
 | `Src/SetupWindow.ps1` | The window of the installer and the uninstaller, and the step runner they share. |
-| `Src/Modules/Config.psm1` | Validates downloaded config files and counts the days. |
-| `Src/Modules/Remote.psm1` | Downloads files from the repository. |
+| `Src/Modules/Config.psm1` | Validates downloaded config files and chooses the day's picture. |
+| `Src/Modules/Remote.psm1` | Downloads files and lists the picture folder from the repository. |
 | `Src/Modules/Crypto.psm1` | Decrypts `.enc` pictures and stores the key. |
 | `Src/Modules/KeyPrompt.psm1` | The window that asks for the key. |
-| `Src/Modules/Image.psm1` | Draws the countdown on the picture. |
+| `Src/Modules/Image.psm1` | Checks a picture and saves it as PNG. |
 | `Src/Modules/Wallpaper.psm1` | Sets the desktop wallpaper and the lock screen. |
 
-Downloaded files are not trusted blindly: a new `config.json` must keep the installed repository and task name, `imagePath` must stay inside the repository, and sizes are limited. If a download fails, the last good picture is used.
+Downloaded files are not trusted blindly: a new `config.json` must keep the installed repository and task name, `imageDir` must stay inside the repository, and sizes are limited. If a download fails, the last good picture is used.
 
-The daily run logs to `%APPDATA%\.wallpaper_countdown\logs` (its last 30 runs); the installer and uninstaller log to `%TEMP%\wallpaper_countdown_install.log` and `wallpaper_countdown_uninstall.log`. Nothing stays behind after uninstalling except these two files in `%TEMP%`, which Windows cleans up.
+The daily run logs to `%APPDATA%\.wallpaper_rotation\logs` (its last 30 runs); the installer and uninstaller log to `%TEMP%\wallpaper_rotation_install.log` and `wallpaper_rotation_uninstall.log`. Nothing stays behind after uninstalling except these two files in `%TEMP%`, which Windows cleans up.
 
 ## Development
 

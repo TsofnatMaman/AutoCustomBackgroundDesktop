@@ -1,6 +1,6 @@
-# Runs every day and at logon (see install.ps1). Refreshes config.json and the base image
-# from GitHub, draws the countdown on the image and sets it as the wallpaper. On the
-# target date it uninstalls the app instead.
+# Runs every day and at logon (see install.ps1). Refreshes config.json from GitHub, picks
+# the day's image from the numbered files in the repository's image folder (1, 2, 3...,
+# one per day, round and round) and sets it as the wallpaper.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -44,16 +44,8 @@ function Update-Config {
     return $remote
 }
 
-function Start-Uninstall {
-    # uninstall.ps1 deletes this folder, so run a copy of it once this process has exited.
-    $copy = Join-Path $env:TEMP 'wallpaper_countdown_uninstall'
-    New-Item -ItemType Directory -Force -Path $copy | Out-Null
-    Copy-Item -LiteralPath "$PSScriptRoot\uninstall.ps1", "$PSScriptRoot\SetupWindow.ps1" -Destination $copy -Force
-    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$copy\uninstall.ps1`" -WaitForProcess $PID"
-}
-
 function Get-Targets($Config) {
-    # Where to show the countdown: as chosen in the installer, else as in config.json.
+    # Where to show the wallpaper: as chosen in the installer, else as in config.json.
     $settings = Join-Path $AppDir 'settings.json'
     if (Test-Path $settings) { return (Get-Content -LiteralPath $settings -Raw -Encoding UTF8 | ConvertFrom-Json).targets }
     return $Config.wallpaper.targets
@@ -97,11 +89,29 @@ function Get-RemoteImage([string]$Url) {
     return , $image
 }
 
+function Get-ImagePath($Config) {
+    # The repository path of today's image, e.g. "backgrounds/3.jpg". The folder is listed
+    # on GitHub, so added and deleted files count at once; if GitHub cannot be reached, the
+    # copy that came with the installation is listed instead.
+    $folder = Get-SafeImageDir $Config.github.imageDir
+    if (-not $folder) { throw "Unsupported github.imageDir: $($Config.github.imageDir)" }
+
+    try { $names = Get-RemoteFileNames $Config $folder }
+    catch {
+        Write-Log "The image folder was not listed: $_"
+        $installed = Join-Path $AppDir $folder
+        $names = if (Test-Path -LiteralPath $installed) { @(Get-ChildItem -LiteralPath $installed -File | ForEach-Object Name) }
+    }
+    $name = Select-DailyImage $names (Get-Date)
+    if (-not $name) { throw "There are no numbered images (1.jpg, 2.png, ...) in $folder." }
+    Write-Log "Today's image: $folder/$name"
+    return "$folder/$name"
+}
+
 function Get-BaseImage($Config) {
-    # Returns the path of the image to draw on: a fresh download, else the last one,
-    # else the copy that came with the installation.
-    $imagePath = Get-SafeImagePath $Config.github.imagePath
-    if (-not $imagePath) { throw "Unsupported github.imagePath: $($Config.github.imagePath)" }
+    # Returns the path of today's image: a fresh download, else the last one, else the
+    # copy that came with the installation.
+    $imagePath = Get-ImagePath $Config
 
     $lastDownload = Join-Path $CacheDir 'base-image'
     $image = Get-RemoteImage (Get-RawUrl $Config $imagePath)
@@ -133,16 +143,8 @@ Get-ChildItem $LogDir -Filter 'daily_run_*.log' | Sort-Object Name -Descending |
 
 try {
     $config = Update-Config
-    $days = Get-DaysRemaining $config
-    if ($days -le 0) {
-        Write-Log 'The countdown is over; uninstalling.'
-        Start-Uninstall
-        exit 0
-    }
-
-    $text = $config.wallpaper.text.Replace('{days}', $days)
     $wallpaper = Join-Path $CacheDir 'wallpaper.png'
-    Export-CountdownImage (Get-BaseImage $config) $wallpaper $text
+    Export-WallpaperImage (Get-BaseImage $config) $wallpaper
 
     $targets = Get-Targets $config
     if ($targets.desktop -ne $false) {

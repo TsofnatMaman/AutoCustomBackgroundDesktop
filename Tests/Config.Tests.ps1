@@ -4,38 +4,100 @@
     function New-TestConfig {
         '{
             "system": { "taskName": "Task" },
-            "github": { "username": "user", "repository": "repo", "branch": "feat/x", "imagePath": "backgrounds/1.jpg" },
-            "wallpaper": { "targetDate": "2030-01-01", "text": "{days} days", "time": "00:30" }
+            "github": { "username": "user", "repository": "repo", "branch": "feat/x", "imageDir": "backgrounds" },
+            "wallpaper": { "time": "00:30" }
         }' | ConvertFrom-Json
     }
 }
 
-Describe 'Get-SafeImagePath' {
+Describe 'Get-SafeImageDir' {
     It 'normalizes <Value>' -TestCases @(
-        @{ Value = 'backgrounds\1.jpg'; Expected = 'backgrounds/1.jpg' }
-        @{ Value = '/images/bg.PNG'; Expected = 'images/bg.PNG' }
-        @{ Value = 'רקעים/תמונה 1.jpeg'; Expected = 'רקעים/תמונה 1.jpeg' }
-        @{ Value = 'backgrounds\12.jpg.enc'; Expected = 'backgrounds/12.jpg.enc' }
+        @{ Value = 'backgrounds'; Expected = 'backgrounds' }
+        @{ Value = 'backgrounds\'; Expected = 'backgrounds' }
+        @{ Value = '/images/event 1'; Expected = 'images/event 1' }
+        @{ Value = 'רקעים'; Expected = 'רקעים' }
     ) {
-        Get-SafeImagePath $Value | Should -Be $Expected
+        Get-SafeImageDir $Value | Should -Be $Expected
     }
 
     It 'rejects <Value>' -TestCases @(
-        @{ Value = '../x.jpg' }
-        @{ Value = 'a/../../x.jpg' }
-        @{ Value = 'C:\Users\me\x.jpg' }
-        @{ Value = 'a/b.jpg?x=1' }
-        @{ Value = 'a/b%2e.jpg' }
-        @{ Value = 'a//b.jpg' }
-        @{ Value = 'a/b.ps1' }
-        @{ Value = 'a/b.enc' }
-        @{ Value = 'a/b.ps1.enc' }
-        @{ Value = 'a/b.jpg.enc.enc' }
-        @{ Value = 'a./b.jpg' }
-        @{ Value = 'a /b.jpg' }
+        @{ Value = '../x' }
+        @{ Value = 'a/../../x' }
+        @{ Value = 'C:\Users\me' }
+        @{ Value = 'a/b?x=1' }
+        @{ Value = 'a/b%2e' }
+        @{ Value = 'a//b' }
+        @{ Value = 'a./b' }
+        @{ Value = 'a /b' }
         @{ Value = '' }
+        @{ Value = '/' }
     ) {
-        Get-SafeImagePath $Value | Should -BeNullOrEmpty
+        Get-SafeImageDir $Value | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Get-ImageNumber' {
+    It 'reads the number of <Name>' -TestCases @(
+        @{ Name = '1.jpg'; Expected = 1 }
+        @{ Name = '12.PNG'; Expected = 12 }
+        @{ Name = '007.jpeg'; Expected = 7 }
+        @{ Name = '3.bmp.enc'; Expected = 3 }
+    ) {
+        Get-ImageNumber $Name | Should -Be $Expected
+    }
+
+    It 'ignores <Name>' -TestCases @(
+        @{ Name = 'photo.jpg' }
+        @{ Name = '1a.jpg' }
+        @{ Name = '1.gif' }
+        @{ Name = '1.enc' }
+        @{ Name = '1.jpg.enc.enc' }
+        @{ Name = '1.ps1' }
+        @{ Name = '-1.jpg' }
+        @{ Name = '1.jpg.txt' }
+        @{ Name = '1234567890.jpg' }
+    ) {
+        Get-ImageNumber $Name | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Select-DailyImage' {
+    It 'shows one image a day, in numeric order, and goes round' {
+        $names = '10.jpg', '2.png', '1.jpg'
+        $first = [datetime]'2026-04-10'
+        $shown = 0..5 | ForEach-Object { Select-DailyImage $names $first.AddDays($_) }
+        $shown[3..5] | Should -Be $shown[0..2]
+        # Numeric, not alphabetic: 1, 2, 10.
+        $start = [array]::IndexOf($shown, '1.jpg')
+        $shown[$start..($start + 2)] | Should -Be '1.jpg', '2.png', '10.jpg'
+    }
+
+    It 'shows the same image all day' {
+        Select-DailyImage '1.jpg', '2.jpg', '3.jpg' ([datetime]'2026-04-10T00:01:00') |
+            Should -Be (Select-DailyImage '1.jpg', '2.jpg', '3.jpg' ([datetime]'2026-04-10T23:59:00'))
+    }
+
+    It 'follows the files that exist after one is added or deleted' {
+        $day = [datetime]'2026-04-10'
+        Select-DailyImage '1.jpg' $day | Should -Be '1.jpg'
+        $three = Select-DailyImage '1.jpg', '2.jpg', '3.jpg' $day
+        $three | Should -Not -BeNullOrEmpty
+        # Deleting the file that was due leaves another one, never nothing.
+        $rest = '1.jpg', '2.jpg', '3.jpg' | Where-Object { $_ -ne $three }
+        Select-DailyImage $rest $day | Should -BeIn $rest
+    }
+
+    It 'skips names that are not numbered images' {
+        Select-DailyImage 'readme.md', 'photo.jpg', '5.png' ([datetime]'2026-04-10') | Should -Be '5.png'
+    }
+
+    It 'prefers the plain file when a number has both' {
+        Select-DailyImage '4.jpg.enc', '4.jpg' ([datetime]'2000-01-01') | Should -Be '4.jpg'
+    }
+
+    It 'returns nothing without numbered images' {
+        Select-DailyImage 'a.jpg', 'b.png' ([datetime]'2026-04-10') | Should -BeNullOrEmpty
+        Select-DailyImage @() ([datetime]'2026-04-10') | Should -BeNullOrEmpty
     }
 }
 
@@ -49,24 +111,12 @@ Describe 'Test-Config' {
         @{ Change = 'the repository changed'; Edit = { param($c) $c.github.repository = 'other' } }
         @{ Change = 'the branch changed'; Edit = { param($c) $c.github.branch = 'main' } }
         @{ Change = 'the task name changed'; Edit = { param($c) $c.system.taskName = 'Other' } }
-        @{ Change = 'the image path leaves the folder'; Edit = { param($c) $c.github.imagePath = '..\..\x.jpg' } }
+        @{ Change = 'the image folder leaves the app folder'; Edit = { param($c) $c.github.imageDir = '..\..\x' } }
         @{ Change = 'the branch contains ..'; Edit = { param($c) $c.github.branch = 'a/../b' } }
-        @{ Change = 'the date is invalid'; Edit = { param($c) $c.wallpaper.targetDate = 'soon' } }
-        @{ Change = 'the text is missing'; Edit = { param($c) $c.wallpaper.text = $null } }
+        @{ Change = 'the time is invalid'; Edit = { param($c) $c.wallpaper.time = 'noon' } }
     ) {
         $config = New-TestConfig
         & $Edit $config
         Test-Config $config (New-TestConfig) | Should -BeFalse
-    }
-}
-
-Describe 'Get-DaysRemaining' {
-    It 'counts whole days to the target date from <Now>' -TestCases @(
-        @{ Now = '2026-04-10T23:59:00'; Expected = 5 }
-        @{ Now = '2026-04-15T15:00:00'; Expected = 0 }
-        @{ Now = '2026-04-16T00:30:00'; Expected = -1 }
-    ) {
-        Mock Get-Date ([scriptblock]::Create("[datetime]'$Now'")) -ModuleName Config
-        Get-DaysRemaining ('{ "wallpaper": { "targetDate": "2026-04-15" } }' | ConvertFrom-Json) | Should -Be $Expected
     }
 }

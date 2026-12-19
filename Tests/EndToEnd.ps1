@@ -29,13 +29,13 @@ public static class E2EMouse {
 $RepoRoot = Split-Path $PSScriptRoot
 Import-Module "$RepoRoot\Src\Modules\Crypto.psm1"
 $AccessKey = 'e2e-access-key-2468'
-$AppDir = Join-Path $env:APPDATA '.wallpaper_countdown'
+$AppDir = Join-Path $env:APPDATA '.wallpaper_rotation'
 $Sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $TaskName = "ChangeWallpaperEveryDay-$Sid"
-$InstallLog = Join-Path $env:USERPROFILE 'AppData\Local\Temp\wallpaper_countdown_install.log'
-$UninstallLog = Join-Path $env:TEMP 'wallpaper_countdown_uninstall.log'
-$InstallTitle = 'התקנת שעון הספירה לאחור'
-$UninstallTitle = 'הסרת שעון הספירה לאחור'
+$InstallLog = Join-Path $env:USERPROFILE 'AppData\Local\Temp\wallpaper_rotation_install.log'
+$UninstallLog = Join-Path $env:TEMP 'wallpaper_rotation_uninstall.log'
+$InstallTitle = 'התקנת החלפת הרקע'
+$UninstallTitle = 'הסרת החלפת הרקע'
 $failures = 0
 New-Item -ItemType Directory -Force -Path $ScreenshotDir | Out-Null
 
@@ -53,8 +53,8 @@ function Show-Log([string]$Path) {
     (Get-Log $Path) -split "`r?`n" | Where-Object { $_ } | ForEach-Object { Write-Host "    | $_" }
 }
 
-function New-Package([int]$DaysAhead, [switch]$Encrypted) {
-    # A ZIP like GitHub's of this checkout, with a target date $DaysAhead from today. Its
+function New-Package([switch]$Encrypted) {
+    # A ZIP like GitHub's of this checkout. Its
     # repository does not exist, so the app's downloads fail and it uses the installed files.
     $staging = Join-Path $env:TEMP "e2e_package_$([guid]::NewGuid())"
     $folder = Join-Path $staging 'AutoCustomBackgroundDesktop-e2e'
@@ -62,12 +62,11 @@ function New-Package([int]$DaysAhead, [switch]$Encrypted) {
     Copy-Item "$RepoRoot\Src", "$RepoRoot\backgrounds" -Destination $folder -Recurse
     $config = Get-Content "$folder\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
     $config.github.username = 'e2e-no-such-user-0'
-    $config.wallpaper.targetDate = (Get-Date).AddDays($DaysAhead).ToString('yyyy-MM-dd')
     if ($Encrypted) {
-        # The picture is encrypted, as docs/index.html does, and the config names that file.
+        # The only picture is encrypted, as docs/index.html does.
         $picture = [IO.File]::ReadAllBytes("$folder\backgrounds\1.jpg")
-        [IO.File]::WriteAllBytes("$folder\backgrounds\e2e.jpg.enc", (Protect-WpeBytes $picture $AccessKey))
-        $config.github.imagePath = 'backgrounds/e2e.jpg.enc'
+        Remove-Item "$folder\backgrounds\*" -Force
+        [IO.File]::WriteAllBytes("$folder\backgrounds\1.jpg.enc", (Protect-WpeBytes $picture $AccessKey))
     }
     $config | ConvertTo-Json -Depth 5 | Set-Content "$folder\Src\config.json" -Encoding UTF8
 
@@ -188,17 +187,17 @@ function Test-NothingLeft {
     Test-That 'the app folder is gone' { -not (Test-Path $AppDir) }
     Test-That 'no staging folder is left' { -not (Test-Path "$AppDir.new") }
     Test-That 'the scheduled task is gone' { -not (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) }
-    Test-That 'no folder in %LOCALAPPDATA%' { -not (Test-Path "$env:LOCALAPPDATA\WallpaperCountdown") }
-    Test-That 'no downloaded ZIP is left in TEMP' { -not (Get-ChildItem (Split-Path $InstallLog), $env:TEMP -Filter 'wallpaper_countdown_*.zip' -ErrorAction SilentlyContinue) }
-    Test-That 'no uninstaller copy is left in TEMP' { -not (Test-Path "$env:TEMP\wallpaper_countdown_uninstall") }
+    Test-That 'no folder in %LOCALAPPDATA%' { -not (Test-Path "$env:LOCALAPPDATA\WallpaperRotation") }
+    Test-That 'no downloaded ZIP is left in TEMP' { -not (Get-ChildItem (Split-Path $InstallLog), $env:TEMP -Filter 'wallpaper_rotation_*.zip' -ErrorAction SilentlyContinue) }
+    Test-That 'no uninstaller copy is left in TEMP' { -not (Test-Path "$env:TEMP\wallpaper_rotation_uninstall") }
     Test-That 'the desktop wallpaper is cleared' { (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -eq '' }
 }
 
 function Reset-Machine {
     # Also what a failed scenario left, so the next one starts clean.
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
-    Remove-Item $AppDir, "$AppDir.new", $InstallLog, $UninstallLog, "$env:TEMP\wallpaper_countdown_uninstall" -Recurse -Force -ErrorAction SilentlyContinue
-    Get-ChildItem (Split-Path $InstallLog), $env:TEMP -Filter 'wallpaper_countdown_*.zip' -ErrorAction SilentlyContinue | Remove-Item -Force
+    Remove-Item $AppDir, "$AppDir.new", $InstallLog, $UninstallLog, "$env:TEMP\wallpaper_rotation_uninstall" -Recurse -Force -ErrorAction SilentlyContinue
+    Get-ChildItem (Split-Path $InstallLog), $env:TEMP -Filter 'wallpaper_rotation_*.zip' -ErrorAction SilentlyContinue | Remove-Item -Force
 }
 
 function Close-Window($Window, [string]$Name, [string]$Problem) {
@@ -228,7 +227,7 @@ Test-That 'the EXE files run without administrator rights' { $administrators.Att
 # ---------------------------------------------------------------------------------------
 Write-Host "`n== 1. The install wizard, with the lock screen chosen too"
 Reset-Machine
-$package = New-Package 5
+$package = New-Package
 $process = Start-Exe install "-Source $package"
 $window = $null
 try {
@@ -273,57 +272,13 @@ Test-That 'every step succeeded, the lock screen included' { (Get-Log $Uninstall
 Test-NothingLeft
 
 # ---------------------------------------------------------------------------------------
-Write-Host "`n== 3. A silent install, then the app removes itself when the countdown is over"
-Reset-Machine
-$exitCode = Wait-Exit (Start-Exe install "-Silent -Source $package")
-Show-Log $InstallLog
-Test-That 'install.exe -Silent exited with 0' { $exitCode -eq 0 }
-Test-Installed $false
-
-try {
-    $config = Get-Content "$AppDir\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
-    $config.wallpaper.targetDate = (Get-Date).AddDays(-1).ToString('yyyy-MM-dd')
-    $config | ConvertTo-Json -Depth 5 | Set-Content "$AppDir\Src\config.json" -Encoding UTF8
-    Start-ScheduledTask -TaskName $TaskName
-}
-catch { Write-Host "  $_" }
-$deadline = (Get-Date).AddSeconds(120)
-while ((Get-Log $UninstallLog) -notmatch 'Uninstalled\.|Could not' -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
-Start-Sleep -Seconds 3
-Show-Log $UninstallLog
-Test-That 'the daily run uninstalled the app' { (Get-Log $UninstallLog) -match 'Uninstalled\.' }
-Test-NothingLeft
-
-# ---------------------------------------------------------------------------------------
-Write-Host "`n== 4. The install wizard when the countdown is over"
-Reset-Machine
-$process = Start-Exe install "-Source $(New-Package -1)"
-$window = $null
-try {
-    $window = Find-Window $InstallTitle $process
-    Wait-Control $window 'סגירה' | Out-Null
-    Save-Screenshot $window '7-install-ended'
-    Invoke-Control $window 'סגירה'
-}
-catch { Close-Window $window '4-install-ended' $_ }
-$exitCode = Wait-Exit $process 60
-Test-That 'install.exe exited with 1 and installed nothing' { $exitCode -eq 1 -and -not (Test-Path $AppDir) }
-
-# ---------------------------------------------------------------------------------------
 Write-Host "`n== 5. A silent install of $Repository@$Branch from GitHub"
 Reset-Machine
 $exitCode = Wait-Exit (Start-Exe install "-Silent -Source https://github.com/$Repository/archive/refs/heads/$Branch.zip")
 Show-Log $InstallLog
-# The repository's own config.json decides: a target date that has passed is refused.
-if ((Get-Log $InstallLog) -match 'has passed') {
-    Write-Host '  The target date has passed: nothing was installed.'
-    Test-That 'install.exe -Silent exited with 1' { $exitCode -eq 1 }
-}
-else {
-    Test-That 'install.exe -Silent exited with 0' { $exitCode -eq 0 }
-    Test-That 'install.ps1 logged success' { (Get-Log $InstallLog) -match 'Installed\.' }
-    Test-That 'uninstall.exe -Silent exited with 0' { (Wait-Exit (Start-Exe uninstall '-Silent')) -eq 0 }
-}
+Test-That 'install.exe -Silent exited with 0' { $exitCode -eq 0 }
+Test-That 'install.ps1 logged success' { (Get-Log $InstallLog) -match 'Installed\.' }
+Test-That 'uninstall.exe -Silent exited with 0' { (Wait-Exit (Start-Exe uninstall '-Silent')) -eq 0 }
 Test-NothingLeft
 
 # ---------------------------------------------------------------------------------------
@@ -344,13 +299,13 @@ Test-That 'it logged that the app is not installed' { (Get-Log $UninstallLog) -m
 # ---------------------------------------------------------------------------------------
 Write-Host "`n== 8. The install wizard asks for the access key when the image is encrypted"
 Reset-Machine
-$process = Start-Exe install "-Source $(New-Package 5 -Encrypted)"
+$process = Start-Exe install "-Source $(New-Package -Encrypted)"
 $window = $null
 try {
     $window = Find-Window $InstallTitle $process
     Wait-Control $window 'הבא' | Out-Null
     Invoke-Control $window 'הבא'
-    Wait-Control $window 'מתי ואיפה להציג את הספירה' | Out-Null
+    Wait-Control $window 'מתי ואיפה להחליף את הרקע' | Out-Null
     Invoke-Control $window 'הבא'
     Wait-Control $window 'התמונות מוצפנות' | Out-Null
     Enter-Text $window 'a wrong key'
@@ -394,7 +349,7 @@ Set-Content "$PSScriptRoot\result.txt" "asked, typed [$key]"
 $probe = Start-Process wscript.exe -ArgumentList "`"$probeDir\run_hidden.vbs`"" -PassThru
 $window = $null
 try {
-    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'קוד גישה - שעון הספירה לאחור')
+    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'קוד גישה - החלפת הרקע')
     $deadline = (Get-Date).AddSeconds(40)
     do {
         $window = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', $condition)

@@ -577,7 +577,7 @@ const I18N = {
     e_s4_3: "לחצו <strong><bdi>Add file ← Upload files</bdi></strong> וגררו לשם את קבצי ה-<code>.enc</code>.",
     e_s4_4: "לחצו <strong>Commit changes</strong>.",
     e_s4_only: "העלו רק את קבצי ה-<code>.enc</code>. אל תעלו את התמונה המקורית.",
-    e_s4_config: "ב-<code>Src/config.json</code> כותבים ב-<code>imagePath</code> את שם הקובץ המוצפן, כולל <code>.enc</code>, למשל: {example}.",
+    e_s4_config: "שם כל קובץ חייב להיות מספר ואז הסיומת, כולל <code>.enc</code>, למשל: {example}. התמונות מתחלפות לפי סדר המספרים, אחת ביום.",
     e_s5_title: "שלחו את הקוד",
     e_s5_desc: "העבירו את קוד הגישה למי שמתקין, בהודעה פרטית. בהתקנה, או בהרצה הראשונה אחרי שמעלים תמונות מוצפנות, תופיע בקשה להזין אותו. זה קורה פעם אחת בלבד.",
     e_check_title: "בדיקה (לא חובה): האם הקוד מתאים לקובץ?",
@@ -675,7 +675,7 @@ const I18N = {
     e_s4_3: "Click <strong>Add file → Upload files</strong> and drop the <code>.enc</code> files there.",
     e_s4_4: "Click <strong>Commit changes</strong>.",
     e_s4_only: "Upload only the <code>.enc</code> files. Never upload the original image.",
-    e_s4_config: "In <code>Src/config.json</code> set <code>imagePath</code> to the encrypted file's name, <code>.enc</code> included, for example: {example}.",
+    e_s4_config: "Each file must be named by a number and its extension, <code>.enc</code> included, for example: {example}. The pictures change in number order, one a day.",
     e_s5_title: "Send the key",
     e_s5_desc: "Give the access key to whoever installs the app, in a private message. During installation, or on the first run after encrypted images are uploaded, the app asks for it. This happens only once.",
     e_check_title: "Check (optional): does the key fit a file?",
@@ -954,7 +954,7 @@ function renderResults() {
   $("dl-all").textContent = et("btn_download_all");
   $("step2").dataset.done = String(results.length > 0);
   $("step3").dataset.done = String(downloaded && results.length > 0);
-  const example = results.length ? "backgrounds/" + results[0].name + ".enc" : "backgrounds/1.jpg.enc";
+  const example = "1.jpg.enc, 2.png.enc";
   $("config-note").innerHTML = et("s4_config", { example: "<code>" + example.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])) + "</code>" });
 }
 

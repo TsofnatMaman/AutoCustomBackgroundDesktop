@@ -1,5 +1,5 @@
 ﻿Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-Add-Type -Namespace WallpaperCountdown -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command); [DllImport("shell32.dll")] public static extern int SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string id);'
+Add-Type -Namespace WallpaperRotation -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command); [DllImport("shell32.dll")] public static extern int SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string id);'
 
 # The window is the installer's own: same styling helpers, same look.
 . "$PSScriptRoot\..\SetupWindow.ps1"
@@ -7,8 +7,8 @@ Add-Type -Namespace WallpaperCountdown -Name Native -MemberDefinition '[DllImpor
 function Read-KeyFromUser([switch]$WrongKey) {
     # Asks for the key that decrypts the images. Returns $null when the user skips.
     # Its own taskbar identity: the button then shows this window's icon, not PowerShell's.
-    try { [WallpaperCountdown.Native]::SetCurrentProcessExplicitAppUserModelID('WallpaperCountdown.KeyPrompt') | Out-Null } catch { }
-    $script:Window = New-SetupWindow 'קוד גישה - שעון הספירה לאחור'
+    try { [WallpaperRotation.Native]::SetCurrentProcessExplicitAppUserModelID('WallpaperRotation.KeyPrompt') | Out-Null } catch { }
+    $script:Window = New-SetupWindow 'קוד גישה - החלפת הרקע'
     $form = $Window.Form
     $form.ClientSize = [System.Drawing.Size]::new(640, 410)
     $form.StartPosition = 'Manual'
@@ -38,7 +38,7 @@ function Read-KeyFromUser([switch]$WrongKey) {
     # The scheduled task starts this process with a hidden window (run_hidden.vbs), and
     # Windows then hides the first window the process shows. Showing it once more makes
     # it appear.
-    $form.add_Shown({ param($form) [WallpaperCountdown.Native]::ShowWindow($form.Handle, 5) | Out-Null; $form.Activate(); $KeyBox.Focus() | Out-Null })
+    $form.add_Shown({ param($form) [WallpaperRotation.Native]::ShowWindow($form.Handle, 5) | Out-Null; $form.Activate(); $KeyBox.Focus() | Out-Null })
     try {
         $form.ShowDialog() | Out-Null
         if ($KeyResult -and $KeyResult.Trim()) { return $KeyResult }

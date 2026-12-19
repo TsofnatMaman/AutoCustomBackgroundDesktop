@@ -1,11 +1,12 @@
-# Reading and checking config.json.
+# Reading and checking config.json, and choosing the day's image.
 
-function Get-SafeImagePath([string]$ImagePath) {
-    # Returns github.imagePath as a clean relative path ("backgrounds/1.jpg"), or $null
-    # when it could point outside the app folder or change the download URL. It names the
-    # file as it is in the repository: an encrypted image ends in ".enc" ("backgrounds/1.jpg.enc").
-    $path = ($ImagePath -replace '\\', '/').TrimStart('/')
-    if ($path -notmatch '\.(jpg|jpeg|png|bmp)(\.enc)?$') { return $null }
+$ImageName = '^(?<number>\d{1,9})\.(?:jpg|jpeg|png|bmp)(?<encrypted>\.enc)?$'
+
+function Get-SafeImageDir([string]$ImageDir) {
+    # Returns github.imageDir as a clean relative folder ("backgrounds"), or $null when it
+    # could point outside the app folder or change the download URL.
+    $path = ($ImageDir -replace '\\', '/').Trim('/')
+    if (-not $path) { return $null }
 
     foreach ($segment in $path -split '/') {
         # Windows drops trailing dots and spaces, so they are not allowed either.
@@ -14,6 +15,25 @@ function Get-SafeImagePath([string]$ImagePath) {
         }
     }
     return $path
+}
+
+function Get-ImageNumber([string]$Name) {
+    # The number a file is named by ("7.jpg" and "7.png.enc" are 7), or $null when the
+    # name is not "<number>.<jpg|jpeg|png|bmp>", optionally followed by ".enc".
+    if ($Name -match $ImageName) { return [int]$Matches.number }
+    return $null
+}
+
+function Select-DailyImage([string[]]$Names, [datetime]$Date) {
+    # Returns the file of the day: the numbered files in order, one per day, going round
+    # again after the last one. It depends only on the date and the files that exist, so
+    # every computer shows the same image, and adding or deleting files needs no bookkeeping.
+    # When two files share a number, the plain one comes before the ".enc" one.
+    $images = @($Names | Where-Object { $null -ne (Get-ImageNumber $_) } |
+        Sort-Object { Get-ImageNumber $_ }, { $_.EndsWith('.enc', [StringComparison]::OrdinalIgnoreCase) }, { $_ })
+    if (-not $images) { return $null }
+    $day = [int][math]::Floor(($Date.Date - [datetime]'2000-01-01').TotalDays)
+    return $images[$day % $images.Count]
 }
 
 function Test-Config($Config, $Installed) {
@@ -26,14 +46,9 @@ function Test-Config($Config, $Installed) {
         $Config.github.branch -ceq $Installed.github.branch -and
         $Config.system.taskName -eq $Installed.system.taskName -and
         $Config.github.branch -match '^[\w./-]+$' -and $Config.github.branch -notmatch '\.\.' -and
-        (Get-SafeImagePath $Config.github.imagePath) -and
-        $Config.wallpaper.text -is [string] -and
-        ($Config.wallpaper.targetDate -as [datetime])
+        (Get-SafeImageDir $Config.github.imageDir) -and
+        ($Config.wallpaper.time -as [datetime])
     )
 }
 
-function Get-DaysRemaining($Config) {
-    return ([datetime]$Config.wallpaper.targetDate - (Get-Date).Date).Days
-}
-
-Export-ModuleMember -Function Get-SafeImagePath, Test-Config, Get-DaysRemaining
+Export-ModuleMember -Function Get-SafeImageDir, Get-ImageNumber, Select-DailyImage, Test-Config

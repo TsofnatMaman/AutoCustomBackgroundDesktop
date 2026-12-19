@@ -6,7 +6,7 @@ param([string]$OutDir = 'release')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$build = Join-Path ([IO.Path]::GetTempPath()) "wallpaper_countdown_build_$([guid]::NewGuid())"
+$build = Join-Path ([IO.Path]::GetTempPath()) "wallpaper_rotation_build_$([guid]::NewGuid())"
 New-Item -ItemType Directory -Force -Path $build, $OutDir | Out-Null
 
 $loader = '. "$PSScriptRoot\SetupWindow.ps1"'
@@ -18,6 +18,6 @@ foreach ($name in 'install', 'uninstall') {
     [IO.File]::WriteAllText("$build/$name.ps1", $script.Replace($loader, $windowCode), [Text.UTF8Encoding]::new($true))
 }
 
-Invoke-ps2exe "$build/install.ps1" "$OutDir/install.exe" -noConsole -iconFile "$root/Src/icons/install.ico" -title 'Wallpaper Installer' -description 'Installs the countdown wallpaper'
-Invoke-ps2exe "$build/uninstall.ps1" "$OutDir/uninstall.exe" -noConsole -iconFile "$root/Src/icons/uninstall.ico" -title 'Wallpaper Uninstaller' -description 'Removes the countdown wallpaper'
+Invoke-ps2exe "$build/install.ps1" "$OutDir/install.exe" -noConsole -iconFile "$root/Src/icons/install.ico" -title 'Wallpaper Installer' -description 'Installs the rotating wallpaper'
+Invoke-ps2exe "$build/uninstall.ps1" "$OutDir/uninstall.exe" -noConsole -iconFile "$root/Src/icons/uninstall.ico" -title 'Wallpaper Uninstaller' -description 'Removes the rotating wallpaper'
 Remove-Item -LiteralPath $build -Recurse -Force

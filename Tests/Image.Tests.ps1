@@ -19,8 +19,8 @@ Describe 'Test-ImageBytes' {
     }
 }
 
-Describe 'Export-CountdownImage' {
-    It 'writes a PNG with the text from a <Name> image' -TestCases @(
+Describe 'Export-WallpaperImage' {
+    It 'writes a PNG from a <Name> image' -TestCases @(
         @{ Name = 'Jpeg' }
         @{ Name = 'Png' }
     ) {
@@ -28,7 +28,7 @@ Describe 'Export-CountdownImage' {
         $output = Join-Path $TestDrive 'wallpaper.png'
         New-TestImage $base ([Drawing.Imaging.ImageFormat]::$Name)
 
-        Export-CountdownImage $base $output 'עוד 5 ימים'
+        Export-WallpaperImage $base $output
 
         $bytes = [IO.File]::ReadAllBytes($output)
         [BitConverter]::ToString($bytes, 0, 4) | Should -Be '89-50-4E-47'
@@ -40,7 +40,7 @@ Describe 'Export-CountdownImage' {
         Set-Content $base 'not an image'
         Set-Content $output 'old'
 
-        { Export-CountdownImage $base $output 'text' } | Should -Throw
+        { Export-WallpaperImage $base $output } | Should -Throw
         Get-Content $output | Should -Be 'old'
     }
 }
