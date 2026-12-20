@@ -2,6 +2,8 @@
 
 🌐 Landing page and video tutorial: <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/>
 
+> 🔁 **Prefer a picture that changes every day instead of a countdown?** Use the [`numbered-rotation` branch](https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/tree/claude/numbered-rotation): pictures named `1.jpg`, `2.png`... are shown one per day, in order, round and round. Its README explains the rest.
+
 Every day, the Windows desktop (and, if you want, the lock screen) shows your picture with a countdown to a date, such as "...עוד 12 ימים". The picture, date and text come from your fork of this repository, so you can change them on GitHub and every installed computer follows on its next run. When the date arrives, the app removes itself.
 
 ## Setting up an event
