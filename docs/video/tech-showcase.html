@@ -33,8 +33,9 @@
   /* window chrome */
   .win{position:absolute;border-radius:18px;background:var(--panel);border:1.5px solid var(--line);box-shadow:0 40px 90px rgba(0,0,0,.55);overflow:hidden}
   .wbar{height:52px;background:#0d1328;border-bottom:1.5px solid var(--line);display:flex;align-items:center;padding:0 20px;gap:10px;direction:ltr}
-  .dot{width:14px;height:14px;border-radius:50%}
-  .wtitle{margin-left:18px;font-size:21px;color:var(--dim)}
+  .wctl{margin-left:auto;display:flex;height:100%;margin-right:-20px}
+  .wctl i{font-style:normal;width:62px;display:flex;align-items:center;justify-content:center;font-size:22px;color:#aab6dd;font-family:"DejaVu Sans",sans-serif}
+  .wtitle{font-size:21px;color:var(--dim)}
 
   /* editor */
   #editor{left:90px;top:140px;width:960px;height:830px}
@@ -159,15 +160,15 @@
   <!-- ===== scene A: config + pipeline ===== -->
   <div class="scene" id="sA">
     <div class="win" id="editor">
-      <div class="wbar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span class="wtitle mono">Src/config.json</span></div>
+      <div class="wbar"><span class="wtitle mono">Src/config.json</span><span class="wctl"><i>&#x2013;</i><i>&#x25A1;</i><i class="x">&#x2715;</i></span></div>
       <div id="code" class="mono"></div>
     </div>
     <div class="win" id="term">
-      <div class="wbar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span class="wtitle mono">terminal</span></div>
+      <div class="wbar"><span class="wtitle mono">terminal</span><span class="wctl"><i>&#x2013;</i><i>&#x25A1;</i><i class="x">&#x2715;</i></span></div>
       <div id="termbody" class="mono"></div>
     </div>
     <div class="win" id="actions">
-      <div class="wbar"><span class="wtitle mono">GitHub Actions</span></div>
+      <div class="wbar"><span class="wtitle mono">GitHub Actions</span><span class="wctl"><i>&#x2013;</i><i>&#x25A1;</i><i class="x">&#x2715;</i></span></div>
       <div class="job" id="j1"><div class="ji"><div class="spin"></div><div class="chk">✓</div></div><div class="jn">Auto Update Config and Install</div><div class="jt mono"></div></div>
       <div class="job" id="j2"><div class="ji"><div class="spin"></div><div class="chk">✓</div></div><div class="jn">Build EXE</div><div class="jt mono"></div></div>
       <div class="art" id="art"><div class="fi"></div><div><b class="mono">release/install.exe</b><span>קובץ התקנה אחד. אפשר לשלוח אותו למי שרוצים.</span></div></div>
@@ -218,7 +219,7 @@
     </div>
 
     <div class="win" id="log">
-      <div class="wbar"><span class="wtitle mono">daily_run.ps1 — log</span></div>
+      <div class="wbar"><span class="wtitle mono">daily_run.ps1 — log</span><span class="wctl"><i>&#x2013;</i><i>&#x25A1;</i><i class="x">&#x2715;</i></span></div>
       <div id="logbody" class="mono"></div>
     </div>
 
