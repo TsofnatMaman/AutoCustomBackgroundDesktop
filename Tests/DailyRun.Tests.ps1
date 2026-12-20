@@ -1,4 +1,4 @@
-# Runs the real daily_run.ps1 in a separate Windows PowerShell process, inside a fake user
+﻿# Runs the real daily_run.ps1 in a separate Windows PowerShell process, inside a fake user
 # profile. The network, the wallpaper calls, the key window and uninstall.ps1 are replaced
 # by stand-ins that read from and write to test folders.
 
@@ -45,7 +45,7 @@ BeforeAll {
 
     function Get-WallpaperColor {
         # The corner keeps the base image's color; the text is drawn in the middle.
-        $bitmap = [Drawing.Bitmap]::new("$appDir\cache\wallpaper.png")
+        $bitmap = [Drawing.Bitmap]::new("$env:TEMP\wallpaper_countdown_images\wallpaper.png")
         try { $pixel = $bitmap.GetPixel(0, 0); "$($pixel.R),$($pixel.G),$($pixel.B)" } finally { $bitmap.Dispose() }
     }
 
@@ -57,11 +57,13 @@ BeforeAll {
 
 Describe 'daily_run.ps1' {
     BeforeEach {
-        $originalEnvironment = @{ APPDATA = $env:APPDATA; LOCALAPPDATA = $env:LOCALAPPDATA }
+        $originalEnvironment = @{ APPDATA = $env:APPDATA; LOCALAPPDATA = $env:LOCALAPPDATA; TEMP = $env:TEMP; TMP = $env:TMP }
         # $TestDrive is shared by the tests of a Describe block, so each gets its own folder.
         $root = Join-Path $TestDrive ([guid]::NewGuid())
         $env:APPDATA = Join-Path $root 'Roaming'
         $env:LOCALAPPDATA = Join-Path $root 'Local'
+        $env:TEMP = $env:TMP = Join-Path $root 'Temp'
+        New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
         $env:TEST_REMOTE = Join-Path $root 'remote'
         $env:TEST_OUT = Join-Path $root 'out'
         $env:TEST_TYPED_KEY = ''
@@ -106,6 +108,8 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
     AfterEach {
         $env:APPDATA = $originalEnvironment.APPDATA
         $env:LOCALAPPDATA = $originalEnvironment.LOCALAPPDATA
+        $env:TEMP = $originalEnvironment.TEMP
+        $env:TMP = $originalEnvironment.TMP
     }
 
     Context 'config.json' {
@@ -132,7 +136,7 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
 
         It 'keeps the local config when the repository cannot be reached' {
             Remove-Item "$env:TEST_REMOTE\Src\config.json"
-            Set-File "$appDir\backgrounds\1.png" (New-ImageBytes $green)
+            Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $green)
             $before = Get-Content "$appDir\Src\config.json" -Raw
 
             Invoke-DailyRun | Should -Be 0
@@ -151,7 +155,6 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
     Context 'the base image' {
         It 'uses the downloaded image' {
             Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
-            Set-File "$appDir\backgrounds\1.png" (New-ImageBytes $green)
 
             Invoke-DailyRun | Should -Be 0
             Get-WallpaperColor | Should -Be $red
@@ -159,9 +162,8 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
 
         It 'uses the last downloaded image when the download fails' {
             Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
-            Set-File "$appDir\backgrounds\1.png" (New-ImageBytes $green)
             Invoke-DailyRun | Should -Be 0
-            Remove-Item "$env:TEST_REMOTE\backgrounds\1.png", "$appDir\cache\wallpaper.png"
+            Remove-Item "$env:TEST_REMOTE\backgrounds\1.png", "$env:TEMP\wallpaper_countdown_images\wallpaper.png"
 
             Invoke-DailyRun | Should -Be 0
             Get-WallpaperColor | Should -Be $red
@@ -173,25 +175,28 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
             Invoke-DailyRun | Should -Be 0
             Get-ChildItem "$appDir\logs" -Filter 'daily_run_*.log' | Should -HaveCount 1
             Get-ChildItem $env:APPDATA -Force | ForEach-Object Name | Should -Be '.wallpaper_countdown'
+            # No picture in the app folder: they are in TEMP.
+            Get-ChildItem $appDir -Recurse -File | Where-Object Extension -In '.png', '.jpg', '.enc' | Should -BeNullOrEmpty
             # Windows PowerShell keeps its own caches in %LOCALAPPDATA%\Microsoft.
             $files = Get-ChildItem $env:LOCALAPPDATA -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object FullName
             Write-Host ($files -join "`n")
             $files | Where-Object { $_ -notlike "$env:LOCALAPPDATA\Microsoft\*" } | Should -BeNullOrEmpty
         }
 
-        It 'uses the installed copy when nothing was downloaded yet' {
-            Set-File "$appDir\backgrounds\1.png" (New-ImageBytes $green)
+        It 'ignores a downloaded file that is not an image, and keeps the last image' {
+            Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
+            Invoke-DailyRun | Should -Be 0
+            Set-File "$env:TEST_REMOTE\backgrounds\1.png" ([byte[]](1..100))
 
             Invoke-DailyRun | Should -Be 0
-            Get-WallpaperColor | Should -Be $green
+            Get-WallpaperColor | Should -Be $red
         }
 
-        It 'ignores a downloaded file that is not an image' {
+        It 'fails when the only download is not an image' {
             Set-File "$env:TEST_REMOTE\backgrounds\1.png" ([byte[]](1..100))
-            Set-File "$appDir\backgrounds\1.png" (New-ImageBytes $green)
 
-            Invoke-DailyRun | Should -Be 0
-            Get-WallpaperColor | Should -Be $green
+            Invoke-DailyRun | Should -Be 1
+            Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeFalse
         }
 
         It 'fails without changing the wallpaper when there is no image at all' {
@@ -216,10 +221,11 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
             Get-PromptCount | Should -Be 0
         }
 
-        It 'does not look for an encrypted copy of a plain path' {
+        It 'does not ask for the key for a plain path' {
             Set-File "$appDir\Src\config.json" (New-ConfigJson)
             Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson)
-            Set-File "$appDir\backgrounds\1.png" (New-ImageBytes $green)
+            Remove-Item "$env:TEST_REMOTE\backgrounds\1.png.enc"
+            Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $green)
             Save-WpeKey "$appDir\key.dat" $key
 
             Invoke-DailyRun | Should -Be 0
@@ -227,19 +233,9 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
             Get-PromptCount | Should -Be 0
         }
 
-        It 'opens the installed copy with the stored key when the download fails' {
+        It 'fails when the download fails and there is no earlier image' {
             Remove-Item "$env:TEST_REMOTE\backgrounds\1.png.enc"
-            Set-File "$appDir\backgrounds\1.png.enc" (Protect-WpeBytes (New-ImageBytes $red) $key)
             Save-WpeKey "$appDir\key.dat" $key
-
-            Invoke-DailyRun | Should -Be 0
-            Get-WallpaperColor | Should -Be $red
-            Get-PromptCount | Should -Be 0
-        }
-
-        It 'fails when the download fails and there is no key for the installed copy' {
-            Remove-Item "$env:TEST_REMOTE\backgrounds\1.png.enc"
-            Set-File "$appDir\backgrounds\1.png.enc" (Protect-WpeBytes (New-ImageBytes $red) $key)
 
             Invoke-DailyRun | Should -Be 1
             Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeFalse
@@ -286,7 +282,7 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
 
         It 'sets only the desktop by default' {
             Invoke-DailyRun | Should -Be 0
-            Get-Content "$env:TEST_OUT\desktop.txt" | Should -BeLike '*\cache\desktop-*.png'
+            Get-Content "$env:TEST_OUT\desktop.txt" | Should -BeLike '*\wallpaper_countdown_images\desktop-*.png'
             Test-Path "$env:TEST_OUT\lockscreen.txt" | Should -BeFalse
         }
 

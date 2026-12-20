@@ -1,6 +1,7 @@
 # Runs every day and at logon (see install.ps1). Refreshes config.json and the base image
 # from GitHub, draws the countdown on the image and sets it as the wallpaper. On the
-# target date it uninstalls the app instead.
+# target date it uninstalls the app instead. The only pictures kept on the computer are
+# today's, in %TEMP%.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -10,6 +11,7 @@ foreach ($module in 'Config', 'Remote', 'Crypto', 'KeyPrompt', 'Image', 'Wallpap
 
 $AppDir = Split-Path $PSScriptRoot
 $CacheDir = Join-Path $AppDir 'cache'
+$ImagesDir = Join-Path $env:TEMP 'wallpaper_countdown_images'
 $ConfigPath = Join-Path $PSScriptRoot 'config.json'
 $KeyPath = Join-Path $AppDir 'key.dat'
 $LogDir = Join-Path $AppDir 'logs'
@@ -98,37 +100,22 @@ function Get-RemoteImage([string]$Url) {
 }
 
 function Get-BaseImage($Config) {
-    # Returns the path of the image to draw on: a fresh download, else the last one,
-    # else the copy that came with the installation.
+    # Returns the path of the image to draw on: a fresh download, else the last one. It is
+    # downloaded each time, and the only picture kept on the computer, in %TEMP%.
     $imagePath = Get-SafeImagePath $Config.github.imagePath
     if (-not $imagePath) { throw "Unsupported github.imagePath: $($Config.github.imagePath)" }
 
-    $lastDownload = Join-Path $CacheDir 'base-image'
+    $lastDownload = Join-Path $ImagesDir 'base-image'
     $image = Get-RemoteImage (Get-RawUrl $Config $imagePath)
     if ($null -ne $image) {
         [IO.File]::WriteAllBytes($lastDownload, $image)
         return $lastDownload
     }
     if (Test-Path $lastDownload) { return $lastDownload }
-    if ($imagePath.EndsWith('.enc', [StringComparison]::OrdinalIgnoreCase)) {
-        # The copy that came with the installation is encrypted too: open it with the key.
-        $installed = Join-Path $AppDir $imagePath
-        if ((Test-Path -LiteralPath $installed) -and (Test-Path $KeyPath)) {
-            try {
-                $image = Unprotect-WpeBytes ([IO.File]::ReadAllBytes($installed)) (Read-WpeKey $KeyPath)
-                if (Test-ImageBytes $image) {
-                    [IO.File]::WriteAllBytes($lastDownload, $image)
-                    return $lastDownload
-                }
-            }
-            catch { Write-Log "The stored key did not open the installed image: $_" }
-        }
-        throw "The encrypted image $imagePath could not be opened: it was not downloaded, or no key was given."
-    }
-    return Join-Path $AppDir $imagePath
+    throw "The image $imagePath could not be downloaded or opened, and there is no earlier one."
 }
 
-New-Item -ItemType Directory -Force -Path $LogDir, $CacheDir | Out-Null
+New-Item -ItemType Directory -Force -Path $LogDir, $CacheDir, $ImagesDir | Out-Null
 Get-ChildItem $LogDir -Filter 'daily_run_*.log' | Sort-Object Name -Descending | Select-Object -Skip 30 | Remove-Item
 
 try {
@@ -141,17 +128,17 @@ try {
     }
 
     $text = $config.wallpaper.text.Replace('{days}', $days)
-    $wallpaper = Join-Path $CacheDir 'wallpaper.png'
+    $wallpaper = Join-Path $ImagesDir 'wallpaper.png'
     Export-CountdownImage (Get-BaseImage $config) $wallpaper $text
 
     $targets = Get-Targets $config
     if ($targets.desktop -ne $false) {
         # A copy with a new name each time: for a path it already shows, Windows can keep
         # the old picture on the desktop although the file changed.
-        $desktopFile = Join-Path $CacheDir ('desktop-{0:yyyyMMddHHmmss}.png' -f (Get-Date))
+        $desktopFile = Join-Path $ImagesDir ('desktop-{0:yyyyMMddHHmmss}.png' -f (Get-Date))
         Copy-Item -LiteralPath $wallpaper -Destination $desktopFile
         Set-DesktopWallpaper $desktopFile
-        Get-ChildItem -LiteralPath $CacheDir -Filter 'desktop-*.png' | Where-Object FullName -NE $desktopFile |
+        Get-ChildItem -LiteralPath $ImagesDir -Filter 'desktop-*.png' | Where-Object FullName -NE $desktopFile |
             Remove-Item -Force -ErrorAction SilentlyContinue
         Write-Log 'Desktop wallpaper set.'
     }
