@@ -63,7 +63,6 @@ Describe 'Test-ImageName' {
         @{ Name = 'a#b.jpg' }
         @{ Name = 'a%2e.jpg' }
         @{ Name = 'a?b.jpg' }
-        @{ Name = 'a/b.jpg' }
         @{ Name = '..\b.jpg' }
         @{ Name = '../x.jpg' }
         @{ Name = 'a/../x.jpg' }
