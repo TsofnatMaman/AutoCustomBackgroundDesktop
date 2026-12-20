@@ -22,11 +22,26 @@ function Get-RemoteBytes([string]$Url, [long]$MaxBytes) {
     return , $bytes
 }
 
-function Get-RemoteFileNames($Config, [string]$Folder) {
-    # The names of the files in a folder of the repository, as GitHub lists them now.
-    $bytes = Get-RemoteBytes (Get-ListingUrl $Config $Folder) 4MB
-    $entries = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
-    return @($entries | Where-Object type -EQ 'file' | ForEach-Object name)
+function Get-RemoteFileNames($Config, [string]$Folder, [switch]$Recurse) {
+    # The files of a folder of the repository, as GitHub lists them now, as paths relative
+    # to the folder ("1.jpg"). With -Recurse the subfolders are listed too ("summer/2.jpg").
+    $found = [Collections.Generic.List[string]]::new()
+    $pending = [Collections.Generic.Queue[string]]::new()
+    $pending.Enqueue('')
+    $listed = 0
+    while ($pending.Count) {
+        $sub = $pending.Dequeue()
+        # Each folder is one request, and GitHub limits them: stop at a sane number.
+        if (++$listed -gt 40) { throw "$Folder has more than 40 folders." }
+        $path = if ($sub) { "$Folder/$sub" } else { $Folder }
+        $bytes = Get-RemoteBytes (Get-ListingUrl $Config $path) 4MB
+        foreach ($entry in ([Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json)) {
+            $relative = if ($sub) { "$sub/$($entry.name)" } else { $entry.name }
+            if ($entry.type -eq 'file') { $found.Add($relative) }
+            elseif ($entry.type -eq 'dir' -and $Recurse) { $pending.Enqueue($relative) }
+        }
+    }
+    return @($found)
 }
 
 Export-ModuleMember -Function Get-RawUrl, Get-RemoteBytes, Get-RemoteFileNames

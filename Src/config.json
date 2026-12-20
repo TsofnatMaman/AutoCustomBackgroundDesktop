@@ -6,7 +6,8 @@
     "username": "TsofnatMaman",
     "repository": "AutoCustomBackgroundDesktop",
     "branch": "claude/numbered-rotation",
-    "imageDir": "backgrounds"
+    "imageDir": "backgrounds",
+    "includeSubfolders": false
   },
   "wallpaper": {
     "time": "00:30",

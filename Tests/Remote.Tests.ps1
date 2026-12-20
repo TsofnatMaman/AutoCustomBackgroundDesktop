@@ -42,6 +42,18 @@ Describe 'Get-RemoteFileNames' {
         $config = '{ "github": { "username": "user", "repository": "repo", "branch": "feat/x" } }' | ConvertFrom-Json
     }
 
+    It 'also lists the subfolders with -Recurse, as paths relative to the folder' {
+        Mock Invoke-WebRequest {
+            $json = if ($Uri -like '*/contents/backgrounds/old?ref=*') { '[{"name":"3.png","type":"file"}]' }
+            elseif ($Uri -like '*/contents/backgrounds?ref=*') { '[{"name":"1.jpg","type":"file"},{"name":"old","type":"dir"}]' }
+            else { throw "Unexpected $Uri" }
+            [pscustomobject]@{ RawContentStream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($json)) }
+        } -ModuleName Remote
+
+        Get-RemoteFileNames $config 'backgrounds' -Recurse | Should -Be '1.jpg', 'old/3.png'
+        Get-RemoteFileNames $config 'backgrounds' | Should -Be '1.jpg'
+    }
+
     It 'lists the files of the folder on the configured branch, not its subfolders' {
         Get-RemoteFileNames $config 'backgrounds' | Should -Be '1.jpg', '2.png'
         Should -Invoke Invoke-WebRequest -ModuleName Remote -ParameterFilter {

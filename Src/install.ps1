@@ -102,10 +102,10 @@ function Read-PackageEntry([string]$Zip, [string]$Path) {
     finally { $archive.Dispose() }
 }
 
-function Find-EncryptedImage([string]$Zip, [string]$Folder) {
+function Find-EncryptedImage([string]$Zip, [string]$Folder, [bool]$Subfolders) {
     # The repository path of the first encrypted image in the folder, or $null.
     $path = ($Folder -replace '\\', '/').Trim('/')
-    $pattern = '^[^/\\]+[/\\]' + ([regex]::Escape($path) -replace '/', '[/\\]') + '[/\\]([^/\\]+\.(?:jpg|jpeg|png|bmp)\.enc)$'
+    $pattern = '^[^/\\]+[/\\]' + ([regex]::Escape($path) -replace '/', '[/\\]') + '[/\\]' + $(if ($Subfolders) { '((?:[^/\\]+[/\\])*' } else { '(' }) + '[^/\\]+\.(?:jpg|jpeg|png|bmp)\.enc)$'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
     try {
@@ -115,7 +115,7 @@ function Find-EncryptedImage([string]$Zip, [string]$Folder) {
     finally { $archive.Dispose() }
     if (-not $names) { return $null }
     $first = $names | Sort-Object | Select-Object -First 1
-    return "$path/$first"
+    return "$path/$($first -replace '\\', '/')"
 }
 
 function Import-PackageCrypto([string]$Zip) {
@@ -149,7 +149,7 @@ function Initialize-Installation {
     # If it cannot be checked, daily_run.ps1 asks for the key itself.
     $script:EncryptedImage = $null
     try {
-        $path = Find-EncryptedImage $Zip $Config.github.imageDir
+        $path = Find-EncryptedImage $Zip $Config.github.imageDir ($Config.github.includeSubfolders -eq $true)
         if ($path) {
             $image = Read-PackageEntry $Zip $path
             if ($image -and (Import-PackageCrypto $Zip)) { $script:EncryptedImage = $image }

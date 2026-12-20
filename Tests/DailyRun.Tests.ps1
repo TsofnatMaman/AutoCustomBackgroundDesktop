@@ -26,10 +26,10 @@ BeforeAll {
     }
 
     function New-ConfigJson([string]$Username = 'user', [string]$ImageDir = 'backgrounds',
-        [string]$Time = '00:30', [bool]$LockScreen = $false) {
+        [string]$Time = '00:30', [bool]$LockScreen = $false, [bool]$IncludeSubfolders = $false) {
         @{
             system    = @{ taskName = 'Test' }
-            github    = @{ username = $Username; repository = 'repo'; branch = 'main'; imageDir = $ImageDir }
+            github    = @{ username = $Username; repository = 'repo'; branch = 'main'; imageDir = $ImageDir; includeSubfolders = $IncludeSubfolders }
             wallpaper = @{ time = $Time; targets = @{ desktop = $true; lockScreen = $LockScreen } }
         } | ConvertTo-Json -Depth 3
     }
@@ -78,10 +78,11 @@ Describe 'daily_run.ps1' {
 
         Set-File "$appDir\Src\Modules\Remote.psm1" @'
 function Get-RawUrl($Config, [string]$File) { $File }
-function Get-RemoteFileNames($Config, [string]$Folder) {
+function Get-RemoteFileNames($Config, [string]$Folder, [switch]$Recurse) {
     $path = Join-Path $env:TEST_REMOTE $Folder
     if (-not (Test-Path -LiteralPath $path)) { throw "404: $Folder" }
-    return @(Get-ChildItem -LiteralPath $path -File | ForEach-Object Name)
+    $root = (Resolve-Path -LiteralPath $path).ProviderPath.TrimEnd('\') + '\'
+    return @(Get-ChildItem -LiteralPath $path -File -Recurse:$Recurse | ForEach-Object { $_.FullName.Substring($root.Length).Replace('\', '/') })
 }
 function Get-RemoteBytes([string]$Url, [long]$MaxBytes) {
     $path = Join-Path $env:TEST_REMOTE $Url
@@ -361,6 +362,31 @@ function Read-KeyFromUser([switch]$WrongKey) {
 
             Invoke-DailyRun | Should -Be 0
             Get-WallpaperColor | Should -Be $(if ($due -eq 'a b.png') { $green } else { $red })
+        }
+
+        It 'picks from the folder named in the config, and ignores the others' {
+            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -ImageDir 'backgrounds/summer')
+            Set-File "$env:TEST_REMOTE\backgrounds\summer\1.png" (New-ImageBytes $green)
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be $green
+        }
+
+        It 'ignores subfolders unless asked' {
+            Remove-Item "$env:TEST_REMOTE\backgrounds\*.png"
+            Set-File "$env:TEST_REMOTE\backgrounds\summer\1.png" (New-ImageBytes $green)
+
+            Invoke-DailyRun | Should -Be 1
+            Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeFalse
+        }
+
+        It 'includes the subfolders when asked' {
+            Remove-Item "$env:TEST_REMOTE\backgrounds\*.png"
+            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -IncludeSubfolders $true)
+            Set-File "$env:TEST_REMOTE\backgrounds\summer\deep\1.png" (New-ImageBytes $green)
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be $green
         }
 
         It 'fails when the folder has no image' {

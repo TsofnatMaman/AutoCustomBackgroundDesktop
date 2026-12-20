@@ -44,6 +44,8 @@ Describe 'Test-ImageName' {
         @{ Name = 'חוף הים 3.bmp' }
         @{ Name = 'a-b_c.d.png' }
         @{ Name = '3.bmp.enc' }
+        @{ Name = 'summer/1.jpg' }
+        @{ Name = 'חוף/a b/x.png.enc' }
     ) {
         Test-ImageName $Name | Should -BeTrue
     }
@@ -63,6 +65,14 @@ Describe 'Test-ImageName' {
         @{ Name = 'a?b.jpg' }
         @{ Name = 'a/b.jpg' }
         @{ Name = '..\b.jpg' }
+        @{ Name = '../x.jpg' }
+        @{ Name = 'a/../x.jpg' }
+        @{ Name = 'a//x.jpg' }
+        @{ Name = '/x.jpg' }
+        @{ Name = 'a./x.jpg' }
+        @{ Name = ' a/x.jpg' }
+        @{ Name = 'a/readme.md' }
+        @{ Name = 'a/' }
         @{ Name = '' }
     ) {
         Test-ImageName $Name | Should -BeFalse
@@ -78,6 +88,13 @@ Describe 'Select-DailyImage' {
         # Numbers as numbers (1, 2, 10), then the names regardless of case (A, b).
         $start = [array]::IndexOf($shown, '1.jpg')
         $shown[$start..($start + 4)] | Should -Be '1.jpg', '2.png', '10.jpg', 'A.jpg', 'b.png'
+    }
+
+    It 'orders pictures of subfolders by their path' {
+        $names = 'sub/10.jpg', 'sub/2.jpg', 'b.png', 'a.png'
+        $shown = 0..7 | ForEach-Object { Select-DailyImage $names ([datetime]'2026-04-10').AddDays($_) }
+        $start = [array]::IndexOf($shown, 'a.png')
+        $shown[$start..($start + 3)] | Should -Be 'a.png', 'b.png', 'sub/2.jpg', 'sub/10.jpg'
     }
 
     It 'shows the same image all day' {
@@ -126,6 +143,7 @@ Describe 'Test-Config' {
         @{ Change = 'the task name changed'; Edit = { param($c) $c.system.taskName = 'Other' } }
         @{ Change = 'the image folder leaves the app folder'; Edit = { param($c) $c.github.imageDir = '..\..\x' } }
         @{ Change = 'the branch contains ..'; Edit = { param($c) $c.github.branch = 'a/../b' } }
+        @{ Change = 'includeSubfolders is not true or false'; Edit = { param($c) $c.github | Add-Member includeSubfolders 'yes' } }
         @{ Change = 'the time is invalid'; Edit = { param($c) $c.wallpaper.time = 'noon' } }
     ) {
         $config = New-TestConfig

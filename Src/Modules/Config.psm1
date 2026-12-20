@@ -21,7 +21,14 @@ function Get-SafeImageDir([string]$ImageDir) {
 }
 
 function Test-ImageName([string]$Name) {
-    return $Name -match $ImageName
+    # A picture's path in the image folder: "name.jpg", or "folder/name.jpg" when the
+    # subfolders are included. Every part must be a plain name.
+    $parts = $Name -split '/'
+    for ($i = 0; $i -lt $parts.Count - 1; $i++) {
+        $folder = $parts[$i]
+        if ($folder -notmatch '^[\w\-. ]+$' -or $folder -ne $folder.Trim() -or $folder.EndsWith('.')) { return $false }
+    }
+    return $parts[-1] -match $ImageName
 }
 
 function Get-SortKey([string]$Name) {
@@ -56,6 +63,7 @@ function Test-Config($Config, $Installed) {
         $Config.system.taskName -eq $Installed.system.taskName -and
         $Config.github.branch -match '^[\w./-]+$' -and $Config.github.branch -notmatch '\.\.' -and
         (Get-SafeImageDir $Config.github.imageDir) -and
+        ($null -eq $Config.github.includeSubfolders -or $Config.github.includeSubfolders -is [bool]) -and
         ($Config.wallpaper.time -as [datetime])
     )
 }

@@ -9,7 +9,7 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
 ## Setting up
 
 1. Fork this repository and create a branch for the event (or use this one).
-2. Put the pictures in `backgrounds/`, with any names, as `jpg`, `jpeg`, `png` or `bmp` files (letters, digits, spaces, `-`, `_` and `.` in the name; Hebrew is fine). Other files are ignored. The order is the order of the names, with numbers compared as numbers: `1.jpg`, `2.png`, `10.jpg`, then `a.jpg`, `B.png`. To choose the order, start the names with numbers: `01-beach.jpg`, `02-city.jpg`.
+2. Put the pictures in a folder of the repository (`backgrounds/` by default; you can keep several folders, e.g. one per event, and choose one with `github.imageDir` in step 3), with any names, as `jpg`, `jpeg`, `png` or `bmp` files (letters, digits, spaces, `-`, `_` and `.` in the name; Hebrew is fine). Other files are ignored. The order is the order of the names, with numbers compared as numbers: `1.jpg`, `2.png`, `10.jpg`, then `a.jpg`, `B.png`. To choose the order, start the names with numbers: `01-beach.jpg`, `02-city.jpg`.
 3. Optionally edit `Src/config.json`:
 
    ```json
@@ -19,7 +19,8 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
        "username": "YourGitHubUser",
        "repository": "AutoCustomBackgroundDesktop",
        "branch": "main",
-       "imageDir": "backgrounds"
+       "imageDir": "backgrounds",
+       "includeSubfolders": false
      },
      "wallpaper": {
        "time": "00:30",
@@ -32,7 +33,8 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
    |---|---|
    | `system.taskName` | Name of the Windows scheduled task (the user's SID is appended). |
    | `github.*` | Where the app downloads updates from. Filled in automatically on push. |
-   | `github.imageDir` | The folder with the pictures, relative to the repository root. |
+   | `github.imageDir` | The folder the pictures are taken from, relative to the repository root. It can be any folder or subfolder, e.g. `backgrounds/summer`. Only this folder is used. |
+   | `github.includeSubfolders` | `true` to take the pictures of the subfolders too (`false` by default). They are ordered by their path, e.g. `a.jpg`, `summer/1.jpg`. |
    | `wallpaper.time` | The suggested daily update time (`HH:mm`). It also updates at every logon. |
    | `wallpaper.targets` | The suggested places: the desktop, the lock screen or both. |
 
