@@ -1,6 +1,6 @@
 # רקע ספירה לאחור ל-Windows
 
-> 🔁 **רוצים תמונה שמתחלפת בכל יום במקום ספירה לאחור?** יש [ענף `numbered-rotation`](https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/tree/numbered-rotation): תמונות בשמות `1.jpg`, `2.png`... מוצגות אחת ביום, לפי הסדר, וחוזרות להתחלה. ההסבר המלא ב-README של הענף.
+> 🔁 **רוצים תמונה שמתחלפת בכל יום במקום ספירה לאחור?** יש [ענף `inspirational-quotes-spotlight`](https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/tree/inspirational-quotes-spotlight): תמונות בשמות `1.jpg`, `2.png`... מוצגות אחת ביום, לפי הסדר, וחוזרות להתחלה. ההסבר המלא ב-README של הענף.
 
 1. לעשות Fork לריפוזיטורי.
 2. לפתוח ענף חדש.
