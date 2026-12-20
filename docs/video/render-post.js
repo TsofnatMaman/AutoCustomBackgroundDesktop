@@ -4,7 +4,7 @@
 // --page picks docs/video/<name>.html (default post-teaser; also tech-showcase, 1920x1080).
 // Needs playwright + ffmpeg. Deterministic: every frame is render(t), no real-time recording.
 const { chromium } = require('playwright');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
@@ -33,8 +33,12 @@ const FPS = 30;
   const out = path.resolve(args[0] || path.join(__dirname, '..', name + '.mp4'));
   const dur = await page.evaluate(() => window.DURATION);
   const total = Math.round(dur * FPS);
-  const ff = spawn('ffmpeg', ['-y', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-',
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', out],
+  // tech-showcase has a synthesized soundtrack (docs/video/make-audio.py, needs numpy)
+  let wav = null;
+  if (name === 'tech-showcase') { wav = path.join(require('os').tmpdir(), 'tech-showcase.wav'); execFileSync('python3', [path.join(__dirname, 'make-audio.py'), wav]); }
+  const ff = spawn('ffmpeg', ['-y', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-', ...(wav ? ['-i', wav] : []),
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+    ...(wav ? ['-c:a', 'aac', '-b:a', '192k', '-shortest'] : ['-an']), out],
     { stdio: ['pipe', 'inherit', 'inherit'] });
   for (let i = 0; i < total; i++) {
     await page.evaluate(t => window.render(t), i / FPS);
