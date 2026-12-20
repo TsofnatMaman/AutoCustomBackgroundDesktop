@@ -5,8 +5,9 @@
   "github": {
     "username": "TsofnatMaman",
     "repository": "AutoCustomBackgroundDesktop",
-    "branch": "numbered-rotation",
-    "imageDir": "backgrounds"
+    "branch": "claude/numbered-rotation",
+    "imageDir": "backgrounds",
+    "includeSubfolders": false
   },
   "wallpaper": {
     "time": "00:30",

@@ -7,6 +7,11 @@ Describe 'Get-RawUrl' {
         $config = '{ "github": { "username": "user", "repository": "repo", "branch": "feat/x" } }' | ConvertFrom-Json
         Get-RawUrl $config 'Src/config.json' | Should -Be 'https://raw.githubusercontent.com/user/repo/feat/x/Src/config.json'
     }
+
+    It 'escapes the parts of the path' {
+        $config = '{ "github": { "username": "user", "repository": "repo", "branch": "main" } }' | ConvertFrom-Json
+        Get-RawUrl $config 'backgrounds/a b.jpg' | Should -Be 'https://raw.githubusercontent.com/user/repo/main/backgrounds/a%20b.jpg'
+    }
 }
 
 Describe 'Get-RemoteBytes' {
@@ -35,6 +40,18 @@ Describe 'Get-RemoteFileNames' {
         $listing = '[{"name":"1.jpg","type":"file"},{"name":"2.png","type":"file"},{"name":"old","type":"dir"}]'
         Mock Invoke-WebRequest { [pscustomobject]@{ RawContentStream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($listing)) } } -ModuleName Remote
         $config = '{ "github": { "username": "user", "repository": "repo", "branch": "feat/x" } }' | ConvertFrom-Json
+    }
+
+    It 'also lists the subfolders with -Recurse, as paths relative to the folder' {
+        Mock Invoke-WebRequest {
+            $json = if ($Uri -like '*/contents/backgrounds/old?ref=*') { '[{"name":"3.png","type":"file"}]' }
+            elseif ($Uri -like '*/contents/backgrounds?ref=*') { '[{"name":"1.jpg","type":"file"},{"name":"old","type":"dir"}]' }
+            else { throw "Unexpected $Uri" }
+            [pscustomobject]@{ RawContentStream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($json)) }
+        } -ModuleName Remote
+
+        Get-RemoteFileNames $config 'backgrounds' -Recurse | Should -Be '1.jpg', 'old/3.png'
+        Get-RemoteFileNames $config 'backgrounds' | Should -Be '1.jpg'
     }
 
     It 'lists the files of the folder on the configured branch, not its subfolders' {

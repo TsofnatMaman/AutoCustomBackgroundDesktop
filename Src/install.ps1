@@ -1,5 +1,5 @@
-﻿# Installs the app for the current Windows user: downloads this repository into their
-# %APPDATA%\.wallpaper_rotation, registers a scheduled task that runs Src/daily_run.ps1
+﻿# Installs the app for the current Windows user: downloads this repository, keeps only its
+# Src folder in their %APPDATA%\.wallpaper_rotation, registers a scheduled task that runs Src/daily_run.ps1
 # daily and at logon, and runs it once.
 #
 # It needs no administrator rights: the files, the task and the wallpaper are all the
@@ -17,7 +17,7 @@ param(
 # Set by .github/workflows/auto-update-config.yml from the repository and branch.
 $githubUsername = 'TsofnatMaman'
 $githubRepoName = 'AutoCustomBackgroundDesktop'
-$githubBranchName = 'numbered-rotation'
+$githubBranchName = 'claude/numbered-rotation'
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -102,10 +102,10 @@ function Read-PackageEntry([string]$Zip, [string]$Path) {
     finally { $archive.Dispose() }
 }
 
-function Find-EncryptedImage([string]$Zip, [string]$Folder) {
-    # The repository path of the first numbered encrypted image in the folder, or $null.
+function Find-EncryptedImage([string]$Zip, [string]$Folder, [bool]$Subfolders) {
+    # The repository path of the first encrypted image in the folder, or $null.
     $path = ($Folder -replace '\\', '/').Trim('/')
-    $pattern = '^[^/\\]+[/\\]' + ([regex]::Escape($path) -replace '/', '[/\\]') + '[/\\](\d+\.(?:jpg|jpeg|png|bmp)\.enc)$'
+    $pattern = '^[^/\\]+[/\\]' + ([regex]::Escape($path) -replace '/', '[/\\]') + '[/\\]' + $(if ($Subfolders) { '((?:[^/\\]+[/\\])*' } else { '(' }) + '[^/\\]+\.(?:jpg|jpeg|png|bmp)\.enc)$'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
     try {
@@ -114,8 +114,8 @@ function Find-EncryptedImage([string]$Zip, [string]$Folder) {
     }
     finally { $archive.Dispose() }
     if (-not $names) { return $null }
-    $first = $names | Sort-Object { [int]($_ -replace '\D.*$') }, { $_ } | Select-Object -First 1
-    return "$path/$first"
+    $first = $names | Sort-Object | Select-Object -First 1
+    return "$path/$($first -replace '\\', '/')"
 }
 
 function Import-PackageCrypto([string]$Zip) {
@@ -144,12 +144,12 @@ function Initialize-Installation {
         Key        = $null
     }
 
-    # Encrypted images ("<number>.<ext>.enc") need the access key. It is asked for here,
+    # Encrypted images ("<name>.<ext>.enc") need the access key. It is asked for here,
     # and checked against the first one in the download, so that the first update has it.
     # If it cannot be checked, daily_run.ps1 asks for the key itself.
     $script:EncryptedImage = $null
     try {
-        $path = Find-EncryptedImage $Zip $Config.github.imageDir
+        $path = Find-EncryptedImage $Zip $Config.github.imageDir ($Config.github.includeSubfolders -eq $true)
         if ($path) {
             $image = Read-PackageEntry $Zip $path
             if ($image -and (Import-PackageCrypto $Zip)) { $script:EncryptedImage = $image }
@@ -159,16 +159,31 @@ function Initialize-Installation {
 }
 
 function Install-Files([string]$Zip, [string]$AppDir) {
+    # Only the program (the repository's Src folder), not the rest of the repository: the
+    # pictures are downloaded one at a time when they are needed.
     $staging = "$AppDir.new"
     try {
         Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+        New-Item -ItemType Directory -Force -Path $staging | Out-Null
+        $root = [IO.Path]::GetFullPath($staging) + [IO.Path]::DirectorySeparatorChar
         # Not Expand-Archive: it lives in a script module, which Windows refuses to load
         # where the execution policy blocks scripts (the default on Windows client), and
         # then the installer fails with "the module could not be loaded".
         Add-Type -AssemblyName System.IO.Compression.FileSystem
-        [IO.Compression.ZipFile]::ExtractToDirectory($Zip, $staging)
+        $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
+        try {
+            foreach ($entry in $archive.Entries) {
+                if ($entry.FullName -notmatch '^[^/\\]+[/\\](Src[/\\].+)$' -or -not $entry.Name) { continue }
+                $target = [IO.Path]::GetFullPath((Join-Path $staging $Matches[1]))
+                if (-not $target.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw "Unsafe path in the download: $($entry.FullName)" }
+                New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $true)
+            }
+        }
+        finally { $archive.Dispose() }
+        if (-not (Test-Path (Join-Path $staging 'Src\daily_run.ps1'))) { throw 'The download has no Src folder.' }
         if (Test-Path $AppDir) { Remove-Item -LiteralPath $AppDir -Recurse -Force }
-        Move-Item -LiteralPath (Get-ChildItem -LiteralPath $staging -Directory)[0].FullName -Destination $AppDir
+        Move-Item -LiteralPath $staging -Destination $AppDir
     }
     finally { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
 }
@@ -387,7 +402,7 @@ function Show-Done {
         Size = [Drawing.Size]::new(580, 200); SizeMode = 'Zoom'; BackColor = Get-Color Dark
         Padding = [Windows.Forms.Padding]::new(5)
     }
-    $wallpaper = Join-Path $AppDir 'cache\wallpaper.png'
+    $wallpaper = Join-Path $env:TEMP 'wallpaper_rotation_images\wallpaper.png'
     if (Test-Path $wallpaper) {
         $picture.Image = [Drawing.Image]::FromStream([IO.MemoryStream]::new([IO.File]::ReadAllBytes($wallpaper)))
     }

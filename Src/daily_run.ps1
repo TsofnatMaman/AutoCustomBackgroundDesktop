@@ -1,6 +1,8 @@
 # Runs every day and at logon (see install.ps1). Refreshes config.json from GitHub, picks
-# the day's image from the numbered files in the repository's image folder (1, 2, 3...,
-# one per day, round and round) and sets it as the wallpaper.
+# the day's image from the pictures of the repository's image folder (and, if asked, its
+# subfolders) in the order of their names, one per day and round again after the last,
+# downloads just that image and sets it as the wallpaper. The only picture kept on the
+# computer is today's, in %TEMP%.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -10,6 +12,7 @@ foreach ($module in 'Config', 'Remote', 'Crypto', 'KeyPrompt', 'Image', 'Wallpap
 
 $AppDir = Split-Path $PSScriptRoot
 $CacheDir = Join-Path $AppDir 'cache'
+$ImagesDir = Join-Path $env:TEMP 'wallpaper_rotation_images'
 $ConfigPath = Join-Path $PSScriptRoot 'config.json'
 $KeyPath = Join-Path $AppDir 'key.dat'
 $LogDir = Join-Path $AppDir 'logs'
@@ -91,69 +94,37 @@ function Get-RemoteImage([string]$Url) {
 
 function Get-ImagePath($Config) {
     # The repository path of today's image, e.g. "backgrounds/3.jpg". The folder is listed
-    # on GitHub, so added and deleted files count at once; if GitHub cannot be reached, the
-    # copy that came with the installation is listed instead.
+    # on GitHub, so added and deleted files count at once.
     $folder = Get-SafeImageDir $Config.github.imageDir
     if (-not $folder) { throw "Unsupported github.imageDir: $($Config.github.imageDir)" }
 
-    try { $names = Get-RemoteFileNames $Config $folder }
-    catch {
-        Write-Log "The image folder was not listed: $_"
-        $installed = Join-Path $AppDir $folder
-        $names = if (Test-Path -LiteralPath $installed) { @(Get-ChildItem -LiteralPath $installed -File | ForEach-Object Name) }
-    }
-    $name = Select-DailyImage $names (Get-Date)
-    if (-not $name) { throw "There are no numbered images (1.jpg, 2.png, ...) in $folder." }
+    $subfolders = $Config.github.includeSubfolders -eq $true
+    $name = Select-DailyImage (Get-RemoteFileNames $Config $folder -Recurse:$subfolders) (Get-Date)
+    if (-not $name) { throw "There are no images (jpg, jpeg, png or bmp) in $folder$(if ($subfolders) { ' or its subfolders' })." }
     Write-Log "Today's image: $folder/$name"
     return "$folder/$name"
 }
 
-function Get-BaseImage($Config) {
-    # Returns the path of today's image: a fresh download, else the last one, else the
-    # copy that came with the installation.
-    $imagePath = Get-ImagePath $Config
-
-    $lastDownload = Join-Path $CacheDir 'base-image'
-    $image = Get-RemoteImage (Get-RawUrl $Config $imagePath)
-    if ($null -ne $image) {
-        [IO.File]::WriteAllBytes($lastDownload, $image)
-        return $lastDownload
-    }
-    if (Test-Path $lastDownload) { return $lastDownload }
-    if ($imagePath.EndsWith('.enc', [StringComparison]::OrdinalIgnoreCase)) {
-        # The copy that came with the installation is encrypted too: open it with the key.
-        $installed = Join-Path $AppDir $imagePath
-        if ((Test-Path -LiteralPath $installed) -and (Test-Path $KeyPath)) {
-            try {
-                $image = Unprotect-WpeBytes ([IO.File]::ReadAllBytes($installed)) (Read-WpeKey $KeyPath)
-                if (Test-ImageBytes $image) {
-                    [IO.File]::WriteAllBytes($lastDownload, $image)
-                    return $lastDownload
-                }
-            }
-            catch { Write-Log "The stored key did not open the installed image: $_" }
-        }
-        throw "The encrypted image $imagePath could not be opened: it was not downloaded, or no key was given."
-    }
-    return Join-Path $AppDir $imagePath
-}
-
-New-Item -ItemType Directory -Force -Path $LogDir, $CacheDir | Out-Null
+New-Item -ItemType Directory -Force -Path $LogDir, $CacheDir, $ImagesDir | Out-Null
 Get-ChildItem $LogDir -Filter 'daily_run_*.log' | Sort-Object Name -Descending | Select-Object -Skip 30 | Remove-Item
 
 try {
     $config = Update-Config
-    $wallpaper = Join-Path $CacheDir 'wallpaper.png'
-    Export-WallpaperImage (Get-BaseImage $config) $wallpaper
+    # Today's image replaces the last one. If it cannot be downloaded, the last one stays.
+    $wallpaper = Join-Path $ImagesDir 'wallpaper.png'
+    try { $image = Get-RemoteImage (Get-RawUrl $config (Get-ImagePath $config)) }
+    catch { Write-Log "Today's image was not found: $_"; $image = $null }
+    if ($null -ne $image) { Export-WallpaperImage $image $wallpaper }
+    elseif (-not (Test-Path -LiteralPath $wallpaper)) { throw 'No image could be downloaded, and there is no earlier one.' }
 
     $targets = Get-Targets $config
     if ($targets.desktop -ne $false) {
         # A copy with a new name each time: for a path it already shows, Windows can keep
         # the old picture on the desktop although the file changed.
-        $desktopFile = Join-Path $CacheDir ('desktop-{0:yyyyMMddHHmmss}.png' -f (Get-Date))
+        $desktopFile = Join-Path $ImagesDir ('desktop-{0:yyyyMMddHHmmss}.png' -f (Get-Date))
         Copy-Item -LiteralPath $wallpaper -Destination $desktopFile
         Set-DesktopWallpaper $desktopFile
-        Get-ChildItem -LiteralPath $CacheDir -Filter 'desktop-*.png' | Where-Object FullName -NE $desktopFile |
+        Get-ChildItem -LiteralPath $ImagesDir -Filter 'desktop-*.png' | Where-Object FullName -NE $desktopFile |
             Remove-Item -Force -ErrorAction SilentlyContinue
         Write-Log 'Desktop wallpaper set.'
     }

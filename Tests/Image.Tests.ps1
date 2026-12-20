@@ -28,19 +28,17 @@ Describe 'Export-WallpaperImage' {
         $output = Join-Path $TestDrive 'wallpaper.png'
         New-TestImage $base ([Drawing.Imaging.ImageFormat]::$Name)
 
-        Export-WallpaperImage $base $output
+        Export-WallpaperImage ([IO.File]::ReadAllBytes($base)) $output
 
         $bytes = [IO.File]::ReadAllBytes($output)
         [BitConverter]::ToString($bytes, 0, 4) | Should -Be '89-50-4E-47'
     }
 
-    It 'fails without touching the output when the base is not an image' {
-        $base = Join-Path $TestDrive 'broken.jpg'
+    It 'fails without touching the output when the bytes are not an image' {
         $output = Join-Path $TestDrive 'kept.png'
-        Set-Content $base 'not an image'
         Set-Content $output 'old'
 
-        { Export-WallpaperImage $base $output } | Should -Throw
+        { Export-WallpaperImage ([Text.Encoding]::UTF8.GetBytes('not an image')) $output } | Should -Throw
         Get-Content $output | Should -Be 'old'
     }
 }

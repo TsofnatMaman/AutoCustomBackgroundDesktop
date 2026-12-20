@@ -1,6 +1,9 @@
 # Reading and checking config.json, and choosing the day's image.
 
-$ImageName = '^(?<number>\d{1,9})\.(?:jpg|jpeg|png|bmp)(?<encrypted>\.enc)?$'
+# A picture: a plain file name (letters, digits, "-", "." and spaces, so nothing that could
+# leave the folder or change the download URL) ending in jpg, jpeg, png or bmp, and
+# optionally ".enc" for an encrypted one.
+$ImageName = '^(?=[\w\-. ]+$)[\w\-].*?\.(?:jpg|jpeg|png|bmp)(?:\.enc)?$'
 
 function Get-SafeImageDir([string]$ImageDir) {
     # Returns github.imageDir as a clean relative folder ("backgrounds"), or $null when it
@@ -17,21 +20,34 @@ function Get-SafeImageDir([string]$ImageDir) {
     return $path
 }
 
-function Get-ImageNumber([string]$Name) {
-    # The number a file is named by ("7.jpg" and "7.png.enc" are 7), or $null when the
-    # name is not "<number>.<jpg|jpeg|png|bmp>", optionally followed by ".enc".
-    if ($Name -match $ImageName) { return [int]$Matches.number }
-    return $null
+function Test-ImageName([string]$Name) {
+    # A picture's path in the image folder: "name.jpg", or "folder/name.jpg" when the
+    # subfolders are included. Every part must be a plain name.
+    $parts = $Name -split '/'
+    for ($i = 0; $i -lt $parts.Count - 1; $i++) {
+        $folder = $parts[$i]
+        if ($folder -notmatch '^[\w\-. ]+$' -or $folder -ne $folder.Trim() -or $folder.EndsWith('.')) { return $false }
+    }
+    return $parts[-1] -match $ImageName
+}
+
+function Get-SortKey([string]$Name) {
+    # Natural order: numbers compare as numbers ("2" before "10"), the rest ignores case.
+    # A plain file comes before the ".enc" one of the same name.
+    $text = $Name -replace '\.enc$', ''
+    $padded = [regex]::Replace($text.ToLowerInvariant(), '\d+', { param($digits) $digits.Value.PadLeft(40, '0') })
+    return $padded + [char]1 + ($Name.Length - $text.Length) + [char]1 + $Name
 }
 
 function Select-DailyImage([string[]]$Names, [datetime]$Date) {
-    # Returns the file of the day: the numbered files in order, one per day, going round
-    # again after the last one. It depends only on the date and the files that exist, so
-    # every computer shows the same image, and adding or deleting files needs no bookkeeping.
-    # When two files share a number, the plain one comes before the ".enc" one.
-    $images = @($Names | Where-Object { $null -ne (Get-ImageNumber $_) } |
-        Sort-Object { Get-ImageNumber $_ }, { $_.EndsWith('.enc', [StringComparison]::OrdinalIgnoreCase) }, { $_ })
+    # Returns the file of the day: the pictures in natural order of their names, one per
+    # day, going round again after the last one. It depends only on the date and the files
+    # that exist, so every computer shows the same image, and adding or deleting files
+    # needs no bookkeeping.
+    $images = [string[]]@($Names | Where-Object { Test-ImageName $_ })
     if (-not $images) { return $null }
+    $keys = [string[]]@($images | ForEach-Object { Get-SortKey $_ })
+    [Array]::Sort($keys, $images, [StringComparer]::Ordinal)
     $day = [int][math]::Floor(($Date.Date - [datetime]'2000-01-01').TotalDays)
     return $images[$day % $images.Count]
 }
@@ -47,8 +63,9 @@ function Test-Config($Config, $Installed) {
         $Config.system.taskName -eq $Installed.system.taskName -and
         $Config.github.branch -match '^[\w./-]+$' -and $Config.github.branch -notmatch '\.\.' -and
         (Get-SafeImageDir $Config.github.imageDir) -and
+        ($null -eq $Config.github.includeSubfolders -or $Config.github.includeSubfolders -is [bool]) -and
         ($Config.wallpaper.time -as [datetime])
     )
 }
 
-Export-ModuleMember -Function Get-SafeImageDir, Get-ImageNumber, Select-DailyImage, Test-Config
+Export-ModuleMember -Function Get-SafeImageDir, Test-ImageName, Select-DailyImage, Test-Config
