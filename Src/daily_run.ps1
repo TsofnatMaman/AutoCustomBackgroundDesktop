@@ -1,6 +1,6 @@
 # Runs every day and at logon (see install.ps1). Refreshes config.json from GitHub, picks
-# the day's image from the numbered files in the repository's image folder (1, 2, 3...,
-# one per day, round and round), downloads just that image and sets it as the wallpaper.
+# the day's image from the pictures in the repository's image folder (in the order of their
+# names, one per day, round and round), downloads just that image and sets it as the wallpaper.
 # The only picture kept on the computer is today's, in %TEMP%.
 
 $ErrorActionPreference = 'Stop'
@@ -98,7 +98,7 @@ function Get-ImagePath($Config) {
     if (-not $folder) { throw "Unsupported github.imageDir: $($Config.github.imageDir)" }
 
     $name = Select-DailyImage (Get-RemoteFileNames $Config $folder) (Get-Date)
-    if (-not $name) { throw "There are no numbered images (1.jpg, 2.png, ...) in $folder." }
+    if (-not $name) { throw "There are no images (jpg, jpeg, png or bmp) in $folder." }
     Write-Log "Today's image: $folder/$name"
     return "$folder/$name"
 }

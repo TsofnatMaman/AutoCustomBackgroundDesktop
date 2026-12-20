@@ -1,13 +1,18 @@
 # Downloads from the GitHub repository the app was installed from.
 
+function Get-EscapedPath([string]$Path) {
+    # A repository path as a URL path: each part is escaped (spaces, Hebrew...).
+    return ($Path -split '/' | ForEach-Object { [uri]::EscapeDataString($_) }) -join '/'
+}
+
 function Get-RawUrl($Config, [string]$File) {
     $github = $Config.github
-    return "https://raw.githubusercontent.com/$($github.username)/$($github.repository)/$($github.branch)/$File"
+    return "https://raw.githubusercontent.com/$($github.username)/$($github.repository)/$($github.branch)/$(Get-EscapedPath $File)"
 }
 
 function Get-ListingUrl($Config, [string]$Folder) {
     $github = $Config.github
-    return "https://api.github.com/repos/$($github.username)/$($github.repository)/contents/$($Folder)?ref=$([uri]::EscapeDataString($github.branch))"
+    return "https://api.github.com/repos/$($github.username)/$($github.repository)/contents/$(Get-EscapedPath $Folder)?ref=$([uri]::EscapeDataString($github.branch))"
 }
 
 function Get-RemoteBytes([string]$Url, [long]$MaxBytes) {

@@ -2,14 +2,14 @@
 
 🌐 Landing page and video tutorial: <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/>
 
-Every day, the Windows desktop (and, if you want, the lock screen) shows the next picture from your fork of this repository, in order, and starts again from the first one after the last. Pictures are named by numbers; add or delete files on GitHub and every installed computer follows on its next run.
+Every day, the Windows desktop (and, if you want, the lock screen) shows the next picture from your fork of this repository, in the order of their names, and starts again from the first one after the last. Add or delete files on GitHub and every installed computer follows on its next run.
 
-> This is the **numbered-rotation** branch. Fork from here for a wallpaper that changes picture each day. For one picture with a countdown to a date, use `main`.
+> This is the **numbered-rotation** branch (pictures are shown in the order of their names). Fork from here for a wallpaper that changes picture each day. For one picture with a countdown to a date, use `main`.
 
 ## Setting up
 
 1. Fork this repository and create a branch for the event (or use this one).
-2. Put the pictures in `backgrounds/`, named by a number and the extension: `1.jpg`, `2.png`, `3.jpeg`, `10.bmp`... (`jpg`, `jpeg`, `png` or `bmp`). Other names are ignored.
+2. Put the pictures in `backgrounds/`, with any names, as `jpg`, `jpeg`, `png` or `bmp` files (letters, digits, spaces, `-`, `_` and `.` in the name; Hebrew is fine). Other files are ignored. The order is the order of the names, with numbers compared as numbers: `1.jpg`, `2.png`, `10.jpg`, then `a.jpg`, `B.png`. To choose the order, start the names with numbers: `01-beach.jpg`, `02-city.jpg`.
 3. Optionally edit `Src/config.json`:
 
    ```json
@@ -32,7 +32,7 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
    |---|---|
    | `system.taskName` | Name of the Windows scheduled task (the user's SID is appended). |
    | `github.*` | Where the app downloads updates from. Filled in automatically on push. |
-   | `github.imageDir` | The folder with the numbered pictures, relative to the repository root. |
+   | `github.imageDir` | The folder with the pictures, relative to the repository root. |
    | `wallpaper.time` | The suggested daily update time (`HH:mm`). It also updates at every logon. |
    | `wallpaper.targets` | The suggested places: the desktop, the lock screen or both. |
 
@@ -43,7 +43,7 @@ The installer is a short wizard: it lets the user change the daily time and choo
 
 ## Which picture is shown
 
-The numbered files are sorted by number (`2` before `10`), and the picture of a day is the one at position *days since 2000-01-01 modulo the number of pictures*. So:
+The pictures are sorted by name in natural order (`2` before `10`, case ignored), and the picture of a day is the one at position *days since 2000-01-01 modulo the number of pictures*. So:
 
 - every computer shows the same picture on the same day, and it stays the same all day;
 - after the last picture it goes back to the first;
@@ -56,7 +56,7 @@ The repository can stay public while the pictures are readable only with an acce
 
 1. Open <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/#encrypt>, click **Generate** and save the key. Never commit it.
 2. Drop your pictures on the page and download the `.enc` files. Nothing leaves your computer.
-3. Upload the `.enc` files to `backgrounds/` instead of the pictures. Name each file by its number, `.enc` included (`1.jpg.enc`, `2.png.enc`): a file ending in `.enc` is opened with the key, any other file is a plain picture. Encrypted and plain pictures can be mixed.
+3. Upload the `.enc` files to `backgrounds/` instead of the pictures. Keep each file's name and add `.enc` (`1.jpg.enc`, `beach.png.enc`), so the order does not change: a file ending in `.enc` is opened with the key, any other file is a plain picture. Encrypted and plain pictures can be mixed.
 4. Send the key privately to whoever installs.
 
 During installation, and whenever the key stops working (new key, or pictures encrypted only later), a small window asks for the key, at most once every 20 hours. A key is kept only if it opens the picture, encrypted with Windows DPAPI for that Windows user.

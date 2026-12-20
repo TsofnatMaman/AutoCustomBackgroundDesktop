@@ -103,9 +103,9 @@ function Read-PackageEntry([string]$Zip, [string]$Path) {
 }
 
 function Find-EncryptedImage([string]$Zip, [string]$Folder) {
-    # The repository path of the first numbered encrypted image in the folder, or $null.
+    # The repository path of the first encrypted image in the folder, or $null.
     $path = ($Folder -replace '\\', '/').Trim('/')
-    $pattern = '^[^/\\]+[/\\]' + ([regex]::Escape($path) -replace '/', '[/\\]') + '[/\\](\d+\.(?:jpg|jpeg|png|bmp)\.enc)$'
+    $pattern = '^[^/\\]+[/\\]' + ([regex]::Escape($path) -replace '/', '[/\\]') + '[/\\]([^/\\]+\.(?:jpg|jpeg|png|bmp)\.enc)$'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
     try {
@@ -114,7 +114,7 @@ function Find-EncryptedImage([string]$Zip, [string]$Folder) {
     }
     finally { $archive.Dispose() }
     if (-not $names) { return $null }
-    $first = $names | Sort-Object { [int]($_ -replace '\D.*$') }, { $_ } | Select-Object -First 1
+    $first = $names | Sort-Object | Select-Object -First 1
     return "$path/$first"
 }
 
@@ -144,7 +144,7 @@ function Initialize-Installation {
         Key        = $null
     }
 
-    # Encrypted images ("<number>.<ext>.enc") need the access key. It is asked for here,
+    # Encrypted images ("<name>.<ext>.enc") need the access key. It is asked for here,
     # and checked against the first one in the download, so that the first update has it.
     # If it cannot be checked, daily_run.ps1 asks for the key itself.
     $script:EncryptedImage = $null

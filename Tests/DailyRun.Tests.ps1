@@ -328,7 +328,7 @@ function Read-KeyFromUser([switch]$WrongKey) {
             Set-File "$env:TEST_REMOTE\backgrounds\readme.txt" 'not an image'
         }
 
-        It 'shows the numbered image that is due today' {
+        It 'shows the image that is due today' {
             $due = Select-DailyImage @('1.png', '2.png', '3.png') (Get-Date)
 
             Invoke-DailyRun | Should -Be 0
@@ -353,7 +353,17 @@ function Read-KeyFromUser([switch]$WrongKey) {
             Get-WallpaperColor | Should -Be $(if ($due -eq '1.png') { $red } else { $blue })
         }
 
-        It 'fails when the folder has no numbered image' {
+        It 'shows pictures with any name, spaces and Hebrew included' {
+            Remove-Item "$env:TEST_REMOTE\backgrounds\*.png"
+            Set-File "$env:TEST_REMOTE\backgrounds\חוף ים.png" (New-ImageBytes $red)
+            Set-File "$env:TEST_REMOTE\backgrounds\a b.png" (New-ImageBytes $green)
+            $due = Select-DailyImage @('חוף ים.png', 'a b.png') (Get-Date)
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be $(if ($due -eq 'a b.png') { $green } else { $red })
+        }
+
+        It 'fails when the folder has no image' {
             Remove-Item "$env:TEST_REMOTE\backgrounds\*.png"
 
             Invoke-DailyRun | Should -Be 1

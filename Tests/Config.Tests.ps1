@@ -36,45 +36,58 @@ Describe 'Get-SafeImageDir' {
     }
 }
 
-Describe 'Get-ImageNumber' {
-    It 'reads the number of <Name>' -TestCases @(
-        @{ Name = '1.jpg'; Expected = 1 }
-        @{ Name = '12.PNG'; Expected = 12 }
-        @{ Name = '007.jpeg'; Expected = 7 }
-        @{ Name = '3.bmp.enc'; Expected = 3 }
+Describe 'Test-ImageName' {
+    It 'accepts <Name>' -TestCases @(
+        @{ Name = '1.jpg' }
+        @{ Name = '12.PNG' }
+        @{ Name = 'photo.jpeg' }
+        @{ Name = 'חוף הים 3.bmp' }
+        @{ Name = 'a-b_c.d.png' }
+        @{ Name = '3.bmp.enc' }
     ) {
-        Get-ImageNumber $Name | Should -Be $Expected
+        Test-ImageName $Name | Should -BeTrue
     }
 
-    It 'ignores <Name>' -TestCases @(
-        @{ Name = 'photo.jpg' }
-        @{ Name = '1a.jpg' }
+    It 'rejects <Name>' -TestCases @(
+        @{ Name = 'readme.md' }
         @{ Name = '1.gif' }
         @{ Name = '1.enc' }
         @{ Name = '1.jpg.enc.enc' }
         @{ Name = '1.ps1' }
-        @{ Name = '-1.jpg' }
         @{ Name = '1.jpg.txt' }
-        @{ Name = '1234567890.jpg' }
+        @{ Name = '.jpg' }
+        @{ Name = '.hidden.jpg' }
+        @{ Name = ' 1.jpg' }
+        @{ Name = 'a#b.jpg' }
+        @{ Name = 'a%2e.jpg' }
+        @{ Name = 'a?b.jpg' }
+        @{ Name = 'a/b.jpg' }
+        @{ Name = '..\b.jpg' }
+        @{ Name = '' }
     ) {
-        Get-ImageNumber $Name | Should -BeNullOrEmpty
+        Test-ImageName $Name | Should -BeFalse
     }
 }
 
 Describe 'Select-DailyImage' {
-    It 'shows one image a day, in numeric order, and goes round' {
-        $names = '10.jpg', '2.png', '1.jpg'
+    It 'shows one image a day, in natural order of the names, and goes round' {
+        $names = 'b.png', '10.jpg', '2.png', 'A.jpg', '1.jpg'
         $first = [datetime]'2026-04-10'
-        $shown = 0..5 | ForEach-Object { Select-DailyImage $names $first.AddDays($_) }
-        $shown[3..5] | Should -Be $shown[0..2]
-        # Numeric, not alphabetic: 1, 2, 10.
+        $shown = 0..9 | ForEach-Object { Select-DailyImage $names $first.AddDays($_) }
+        $shown[5..9] | Should -Be $shown[0..4]
+        # Numbers as numbers (1, 2, 10), then the names regardless of case (A, b).
         $start = [array]::IndexOf($shown, '1.jpg')
-        $shown[$start..($start + 2)] | Should -Be '1.jpg', '2.png', '10.jpg'
+        $shown[$start..($start + 4)] | Should -Be '1.jpg', '2.png', '10.jpg', 'A.jpg', 'b.png'
     }
 
     It 'shows the same image all day' {
         Select-DailyImage '1.jpg', '2.jpg', '3.jpg' ([datetime]'2026-04-10T00:01:00') |
             Should -Be (Select-DailyImage '1.jpg', '2.jpg', '3.jpg' ([datetime]'2026-04-10T23:59:00'))
+    }
+
+    It 'does not depend on the order the files are listed in' {
+        $day = [datetime]'2026-04-10'
+        Select-DailyImage 'c.jpg', 'a.jpg', 'b.jpg' $day | Should -Be (Select-DailyImage 'a.jpg', 'b.jpg', 'c.jpg' $day)
     }
 
     It 'follows the files that exist after one is added or deleted' {
@@ -87,16 +100,16 @@ Describe 'Select-DailyImage' {
         Select-DailyImage $rest $day | Should -BeIn $rest
     }
 
-    It 'skips names that are not numbered images' {
-        Select-DailyImage 'readme.md', 'photo.jpg', '5.png' ([datetime]'2026-04-10') | Should -Be '5.png'
+    It 'skips names that are not images' {
+        Select-DailyImage 'readme.md', 'notes.txt', 'a.jpg.bak', '5.png' ([datetime]'2026-04-10') | Should -Be '5.png'
     }
 
-    It 'prefers the plain file when a number has both' {
+    It 'puts a plain file before the ".enc" one of the same name' {
         Select-DailyImage '4.jpg.enc', '4.jpg' ([datetime]'2000-01-01') | Should -Be '4.jpg'
     }
 
-    It 'returns nothing without numbered images' {
-        Select-DailyImage 'a.jpg', 'b.png' ([datetime]'2026-04-10') | Should -BeNullOrEmpty
+    It 'returns nothing without images' {
+        Select-DailyImage 'a.txt', 'b.md' ([datetime]'2026-04-10') | Should -BeNullOrEmpty
         Select-DailyImage @() ([datetime]'2026-04-10') | Should -BeNullOrEmpty
     }
 }
