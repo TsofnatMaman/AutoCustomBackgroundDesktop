@@ -74,7 +74,7 @@
   #wizbody{padding:30px 40px;direction:rtl}
   #prev{width:430px;height:242px;border-radius:12px;overflow:hidden;position:relative;box-shadow:0 14px 34px rgba(8,25,63,.35)}
   .wallimg{background-size:cover;background-position:center}
-  #prevtxt{position:absolute;left:0;right:0;top:26px;text-align:center;font-size:44px;font-weight:800;color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.6)}
+  #prevtxt{position:absolute;left:50%;top:50%;padding:7px;background:rgba(0,0,0,.47);font-family:"David","Liberation Serif","FreeSerif",serif;font-size:21.5px;line-height:1.25;font-weight:700;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.59);direction:ltr;white-space:nowrap;transform:translate(-50%,-50%)}
   .wcol{display:flex;gap:34px}
   .lbl{font-size:20px;color:#5b6a99;margin-bottom:6px}
   .bigdate{font-size:50px;font-weight:800;color:#0b2a6b;margin-bottom:20px}
@@ -109,7 +109,7 @@
   #lid{position:absolute;left:0;top:0;width:1100px;height:640px;border-radius:26px 26px 10px 10px;padding:20px;background:linear-gradient(#2a3042,#10131f);box-shadow:0 40px 90px rgba(0,0,0,.6),0 0 0 2px #475072 inset}
   #screen{position:relative;width:1060px;height:600px;border-radius:8px;overflow:hidden;background:#000}
   #wall{position:absolute;inset:0}
-  #wtext{position:absolute;left:0;right:0;top:64px;text-align:center;font-size:104px;font-weight:800;color:#fff;text-shadow:0 4px 0 rgba(0,0,0,.3),0 8px 36px rgba(0,0,0,.7);white-space:nowrap}
+  #wtext{position:absolute;left:50%;top:50%;padding:17px 17px;background:rgba(0,0,0,.47);font-family:"David","Frank Ruhl Libre","Liberation Serif","FreeSerif",serif;font-size:53px;line-height:1.25;font-weight:700;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.59);direction:ltr;white-space:nowrap;transform:translate(-50%,-50%)}
   #taskbar{position:absolute;left:0;right:0;bottom:0;height:52px;background:rgba(14,19,38,.78);display:flex;align-items:center;justify-content:center;gap:14px}
   .tb{width:24px;height:24px;border-radius:7px;background:rgba(255,255,255,.22)}
   .winlogo{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:24px;height:24px}
@@ -182,7 +182,7 @@
       <div id="wizbody">
         <div class="wcol">
           <div>
-            <div id="prev" class="wallimg"><div id="prevtxt" class="he">עוד 12 ימים</div><div class="wallimg" style="position:absolute;inset:0;z-index:-1"></div></div>
+            <div id="prev" class="wallimg"><div class="wallimg" style="position:absolute;inset:0"></div><div id="prevtxt">...עוד 12 ימים</div></div>
             <div style="height:20px"></div>
             <div class="lbl">תצוגה מקדימה של הטקסט על הרקע</div>
           </div>
@@ -225,8 +225,8 @@
 
     <div id="mon" class="abs">
       <div id="lid"><div id="screen">
-        <div id="wall" class="wallimg"></div>
-        <div id="wtext" class="he"></div>
+        <div id="wall" class="wallimg"></div><div id="wall2" class="wallimg" style="position:absolute;inset:0"></div>
+        <div id="wtext"></div>
         <div id="taskbar"><div class="tb"></div><div class="winlogo"><i></i><i></i><i></i><i></i></div><div class="tb"></div><div class="tb"></div><div class="tb"></div></div>
         <div id="clock" class="mono"></div>
         <div id="glare"></div>
@@ -257,52 +257,82 @@ const easeOut = x => 1 - Math.pow(1 - x, 3);
 const easeBack = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3*Math.pow(x-1,3) + c1*Math.pow(x-1,2); };
 function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-/* ============ generated wallpaper: dusk mountains over a lake ============ */
-function genWall(){
+/* ============ generated wallpapers (5 variants) ============ */
+const W_PRESETS = [
+  { // 0 dusk over a lake
+    sky: [[0,'#070a26'],[.38,'#231a5c'],[.66,'#a63a86'],[.88,'#ff7b6a'],[1,'#ffc27a']], stars: 260, seed: 2026,
+    sun: { x: .64, r: 58, disc: '#fff3d6', glow: ['rgba(255,214,150,.95)', 'rgba(255,150,110,.55)', 'rgba(255,120,120,0)'] },
+    layers: [['#6b3f8f','#b0507f'],['#47296f','#7e3f7a'],['#2a1b55','#4a2a6a'],['#120d2e','#1d1240']], haze: '255,170,140', glint: '#ffd9a8' },
+  { // 1 aurora over snowy night
+    sky: [[0,'#02061a'],[.4,'#071a40'],[.75,'#0c4252'],[1,'#1b6b66']], stars: 420, seed: 11, aurora: true,
+    layers: [['#27507a','#4b7ea0'],['#14355c','#1f4d70'],['#0a1f3a','#0e2c48'],['#040c1c','#061428']], haze: '120,220,200', glint: '#a8ffe0' },
+  { // 2 moonlit night
+    sky: [[0,'#050816'],[.4,'#0c1a3f'],[.75,'#1d3a74'],[1,'#4a78b4']], stars: 380, seed: 33,
+    sun: { x: .3, y: .26, r: 74, disc: '#f4f7ff', glow: ['rgba(190,215,255,.9)', 'rgba(110,150,230,.35)', 'rgba(80,120,220,0)'] },
+    layers: [['#1c3a66','#3a68a0'],['#12294d','#1d4474'],['#0a1a36','#0e2a4e'],['#040b1c','#07142c']], haze: '150,190,255', glint: '#cfe0ff' },
+  { // 3 golden dawn
+    sky: [[0,'#34528f'],[.35,'#8b7fc0'],[.7,'#f3a5a0'],[1,'#ffe3a6']], stars: 40, seed: 77,
+    sun: { x: .36, r: 92, disc: '#fffbe6', glow: ['rgba(255,240,190,1)', 'rgba(255,190,130,.6)', 'rgba(255,160,120,0)'] },
+    layers: [['#c27a98','#eab0a4'],['#9b5a86','#cf8a98'],['#6e4577','#9c6482'],['#42305e','#5a4068']], haze: '255,215,170', glint: '#fff0c8' },
+  { // 4 default blue bloom (after uninstall)
+    bloom: true, seed: 5 },
+];
+function genWall(P){
   const W = 1600, H = 900, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d'), r = rng(2026), hz = H*.74;
-  const sky = g.createLinearGradient(0, 0, 0, hz);
-  sky.addColorStop(0, '#070a26'); sky.addColorStop(.38, '#231a5c'); sky.addColorStop(.66, '#a63a86'); sky.addColorStop(.88, '#ff7b6a'); sky.addColorStop(1, '#ffc27a');
+  const g = c.getContext('2d'), r = rng(P.seed);
+  if (P.bloom){
+    g.fillStyle = '#06235e'; g.fillRect(0, 0, W, H);
+    const blobs = [[.5,.5,700,'#1f7bff'],[.38,.62,520,'#7a4dff'],[.62,.42,520,'#00c4ff'],[.5,.5,300,'#bfe6ff']];
+    g.globalCompositeOperation = 'screen';
+    for (const [x, y, rad, col] of blobs){ const q = g.createRadialGradient(W*x, H*y, 0, W*x, H*y, rad); q.addColorStop(0, col + 'cc'); q.addColorStop(1, col + '00'); g.fillStyle = q; g.fillRect(0, 0, W, H); }
+    return c.toDataURL('image/jpeg', .92);
+  }
+  const hz = H*.74;
+  const sky = g.createLinearGradient(0, 0, 0, hz); P.sky.forEach(([o, col]) => sky.addColorStop(o, col));
   g.fillStyle = sky; g.fillRect(0, 0, W, hz);
-  for (let i = 0; i < 260; i++){ const y = r()*hz*.62; g.globalAlpha = (1 - y/(hz*.62))*(.25 + r()*.75); g.fillStyle = '#fff'; g.beginPath(); g.arc(r()*W, y, .5 + r()*1.5, 0, 6.3); g.fill(); }
+  for (let i = 0; i < P.stars; i++){ const y = r()*hz*.62; g.globalAlpha = (1 - y/(hz*.62))*(.25 + r()*.75); g.fillStyle = '#fff'; g.beginPath(); g.arc(r()*W, y, .5 + r()*1.5, 0, 6.3); g.fill(); }
   g.globalAlpha = 1;
-  const sx = W*.64, sy = hz - 34;
-  let gl = g.createRadialGradient(sx, sy, 0, sx, sy, 520); gl.addColorStop(0, 'rgba(255,214,150,.95)'); gl.addColorStop(.18, 'rgba(255,150,110,.55)'); gl.addColorStop(1, 'rgba(255,120,120,0)');
-  g.fillStyle = gl; g.fillRect(0, 0, W, hz);
-  g.fillStyle = '#fff3d6'; g.beginPath(); g.arc(sx, sy, 58, 0, 6.3); g.fill();
-  const layers = [
-    { base: hz - 250, amp: 190, col: ['#6b3f8f', '#b0507f'], fr: [.004, .0095, .021], a: .85 },
-    { base: hz - 170, amp: 170, col: ['#47296f', '#7e3f7a'], fr: [.0052, .012, .026], a: .92 },
-    { base: hz - 90,  amp: 140, col: ['#2a1b55', '#4a2a6a'], fr: [.0062, .0145, .031], a: 1 },
-    { base: hz - 20,  amp: 110, col: ['#120d2e', '#1d1240'], fr: [.0075, .017, .037], a: 1 },
-  ];
-  layers.forEach((L, k) => {
+  if (P.aurora){
+    g.save(); g.globalCompositeOperation = 'screen'; g.filter = 'blur(14px)';
+    [['#2dffb0', 0, 1], ['#7a5cff', 140, .7], ['#2dd4ff', -120, .6]].forEach(([col, off, a], k) => {
+      const ph = r()*6.3; g.globalAlpha = .5*a; const gr = g.createLinearGradient(0, 80, 0, 460); gr.addColorStop(0, col + '00'); gr.addColorStop(.35, col); gr.addColorStop(1, col + '00');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(0, 460);
+      for (let x = 0; x <= W; x += 10){ g.lineTo(x, 220 + off*.5 + Math.sin(x*.004 + ph)*70 + Math.sin(x*.011 + ph*2)*30); }
+      g.lineTo(W, 520); for (let x = W; x >= 0; x -= 10){ g.lineTo(x, 470 + off*.4 + Math.sin(x*.005 + ph + 1)*60); } g.closePath(); g.fill();
+    });
+    g.restore(); g.globalAlpha = 1;
+  }
+  const S = P.sun, sx = S ? W*S.x : W*.6, sy = S ? (S.y ? H*S.y : hz - 34) : hz;
+  if (S){
+    const gl = g.createRadialGradient(sx, sy, 0, sx, sy, 520); gl.addColorStop(0, S.glow[0]); gl.addColorStop(.18, S.glow[1]); gl.addColorStop(1, S.glow[2]);
+    g.fillStyle = gl; g.fillRect(0, 0, W, hz);
+    g.fillStyle = S.disc; g.beginPath(); g.arc(sx, sy, S.r, 0, 6.3); g.fill();
+  }
+  P.layers.forEach((col, k) => {
+    const base = hz - [250, 170, 90, 20][k], amp = [190, 170, 140, 110][k], fr = [[.004,.0095,.021],[.0052,.012,.026],[.0062,.0145,.031],[.0075,.017,.037]][k];
     const ph = [r()*6.3, r()*6.3, r()*6.3], w = [1, .5, .22];
     g.beginPath(); g.moveTo(0, hz);
-    for (let x = 0; x <= W; x += 4){
-      let v = 0; for (let i = 0; i < 3; i++) v += w[i]*(1 - Math.abs(Math.sin(x*L.fr[i] + ph[i])));
-      g.lineTo(x, L.base - L.amp*(v/1.72 - .1));
-    }
+    for (let x = 0; x <= W; x += 4){ let v = 0; for (let i = 0; i < 3; i++) v += w[i]*(1 - Math.abs(Math.sin(x*fr[i] + ph[i]))); g.lineTo(x, base - amp*(v/1.72 - .1)); }
     g.lineTo(W, hz); g.closePath();
-    const lg = g.createLinearGradient(0, L.base - L.amp, 0, hz); lg.addColorStop(0, L.col[0]); lg.addColorStop(1, L.col[1]);
-    g.globalAlpha = L.a; g.fillStyle = lg; g.fill(); g.globalAlpha = 1;
-    const hg = g.createLinearGradient(0, hz - 130, 0, hz); hg.addColorStop(0, 'rgba(255,150,130,0)'); hg.addColorStop(1, `rgba(255,170,140,${.18 - k*.03})`);
+    const lg = g.createLinearGradient(0, base - amp, 0, hz); lg.addColorStop(0, col[0]); lg.addColorStop(1, col[1]);
+    g.fillStyle = lg; g.fill();
+    const hg = g.createLinearGradient(0, hz - 130, 0, hz); hg.addColorStop(0, `rgba(${P.haze},0)`); hg.addColorStop(1, `rgba(${P.haze},${.2 - k*.04})`);
     g.fillStyle = hg; g.fillRect(0, hz - 130, W, 130);
   });
-  // water: mirrored strip, blurred
   const wh = H - hz;
   g.save(); g.filter = 'blur(5px)'; g.globalAlpha = .62; g.translate(0, 2*hz); g.scale(1, -1);
   g.drawImage(c, 0, hz - wh, W, wh, 0, hz - wh, W, wh); g.restore();
-  const wg = g.createLinearGradient(0, hz, 0, H); wg.addColorStop(0, 'rgba(20,16,60,.05)'); wg.addColorStop(1, 'rgba(6,8,28,.7)');
+  const wg = g.createLinearGradient(0, hz, 0, H); wg.addColorStop(0, 'rgba(10,12,40,.05)'); wg.addColorStop(1, 'rgba(4,6,22,.7)');
   g.fillStyle = wg; g.fillRect(0, hz, W, wh);
-  for (let i = 0; i < 90; i++){ const y = hz + 6 + Math.pow(r(), 1.6)*wh, len = 30 + r()*(y - hz)*.9; g.globalAlpha = .1 + r()*.22; g.fillStyle = '#ffd9a8'; g.fillRect(sx + (r() - .5)*(60 + (y - hz)*.9) - len/2, y, len, 2); }
+  for (let i = 0; i < 90; i++){ const y = hz + 6 + Math.pow(r(), 1.6)*wh, len = 30 + r()*(y - hz)*.9; g.globalAlpha = .1 + r()*.22; g.fillStyle = P.glint; g.fillRect(sx + (r() - .5)*(60 + (y - hz)*.9) - len/2, y, len, 2); }
   g.globalAlpha = 1;
   const vg = g.createRadialGradient(W/2, H/2, H*.45, W/2, H/2, H*.95); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)');
   g.fillStyle = vg; g.fillRect(0, 0, W, H);
   return c.toDataURL('image/jpeg', .93);
 }
-const WALL = genWall();
-$$('.wallimg').forEach(e => e.style.backgroundImage = `url(${WALL})`);
+const WALLS = W_PRESETS.map(genWall);
+$('#prev').style.backgroundImage = `url(${WALLS[0]})`;
+$('#prev .wallimg').style.backgroundImage = `url(${WALLS[0]})`;
 
 /* ============ timeline ============ */
 const A = [0, 8.7], B = [8.2, 13.1], C = [12.7, 22.4], D = [22.0, 27.0];
@@ -413,7 +443,9 @@ function setPage(sel, v){
   el.querySelector('.band').textContent = p[0]; el.querySelector('.num').textContent = p[1]; el.querySelector('.lab').textContent = p[2];
   el.querySelector('.num').style.color = v === 0 ? '#e8590c' : '';
 }
-const wallText = v => v === 0 ? 'הגיע היום הגדול!' : v === 1 ? 'עוד יום אחד' : 'עוד ' + v + ' ימים';
+const wallText = v => '...עוד ' + v + ' ימים';
+const CHANGES = [2, 5, 8, 11].map(i => STARTS[i] + FL*.5);   // days left 9, 6, 3, 0: new image
+const wallIdx = t => CHANGES.filter(x => t >= x).length;
 const pad = n => String(n).padStart(2, '0');
 // timeline ticks
 for (let i = 0; i <= 12; i++){
@@ -424,8 +456,8 @@ function logHTML(n, t){
   const lines = [`<span style="color:#5b6a99">[19/12 00:30]</span> installed · 12 days left`];
   for (let j = 0; j < n; j++){
     const last = j === 11, left = 11 - j;
-    lines.push(last ? `<span style="color:#ffb81c">[31/12 00:30] target reached · task removed ✓</span>`
-      : `<span style="color:#5b6a99">[${20 + j}/12 00:30]</span> sync · <span style="color:#3ddc97">${left} days left</span> · wallpaper set`);
+    lines.push(last ? `<span style="color:#ffb81c">[31/12 00:30] the countdown is over · uninstalling ✓</span>`
+      : `<span style="color:#5b6a99">[${20 + j}/12 00:30]</span> sync · <span style="color:#3ddc97">${left} days left</span> · ${[9, 6, 3].includes(left) ? 'new image set' : 'wallpaper set'}`);
   }
   return lines.slice(-7).join('\n');
 }
@@ -440,10 +472,11 @@ function sceneC(t){
   $('#basesh').style.opacity = c.prog > 0 && th < 150 ? .28*Math.sin(Math.min(rad, Math.PI)) : 0;
 
   const wv = c.prog > .5 ? v - 1 : v;
-  setHTML($('#wtext'), wallText(wv));
-  const k = STARTS.map(s => s + FL*.5).filter(s => t >= s); const since = k.length ? t - k[k.length - 1] : 9;
-  $('#wtext').style.transform = `scale(${1 + (since >= 0 ? Math.exp(-since*7)*Math.cos(since*20)*.14 : 0)})`;
-  $('#wtext').style.color = wv === 0 ? '#ffe9a8' : '#fff';
+  setHTML($('#wtext'), wallText(Math.max(wv, 1)));
+  $('#wtext').style.display = wv === 0 ? 'none' : 'block';
+  const wi = wallIdx(t), tc = wi > 0 ? CHANGES[wi - 1] : -9, fade = clamp((t - tc)/.6);
+  const bg = (el, i) => { if (el._i !== i){ el._i = i; el.style.backgroundImage = `url(${WALLS[i]})`; } };
+  bg($('#wall'), Math.max(wi - 1, 0)); bg($('#wall2'), wi); $('#wall2').style.opacity = wi === 0 ? 1 : easeIO(fade);
   const day = 12 - wv;
   setHTML($('#clock'), `00:30<br>${pad(19 + day)}/12/2026`);
   setHTML($('#logbody'), logHTML(c.n, t));
