@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+<meta charset="utf-8">
+<title>Tech showcase</title>
+<style>
+  :root{--bg:#0a0e1c;--panel:#111830;--line:#243055;--txt:#dfe7ff;--dim:#7d8bb5;--blue:#3aa0ff;--orange:#ff6a13;--sun:#ffb81c;--pink:#ff4f8b;--green:#3ddc97;--purple:#8b6cff}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;background:#000;overflow:hidden}
+  body{font-family:"Heebo","Liberation Sans","DejaVu Sans",Arial,sans-serif;color:var(--txt)}
+  .mono{font-family:"JetBrains Mono","DejaVu Sans Mono","Liberation Mono",monospace}
+  .he{direction:rtl}
+  #stage{position:relative;width:1920px;height:1080px;overflow:hidden;
+    background:radial-gradient(1300px 800px at 80% -10%,#1c2a6a55,transparent 60%),radial-gradient(1000px 700px at 0% 110%,#5b2a6a40,transparent 60%),var(--bg)}
+  #grid{position:absolute;inset:0;opacity:.5;
+    background-image:linear-gradient(#1b2550 1px,transparent 1px),linear-gradient(90deg,#1b2550 1px,transparent 1px);
+    background-size:60px 60px;-webkit-mask-image:radial-gradient(ellipse at 50% 45%,#000 0%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 45%,#000 0%,transparent 75%)}
+  .abs{position:absolute}
+  .scene{position:absolute;inset:0;will-change:opacity,transform}
+
+  /* top bar */
+  #top{left:90px;right:90px;top:46px;height:46px;display:flex;align-items:center;justify-content:space-between;direction:ltr}
+  #brand{font-size:24px;color:var(--dim);letter-spacing:.5px}
+  #brand b{color:var(--txt);font-weight:700}
+  #steps{display:flex;gap:34px;direction:rtl}
+  .stp{font-size:24px;color:#4a5886;display:flex;gap:10px;align-items:center;transition:none}
+  .stp i{font-style:normal;font-family:"DejaVu Sans Mono",monospace;font-size:20px;padding:3px 9px;border-radius:8px;border:1.5px solid #34406c}
+  .stp.on{color:#fff}
+  .stp.on i{background:var(--blue);border-color:var(--blue);color:#06112b}
+  .stp.done{color:var(--dim)}
+  .stp.done i{border-color:var(--green);color:var(--green)}
+
+  /* window chrome */
+  .win{position:absolute;border-radius:18px;background:var(--panel);border:1.5px solid var(--line);box-shadow:0 40px 90px rgba(0,0,0,.55);overflow:hidden}
+  .wbar{height:52px;background:#0d1328;border-bottom:1.5px solid var(--line);display:flex;align-items:center;padding:0 20px;gap:10px;direction:ltr}
+  .dot{width:14px;height:14px;border-radius:50%}
+  .wtitle{margin-left:18px;font-size:21px;color:var(--dim)}
+
+  /* editor */
+  #editor{left:90px;top:140px;width:960px;height:830px}
+  #code{padding:20px 0;font-size:27px;line-height:40px;direction:ltr;white-space:pre}
+  .ln{display:inline-block;width:70px;text-align:right;padding-right:22px;color:#3d4a78;user-select:none}
+  .cl{display:block;height:40px;padding-right:20px;position:relative}
+  .cl.hl{background:linear-gradient(90deg,#3aa0ff30,#3aa0ff10)}
+  .cl.hl::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--blue)}
+  .k{color:#7dcfff}.s{color:#9ece6a}.n{color:#ff9e64}.p{color:#8a98c8}
+  .cur{display:inline-block;width:14px;height:32px;background:var(--blue);vertical-align:-6px;margin-left:2px}
+
+  /* terminal */
+  #term{left:1090px;top:150px;width:740px;height:250px}
+  #termbody{padding:20px 26px;font-size:24px;line-height:36px;direction:ltr;white-space:pre}
+  .pr{color:var(--green)}.ok{color:var(--green)}.dm{color:var(--dim)}
+
+  /* actions */
+  #actions{left:1090px;top:430px;width:740px;height:510px}
+  .job{display:flex;align-items:center;gap:20px;margin:0 26px;height:92px;border-bottom:1.5px solid #1c2748;direction:rtl}
+  .job:last-child{border:0}
+  .ji{width:40px;height:40px;position:relative;flex:none}
+  .spin{position:absolute;inset:3px;border-radius:50%;border:5px solid #2a3a72;border-top-color:var(--sun)}
+  .chk{position:absolute;inset:0;border-radius:50%;background:var(--green);color:#052a1a;font-weight:900;font-size:26px;display:flex;align-items:center;justify-content:center}
+  .jn{font-size:28px;font-weight:600;flex:1}
+  .jt{font-size:22px;color:var(--dim);direction:ltr}
+  .art{margin:20px 26px;padding:20px 26px;border-radius:14px;background:linear-gradient(90deg,#1463e633,#7b3fe433);border:1.5px solid #3a55b0;display:flex;align-items:center;gap:20px;direction:rtl}
+  .art .fi{width:46px;height:56px;border-radius:8px;background:linear-gradient(#5ab2ff,#1463e6);position:relative}
+  .art .fi::after{content:"EXE";position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:13px;font-weight:800;color:#fff}
+  .art b{font-size:28px;direction:ltr;display:block}
+  .art span{font-size:21px;color:var(--dim)}
+
+  /* installer wizard */
+  #wiz{left:480px;top:170px;width:960px;height:760px;background:#f3f6fd;border-color:#b9c6ee;color:#0e1a3b}
+  #wiz .wbar{background:#e4eafa;border-color:#c5d0ef;direction:rtl;justify-content:flex-start}
+  #wiz .wtitle{color:#33406b;margin:0;font-size:22px;font-weight:600}
+  #wizbody{padding:30px 40px;direction:rtl}
+  #prev{width:430px;height:242px;border-radius:12px;overflow:hidden;position:relative;box-shadow:0 14px 34px rgba(8,25,63,.35)}
+  .wallimg{background-size:cover;background-position:center}
+  #prevtxt{position:absolute;left:0;right:0;top:26px;text-align:center;font-size:44px;font-weight:800;color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.6)}
+  .wcol{display:flex;gap:34px}
+  .lbl{font-size:20px;color:#5b6a99;margin-bottom:6px}
+  .bigdate{font-size:50px;font-weight:800;color:#0b2a6b;margin-bottom:20px}
+  .field{display:flex;align-items:center;justify-content:space-between;width:340px;height:52px;border-radius:10px;background:#fff;border:2px solid #c5d0ef;padding:0 16px;font-size:26px;font-weight:700;margin-bottom:20px}
+  .field.hot{border-color:#1463e6;box-shadow:0 0 0 5px #1463e633}
+  .cbx{display:flex;align-items:center;gap:14px;font-size:25px;font-weight:600;margin-bottom:14px}
+  .box{width:30px;height:30px;border-radius:8px;border:2.5px solid #7d8fc8;background:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;color:#fff}
+  .box.on{background:#1463e6;border-color:#1463e6}
+  #btn{margin-top:26px;width:250px;height:60px;border-radius:12px;background:linear-gradient(#ff7a24,#e8590c);color:#fff;font-size:28px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px rgba(232,89,12,.4)}
+  #bar{height:16px;border-radius:9px;background:#d3dcf5;overflow:hidden;margin:34px 0 18px}
+  #barf{height:100%;width:0;background:linear-gradient(90deg,#3aa0ff,#7b3fe4);border-radius:9px}
+  .step{font-size:23px;height:36px;color:#8895c2;display:flex;gap:12px}
+  .step.on{color:#0e1a3b;font-weight:600}
+  .step em{font-style:normal;color:#1ba86c;font-weight:900;width:24px}
+  .step.on em{color:#1ba86c}
+
+  /* calendar */
+  #cal{left:150px;top:190px;width:440px;height:380px;perspective:1800px}
+  .page{position:absolute;inset:0;border-radius:24px;background:linear-gradient(#fff,#eef2fb);overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.5);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+  .band{height:88px;background:linear-gradient(#ff7a24,#e8590c);display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:700;padding-top:34px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.2)}
+  .num{height:208px;display:flex;align-items:center;justify-content:center;font-size:206px;font-weight:800;color:#08193f;line-height:1;padding-bottom:6px}
+  .lab{height:84px;text-align:center;font-size:42px;font-weight:700;color:#3b4a78}
+  .shade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+  .back{background:linear-gradient(#e9edf7,#d9e0f1)}
+  #flipwrap{position:absolute;inset:0;transform-origin:50% 0;transform-style:preserve-3d}
+  .rings{left:0;right:0;top:-32px;height:60px;z-index:20;display:flex;justify-content:space-around;padding:0 66px}
+  .ring{width:24px;height:62px;border-radius:13px;background:linear-gradient(90deg,#8d96ad,#f4f6fb 45%,#6f7894);box-shadow:0 6px 10px rgba(0,0,0,.4);position:relative}
+  .ring::after{content:"";position:absolute;left:50%;top:21px;width:13px;height:13px;margin-left:-6.5px;border-radius:50%;background:#10224d;box-shadow:0 0 0 3px #2a3c6e}
+
+  /* monitor */
+  #mon{left:742px;top:178px;width:1100px;height:690px}
+  #lid{position:absolute;left:0;top:0;width:1100px;height:640px;border-radius:26px 26px 10px 10px;padding:20px;background:linear-gradient(#2a3042,#10131f);box-shadow:0 40px 90px rgba(0,0,0,.6),0 0 0 2px #475072 inset}
+  #screen{position:relative;width:1060px;height:600px;border-radius:8px;overflow:hidden;background:#000}
+  #wall{position:absolute;inset:0}
+  #wtext{position:absolute;left:0;right:0;top:64px;text-align:center;font-size:104px;font-weight:800;color:#fff;text-shadow:0 4px 0 rgba(0,0,0,.3),0 8px 36px rgba(0,0,0,.7);white-space:nowrap}
+  #taskbar{position:absolute;left:0;right:0;bottom:0;height:52px;background:rgba(14,19,38,.78);display:flex;align-items:center;justify-content:center;gap:14px}
+  .tb{width:24px;height:24px;border-radius:7px;background:rgba(255,255,255,.22)}
+  .winlogo{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:24px;height:24px}
+  .winlogo i{background:linear-gradient(#5ab2ff,#1463e6);display:block}
+  #clock{position:absolute;left:16px;bottom:5px;font-size:15px;line-height:1.25;text-align:center;direction:ltr;color:#e8edff}
+  #glare{position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,0) 32%)}
+  #stand{position:absolute;left:480px;top:636px;width:140px;height:44px;background:linear-gradient(#59627f,#2c3247);clip-path:polygon(18% 0,82% 0,100% 100%,0 100%)}
+  #foot{position:absolute;left:380px;top:676px;width:340px;height:14px;border-radius:8px;background:linear-gradient(#78829f,#3c445e)}
+
+  /* log + timeline */
+  #log{left:90px;top:650px;width:610px;height:300px;background:#0b1126}
+  #logbody{padding:14px 22px;font-size:18px;line-height:30px;white-space:pre;direction:ltr;color:#9fb0e0}
+  #tl{left:742px;top:930px;width:1100px;height:90px;direction:ltr}
+  #track{position:absolute;left:0;right:0;top:34px;height:8px;border-radius:5px;background:#1b2750}
+  #trackf{position:absolute;left:0;top:34px;height:8px;border-radius:5px;background:linear-gradient(90deg,var(--blue),var(--purple),var(--orange))}
+  .tk{position:absolute;top:26px;width:3px;height:24px;margin-left:-1px;background:#34406c;border-radius:2px}
+  .tl{position:absolute;top:56px;font-size:17px;color:var(--dim);transform:translateX(-50%);font-family:"DejaVu Sans Mono",monospace}
+  #marker{position:absolute;top:22px;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:#fff;box-shadow:0 0 0 6px #3aa0ff55,0 0 24px #3aa0ff}
+
+  #fx{position:absolute;inset:0;pointer-events:none}
+
+  /* end */
+  #endlogo{position:absolute;left:810px;top:210px;width:300px;height:300px;object-fit:contain;filter:drop-shadow(0 24px 36px rgba(0,0,0,.5))}
+  .ctr{position:absolute;left:0;right:0;text-align:center}
+  #etitle{top:540px;font-size:92px;font-weight:800}
+  .grad{background:linear-gradient(90deg,var(--sun),var(--orange) 45%,var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+  #etag{top:672px;font-size:38px;color:#b6c4ee}
+  #eurl{top:770px;display:flex;justify-content:center}
+  #eurl span{direction:ltr;font-size:36px;padding:20px 40px;border-radius:14px;background:#0d1530;border:1.5px solid #34406c;color:#9ece6a}
+  #epill{top:880px;display:flex;justify-content:center;gap:16px}
+  .pill{font-size:26px;padding:10px 24px;border-radius:999px;border:1.5px solid #34406c;color:var(--dim)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="grid"></div>
+
+  <div id="top" class="abs">
+    <div id="brand" class="mono"><b>AutoCustomBackgroundDesktop</b> / how it works</div>
+    <div id="steps">
+      <div class="stp" id="s1"><i>01</i>הגדרה</div>
+      <div class="stp" id="s2"><i>02</i>בנייה</div>
+      <div class="stp" id="s3"><i>03</i>התקנה</div>
+      <div class="stp" id="s4"><i>04</i>ספירה</div>
+    </div>
+  </div>
+
+  <!-- ===== scene A: config + pipeline ===== -->
+  <div class="scene" id="sA">
+    <div class="win" id="editor">
+      <div class="wbar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span class="wtitle mono">Src/config.json</span></div>
+      <div id="code" class="mono"></div>
+    </div>
+    <div class="win" id="term">
+      <div class="wbar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span class="wtitle mono">terminal</span></div>
+      <div id="termbody" class="mono"></div>
+    </div>
+    <div class="win" id="actions">
+      <div class="wbar"><span class="wtitle mono">GitHub Actions</span></div>
+      <div class="job" id="j1"><div class="ji"><div class="spin"></div><div class="chk">✓</div></div><div class="jn">Auto Update Config and Install</div><div class="jt mono"></div></div>
+      <div class="job" id="j2"><div class="ji"><div class="spin"></div><div class="chk">✓</div></div><div class="jn">Build EXE</div><div class="jt mono"></div></div>
+      <div class="art" id="art"><div class="fi"></div><div><b class="mono">release/install.exe</b><span>קובץ התקנה אחד. אפשר לשלוח אותו למי שרוצים.</span></div></div>
+    </div>
+  </div>
+
+  <!-- ===== scene B: installer ===== -->
+  <div class="scene" id="sB">
+    <div class="win" id="wiz">
+      <div class="wbar"><span class="wtitle">התקנת רקע ספירה לאחור</span></div>
+      <div id="wizbody">
+        <div class="wcol">
+          <div>
+            <div id="prev" class="wallimg"><div id="prevtxt" class="he">עוד 12 ימים</div><div class="wallimg" style="position:absolute;inset:0;z-index:-1"></div></div>
+            <div style="height:20px"></div>
+            <div class="lbl">תצוגה מקדימה של הטקסט על הרקע</div>
+          </div>
+          <div>
+            <div class="lbl">תאריך היעד</div>
+            <div class="bigdate">31 בדצמבר 2026</div>
+            <div class="lbl">שעת עדכון יומית</div>
+            <div class="field" id="ftime"><span class="mono">00:30</span><span style="color:#7d8fc8;font-size:20px">⏱</span></div>
+            <div class="cbx"><div class="box on" id="bx1">✓</div><span>שולחן העבודה</span></div>
+            <div class="cbx"><div class="box" id="bx2">✓</div><span>מסך הנעילה</span></div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:center"><div id="btn">התקן</div></div>
+        <div id="bar"><div id="barf"></div></div>
+        <div id="steps2">
+          <div class="step" data-i="0"><em></em>יוצר משימה מתוזמנת למשתמש הנוכחי</div>
+          <div class="step" data-i="1"><em></em>מוריד את התמונה והגדרות מ-GitHub</div>
+          <div class="step" data-i="2"><em></em>מצייר את הטקסט על התמונה</div>
+          <div class="step" data-i="3"><em></em>קובע את הרקע החדש</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== scene C: countdown ===== -->
+  <div class="scene" id="sC">
+    <div id="cal" class="abs">
+      <div class="page" id="basepage"><div class="band"></div><div class="num"></div><div class="lab"></div><div class="shade" id="basesh"></div></div>
+      <div id="flipwrap">
+        <div class="page" id="front"><div class="band"></div><div class="num"></div><div class="lab"></div><div class="shade" id="frontsh"></div></div>
+        <div class="page back" id="backface" style="transform:rotateX(180deg)"><div class="shade" id="backsh"></div></div>
+      </div>
+      <div class="rings abs"><div class="ring"></div><div class="ring"></div><div class="ring"></div><div class="ring"></div></div>
+    </div>
+
+    <div class="win" id="log">
+      <div class="wbar"><span class="wtitle mono">daily_run.ps1 — log</span></div>
+      <div id="logbody" class="mono"></div>
+    </div>
+
+    <div id="mon" class="abs">
+      <div id="lid"><div id="screen">
+        <div id="wall" class="wallimg"></div>
+        <div id="wtext" class="he"></div>
+        <div id="taskbar"><div class="tb"></div><div class="winlogo"><i></i><i></i><i></i><i></i></div><div class="tb"></div><div class="tb"></div><div class="tb"></div></div>
+        <div id="clock" class="mono"></div>
+        <div id="glare"></div>
+      </div></div>
+      <div id="stand"></div><div id="foot"></div>
+    </div>
+
+    <div id="tl" class="abs"><div id="track"></div><div id="trackf"></div><div id="marker"></div></div>
+  </div>
+
+  <!-- ===== scene D: end ===== -->
+  <div class="scene" id="sD">
+    <img id="endlogo" src="../logo.webp">
+    <div id="etitle" class="ctr he">ספירה לאחור <span class="grad">על הרקע</span></div>
+    <div id="etag" class="ctr he">תמונה, תאריך וטקסט מתוך קובץ הגדרות ב-GitHub. כל מחשב מתעדכן לבד.</div>
+    <div id="eurl" class="ctr mono"><span>github.com/TsofnatMaman/AutoCustomBackgroundDesktop</span></div>
+    <div id="epill" class="ctr"><span class="pill">PowerShell</span><span class="pill">GitHub Actions</span><span class="pill">Windows Task Scheduler</span><span class="pill">ללא הרשאות מנהל</span></div>
+  </div>
+
+  <canvas id="fx" width="1920" height="1080"></canvas>
+</div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const easeIO = x => x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3)/2;
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const easeBack = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3*Math.pow(x-1,3) + c1*Math.pow(x-1,2); };
+function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ============ generated wallpaper: dusk mountains over a lake ============ */
+function genWall(){
+  const W = 1600, H = 900, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), r = rng(2026), hz = H*.74;
+  const sky = g.createLinearGradient(0, 0, 0, hz);
+  sky.addColorStop(0, '#070a26'); sky.addColorStop(.38, '#231a5c'); sky.addColorStop(.66, '#a63a86'); sky.addColorStop(.88, '#ff7b6a'); sky.addColorStop(1, '#ffc27a');
+  g.fillStyle = sky; g.fillRect(0, 0, W, hz);
+  for (let i = 0; i < 260; i++){ const y = r()*hz*.62; g.globalAlpha = (1 - y/(hz*.62))*(.25 + r()*.75); g.fillStyle = '#fff'; g.beginPath(); g.arc(r()*W, y, .5 + r()*1.5, 0, 6.3); g.fill(); }
+  g.globalAlpha = 1;
+  const sx = W*.64, sy = hz - 34;
+  let gl = g.createRadialGradient(sx, sy, 0, sx, sy, 520); gl.addColorStop(0, 'rgba(255,214,150,.95)'); gl.addColorStop(.18, 'rgba(255,150,110,.55)'); gl.addColorStop(1, 'rgba(255,120,120,0)');
+  g.fillStyle = gl; g.fillRect(0, 0, W, hz);
+  g.fillStyle = '#fff3d6'; g.beginPath(); g.arc(sx, sy, 58, 0, 6.3); g.fill();
+  const layers = [
+    { base: hz - 250, amp: 190, col: ['#6b3f8f', '#b0507f'], fr: [.004, .0095, .021], a: .85 },
+    { base: hz - 170, amp: 170, col: ['#47296f', '#7e3f7a'], fr: [.0052, .012, .026], a: .92 },
+    { base: hz - 90,  amp: 140, col: ['#2a1b55', '#4a2a6a'], fr: [.0062, .0145, .031], a: 1 },
+    { base: hz - 20,  amp: 110, col: ['#120d2e', '#1d1240'], fr: [.0075, .017, .037], a: 1 },
+  ];
+  layers.forEach((L, k) => {
+    const ph = [r()*6.3, r()*6.3, r()*6.3], w = [1, .5, .22];
+    g.beginPath(); g.moveTo(0, hz);
+    for (let x = 0; x <= W; x += 4){
+      let v = 0; for (let i = 0; i < 3; i++) v += w[i]*(1 - Math.abs(Math.sin(x*L.fr[i] + ph[i])));
+      g.lineTo(x, L.base - L.amp*(v/1.72 - .1));
+    }
+    g.lineTo(W, hz); g.closePath();
+    const lg = g.createLinearGradient(0, L.base - L.amp, 0, hz); lg.addColorStop(0, L.col[0]); lg.addColorStop(1, L.col[1]);
+    g.globalAlpha = L.a; g.fillStyle = lg; g.fill(); g.globalAlpha = 1;
+    const hg = g.createLinearGradient(0, hz - 130, 0, hz); hg.addColorStop(0, 'rgba(255,150,130,0)'); hg.addColorStop(1, `rgba(255,170,140,${.18 - k*.03})`);
+    g.fillStyle = hg; g.fillRect(0, hz - 130, W, 130);
+  });
+  // water: mirrored strip, blurred
+  const wh = H - hz;
+  g.save(); g.filter = 'blur(5px)'; g.globalAlpha = .62; g.translate(0, 2*hz); g.scale(1, -1);
+  g.drawImage(c, 0, hz - wh, W, wh, 0, hz - wh, W, wh); g.restore();
+  const wg = g.createLinearGradient(0, hz, 0, H); wg.addColorStop(0, 'rgba(20,16,60,.05)'); wg.addColorStop(1, 'rgba(6,8,28,.7)');
+  g.fillStyle = wg; g.fillRect(0, hz, W, wh);
+  for (let i = 0; i < 90; i++){ const y = hz + 6 + Math.pow(r(), 1.6)*wh, len = 30 + r()*(y - hz)*.9; g.globalAlpha = .1 + r()*.22; g.fillStyle = '#ffd9a8'; g.fillRect(sx + (r() - .5)*(60 + (y - hz)*.9) - len/2, y, len, 2); }
+  g.globalAlpha = 1;
+  const vg = g.createRadialGradient(W/2, H/2, H*.45, W/2, H/2, H*.95); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)');
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  return c.toDataURL('image/jpeg', .93);
+}
+const WALL = genWall();
+$$('.wallimg').forEach(e => e.style.backgroundImage = `url(${WALL})`);
+
+/* ============ timeline ============ */
+const A = [0, 8.7], B = [8.2, 13.1], C = [12.7, 22.4], D = [22.0, 27.0];
+const START_N = 12, FL = .5, STARTS = Array.from({length: 12}, (_, i) => 13.8 + i*.55);
+const T_ZERO = STARTS[11] + FL;            // 20.85
+window.DURATION = 27;
+
+function cal(t){
+  let v = START_N, prog = 0, n = 0;
+  for (let i = 0; i < 12; i++){
+    if (t >= STARTS[i] + FL){ v = START_N - i - 1; continue; }
+    v = START_N - i; if (t >= STARTS[i]) prog = (t - STARTS[i])/FL; break;
+  }
+  for (let i = 0; i < 12; i++) if (t >= STARTS[i] + FL*.5) n++;
+  return { v, prog, n };
+}
+function sceneVis(el, t, [a, b], f = .5){
+  const o = Math.min(clamp((t - a)/f), clamp((b - t)/f));
+  el.style.opacity = o; el.style.display = o <= 0 ? 'none' : 'block';
+  el.style.transform = `translateY(${(1 - easeOut(clamp((t - a)/f)))*28 - (1 - easeOut(clamp((b - t)/f)))*20}px)`;
+  return o;
+}
+function pop(el, t, a, f = .45){ const x = clamp((t - a)/f); el.style.opacity = x; el.style.transform = `translateY(${(1 - easeOut(x))*26}px)`; }
+function setHTML(el, s){ if (el._s !== s){ el._s = s; el.innerHTML = s; } }
+
+/* ============ scene A ============ */
+const CODE = [
+  [['{', 'p']],
+  [['  "github"', 'k'], [': {', 'p']],
+  [['    "username"', 'k'], [': ', 'p'], ['"TsofnatMaman"', 's'], [',', 'p']],
+  [['    "repository"', 'k'], [': ', 'p'], ['"AutoCustomBackgroundDesktop"', 's'], [',', 'p']],
+  [['    "branch"', 'k'], [': ', 'p'], ['"main"', 's'], [',', 'p']],
+  [['    "imagePath"', 'k'], [': ', 'p'], ['"backgrounds/dusk.jpg"', 's']],
+  [['  },', 'p']],
+  [['  "wallpaper"', 'k'], [': {', 'p']],
+  [['    "targetDate"', 'k'], [': ', 'p'], ['"2026-12-31"', 's'], [',', 'p']],
+  [['    "text"', 'k'], [': ', 'p'], ['"...עוד {days} ימים"', 's'], [',', 'p']],
+  [['    "time"', 'k'], [': ', 'p'], ['"00:30"', 's'], [',', 'p']],
+  [['    "targets"', 'k'], [': {', 'p']],
+  [['      "desktop"', 'k'], [': ', 'p'], ['true', 'n'], [',', 'p']],
+  [['      "lockScreen"', 'k'], [': ', 'p'], ['false', 'n']],
+  [['    }', 'p']],
+  [['  }', 'p']],
+  [['}', 'p']],
+];
+const CODE_LEN = CODE.map(l => l.reduce((a, s) => a + s[0].length, 0)), CODE_TOTAL = CODE_LEN.reduce((a, b) => a + b, 0);
+function codeHTML(t){
+  const typed = clamp((t - .6)/2.5), N = Math.floor(typed*CODE_TOTAL);
+  let left = N, out = '';
+  const hlOn = t > 3.5 && t < 5.4 ? 1 : 0;
+  CODE.forEach((line, i) => {
+    let s = '', used = 0;
+    for (const [tx, cl] of line){
+      if (left <= 0) break;
+      const take = Math.min(left, tx.length); left -= take; used += take;
+      s += `<span class="${cl}">${tx.slice(0, take).replace(/</g, '&lt;')}</span>`;
+    }
+    const hl = (i === 8 || i === 9) && hlOn ? ' hl' : '';
+    s += (used > 0 && used < CODE_LEN[i]) || (N < CODE_TOTAL && used > 0 && left <= 0 && i === lastLine(N)) ? (Math.floor(t*2) % 2 ? '<span class="cur"></span>' : '') : '';
+    out += `<span class="cl${hl}"><span class="ln">${i + 1}</span>${s}</span>`;
+  });
+  return out;
+}
+function lastLine(N){ let a = 0; for (let i = 0; i < CODE_LEN.length; i++){ a += CODE_LEN[i]; if (N <= a) return i; } return CODE_LEN.length - 1; }
+const TERM = [
+  { t: 4.6, s: '<span class="pr">$</span> git add Src/config.json backgrounds/' },
+  { t: 5.1, s: '<span class="pr">$</span> git commit -m "event: 31 December"' },
+  { t: 5.6, s: '<span class="pr">$</span> git push' },
+  { t: 6.2, s: '<span class="dm">remote: workflows triggered</span>' },
+];
+function typeLine(s, t0, t){ const plain = s.replace(/<[^>]+>/g, ''); const x = clamp((t - t0)/.45); if (x <= 0) return ''; if (x >= 1) return s;
+  const n = Math.floor(plain.length*x); let c = 0, out = '', tag = false; for (const ch of s){ if (ch === '<') tag = true; if (!tag){ if (c >= n) break; c++; } out += ch; if (ch === '>') tag = false; } return out; }
+function sceneA(t){
+  setHTML($('#code'), codeHTML(t));
+  setHTML($('#termbody'), TERM.map(l => typeLine(l.s, l.t, t)).join('\n'));
+  const jobs = [[6.4, 7.5, 'j1', '0:12'], [7.5, 8.6, 'j2', '0:41']];
+  for (const [a, b, id, dur] of jobs){
+    const el = $('#' + id), run = t >= a && t < b, done = t >= b;
+    el.style.opacity = t >= a - .2 ? 1 : .35;
+    el.querySelector('.spin').style.display = run ? 'block' : 'none';
+    el.querySelector('.spin').style.transform = `rotate(${t*540}deg)`;
+    el.querySelector('.chk').style.display = done ? 'flex' : 'none';
+    el.querySelector('.jt').textContent = done ? dur : run ? '…' : '';
+  }
+  const art = $('#art'); const x = clamp((t - 8.1)/.5); art.style.opacity = x; art.style.transform = `translateY(${(1 - easeOut(x))*24}px)`;
+}
+
+/* ============ scene B ============ */
+function sceneB(t){
+  const tb = t - B[0];
+  const w = $('#wiz'); const s = easeBack(clamp((tb - .1)/.6)); w.style.transform = `scale(${.9 + .1*s})`;
+  $('#ftime').classList.toggle('hot', tb > 1.0 && tb < 1.8);
+  $('#bx2').classList.toggle('on', tb > 1.9);
+  const press = tb > 2.6 && tb < 2.8; $('#btn').style.transform = press ? 'scale(.94)' : 'scale(1)';
+  const p = clamp((tb - 2.8)/1.5); $('#barf').style.width = (easeIO(p)*100) + '%';
+  $$('#steps2 .step').forEach((el, i) => {
+    const on = tb >= 2.9 + i*.4; el.classList.toggle('on', on);
+    el.querySelector('em').textContent = tb >= 3.25 + i*.4 ? '✓' : (on ? '…' : '');
+  });
+}
+
+/* ============ scene C ============ */
+const cache = {};
+function pageParts(v){ return v === 0 ? ['היום הגדול', '0', 'הגיע!'] : v === 1 ? ['נשאר', '1', 'יום'] : ['נשארו', String(v), 'ימים']; }
+function setPage(sel, v){
+  if (cache[sel] === v) return; cache[sel] = v;
+  const p = pageParts(v), el = $(sel);
+  el.querySelector('.band').textContent = p[0]; el.querySelector('.num').textContent = p[1]; el.querySelector('.lab').textContent = p[2];
+  el.querySelector('.num').style.color = v === 0 ? '#e8590c' : '';
+}
+const wallText = v => v === 0 ? 'הגיע היום הגדול!' : v === 1 ? 'עוד יום אחד' : 'עוד ' + v + ' ימים';
+const pad = n => String(n).padStart(2, '0');
+// timeline ticks
+for (let i = 0; i <= 12; i++){
+  const x = i/12*1100; const k = document.createElement('div'); k.className = 'tk'; k.style.left = x + 'px'; $('#tl').appendChild(k);
+  if (i % 3 === 0 || i === 12){ const l = document.createElement('div'); l.className = 'tl'; l.style.left = x + 'px'; l.textContent = (19 + i) + '/12'; $('#tl').appendChild(l); }
+}
+function logHTML(n, t){
+  const lines = [`<span style="color:#5b6a99">[19/12 00:30]</span> installed · 12 days left`];
+  for (let j = 0; j < n; j++){
+    const last = j === 11, left = 11 - j;
+    lines.push(last ? `<span style="color:#ffb81c">[31/12 00:30] target reached · task removed ✓</span>`
+      : `<span style="color:#5b6a99">[${20 + j}/12 00:30]</span> sync · <span style="color:#3ddc97">${left} days left</span> · wallpaper set`);
+  }
+  return lines.slice(-7).join('\n');
+}
+function sceneC(t){
+  const c = cal(t), v = c.v;
+  setPage('#front', v); setPage('#basepage', Math.max(0, v - 1));
+  const th = easeIO(c.prog)*180, rad = th*Math.PI/180;
+  $('#flipwrap').style.transform = `rotateX(${-th}deg)`;
+  $('#flipwrap').style.opacity = c.prog > 0 ? (th > 55 ? 1 - clamp((th - 55)/70) : 1) : 1;
+  $('#frontsh').style.opacity = th < 90 ? .55*Math.sin(rad) : 0;
+  $('#backsh').style.opacity = th >= 90 ? .35 - .35*Math.cos(rad - Math.PI/2) : 0;
+  $('#basesh').style.opacity = c.prog > 0 && th < 150 ? .28*Math.sin(Math.min(rad, Math.PI)) : 0;
+
+  const wv = c.prog > .5 ? v - 1 : v;
+  setHTML($('#wtext'), wallText(wv));
+  const k = STARTS.map(s => s + FL*.5).filter(s => t >= s); const since = k.length ? t - k[k.length - 1] : 9;
+  $('#wtext').style.transform = `scale(${1 + (since >= 0 ? Math.exp(-since*7)*Math.cos(since*20)*.14 : 0)})`;
+  $('#wtext').style.color = wv === 0 ? '#ffe9a8' : '#fff';
+  const day = 12 - wv;
+  setHTML($('#clock'), `00:30<br>${pad(19 + day)}/12/2026`);
+  setHTML($('#logbody'), logHTML(c.n, t));
+
+  const frac = clamp((12 - v + c.prog*(v > 0 ? 1 : 0))/12);
+  $('#trackf').style.width = (frac*1100) + 'px'; $('#marker').style.left = (frac*1100) + 'px';
+  const settle = t > T_ZERO ? Math.exp(-(t - T_ZERO)*3)*Math.sin((t - T_ZERO)*18)*.035 : 0;
+  $('#cal').style.transform = `scale(${1 + settle})`;
+}
+
+/* ============ confetti (subtle, tech colors) ============ */
+const fctx = $('#fx').getContext('2d');
+const COLORS = ['#ff6a13', '#ffb81c', '#3aa0ff', '#ff4f8b', '#8b6cff', '#3ddc97', '#ffffff'];
+const PARTS = (() => { const r = rng(5); return Array.from({length: 150}, () => { const a = -Math.PI/2 + (r() - .5)*2.6, sp = 500 + r()*1300;
+  return { x: 370 + (r() - .5)*60, y: 380, vx: Math.cos(a)*sp*1.2, vy: Math.sin(a)*sp, w: 12 + r()*14, h: 7 + r()*9, c: COLORS[(r()*7)|0], rot: r()*6.3, vr: (r() - .5)*14, ph: r()*6.3 }; }); })();
+function drawConfetti(t){
+  fctx.clearRect(0, 0, 1920, 1080);
+  const d0 = t - T_ZERO; if (d0 < 0) return;
+  for (const p of PARTS){
+    const d = d0, drag = Math.exp(-d*1.1);
+    const x = p.x + p.vx*(1 - drag)/1.1 + Math.sin(d*3 + p.ph)*14*(1 - drag), y = p.y + p.vy*(1 - drag)/1.1 + 520*d*d*.5 + 240*d;
+    const life = clamp((3.4 - d)/.7); if (y > 1150 || life <= 0) continue;
+    fctx.save(); fctx.globalAlpha = life; fctx.translate(x, y); fctx.rotate(p.rot + p.vr*d); fctx.scale(1, Math.cos(d*7 + p.ph)); fctx.fillStyle = p.c; fctx.fillRect(-p.w/2, -p.h/2, p.w, p.h); fctx.restore();
+  }
+}
+
+/* ============ render ============ */
+window.render = function(t){
+  sceneVis($('#sA'), t, A); sceneVis($('#sB'), t, B); sceneVis($('#sC'), t, C); sceneVis($('#sD'), t, D);
+  if (t < A[1]) sceneA(t);
+  if (t >= B[0] - .1 && t < B[1]) sceneB(t);
+  if (t >= C[0] - .1 && t < C[1]) sceneC(t);
+  // step indicator
+  const cur2 = t < 6.3 ? 1 : t < 8.2 ? 2 : t < 12.7 ? 3 : t < 22 ? 4 : 5;
+  [1, 2, 3, 4].forEach(i => { const e = $('#s' + i); e.classList.toggle('on', i === cur2); e.classList.toggle('done', i < cur2); });
+  $('#top').style.opacity = clamp((t - .1)/.4)*(1 - clamp((t - 22.2)/.5));
+  // end card
+  pop($('#endlogo'), t, 22.6, .6); pop($('#etitle'), t, 22.9, .6); pop($('#etag'), t, 23.3, .6); pop($('#eurl'), t, 23.7, .6); pop($('#epill'), t, 24.1, .6);
+  drawConfetti(t);
+};
+window.render(0);
+</script>
+</body>
+</html>
