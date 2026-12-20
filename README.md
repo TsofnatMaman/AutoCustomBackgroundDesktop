@@ -2,7 +2,7 @@
 
 🌐 Landing page and video tutorial: <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/>
 
-> 🔁 **Prefer a picture that changes every day instead of a countdown?** Use the [`numbered-rotation` branch](https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/tree/claude/numbered-rotation): pictures named `1.jpg`, `2.png`... are shown one per day, in order, round and round. Its README explains the rest.
+> 🔁 **Prefer a picture that changes every day instead of a countdown?** Use the [`numbered-rotation` branch](https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/tree/numbered-rotation): pictures named `1.jpg`, `2.png`... are shown one per day, in order, round and round. Its README explains the rest.
 
 Every day, the Windows desktop (and, if you want, the lock screen) shows your picture with a countdown to a date, such as "...עוד 12 ימים". The picture, date and text come from your fork of this repository, so you can change them on GitHub and every installed computer follows on its next run. When the date arrives, the app removes itself.
 
@@ -68,7 +68,7 @@ Run `release/uninstall.exe` as the same Windows user. After one confirmation it 
 
 | File | Role |
 |---|---|
-| `Src/install.ps1` | Built into `install.exe`. Downloads the repository to `%APPDATA%\.wallpaper_countdown`, registers the scheduled task and runs it once. |
+| `Src/install.ps1` | Built into `install.exe`. Downloads the repository, keeps only its `Src` folder in `%APPDATA%\.wallpaper_countdown`, registers the scheduled task and runs it once. |
 | `Src/run_hidden.vbs` | Started by the scheduled task; runs `daily_run.ps1` without a window. |
 | `Src/daily_run.ps1` | The daily update: refresh `config.json` and the picture, draw the countdown, set the wallpaper; uninstall on the target date. |
 | `Src/uninstall.ps1` | Built into `uninstall.exe`. |
@@ -80,9 +80,9 @@ Run `release/uninstall.exe` as the same Windows user. After one confirmation it 
 | `Src/Modules/Image.psm1` | Draws the countdown on the picture. |
 | `Src/Modules/Wallpaper.psm1` | Sets the desktop wallpaper and the lock screen. |
 
-Downloaded files are not trusted blindly: a new `config.json` must keep the installed repository and task name, `imagePath` must stay inside the repository, and sizes are limited. If a download fails, the last good picture is used.
+Downloaded files are not trusted blindly: a new `config.json` must keep the installed repository and task name, `imagePath` must stay inside the repository, and sizes are limited. Only the picture itself is downloaded, on every run, and the only pictures kept on the computer are in `%TEMP%\wallpaper_countdown_images` (the rest of the repository is not copied). If a download fails, the last good picture is used.
 
-The daily run logs to `%APPDATA%\.wallpaper_countdown\logs` (its last 30 runs); the installer and uninstaller log to `%TEMP%\wallpaper_countdown_install.log` and `wallpaper_countdown_uninstall.log`. Nothing stays behind after uninstalling except these two files in `%TEMP%`, which Windows cleans up.
+The daily run logs to `%APPDATA%\.wallpaper_countdown\logs` (its last 30 runs); the installer and uninstaller log to `%TEMP%\wallpaper_countdown_install.log` and `wallpaper_countdown_uninstall.log`. Nothing stays behind after uninstalling except these two log files in `%TEMP%`, which Windows cleans up.
 
 ## Development
 

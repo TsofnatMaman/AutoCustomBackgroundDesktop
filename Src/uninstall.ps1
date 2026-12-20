@@ -51,7 +51,10 @@ $UninstallSteps = @(
     }
     @{
         Name   = 'מחיקת הקבצים'
-        Action = { Remove-Item -LiteralPath $AppDir -Recurse -Force }
+        Action = {
+            Remove-Item -LiteralPath (Join-Path $env:TEMP 'wallpaper_countdown_images') -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $AppDir -Recurse -Force
+        }
     }
 )
 
