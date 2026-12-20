@@ -4,7 +4,7 @@
 
 Every day, the Windows desktop (and, if you want, the lock screen) shows the next picture from your fork of this repository, in the order of their names, and starts again from the first one after the last. Add or delete files on GitHub and every installed computer follows on its next run.
 
-> This is the **numbered-rotation** branch (pictures are shown in the order of their names). Fork from here for a wallpaper that changes picture each day. For one picture with a countdown to a date, use `main`.
+> This is the **inspirational-quotes-spotlight** branch (pictures are shown in the order of their names). Fork from here for a wallpaper that changes picture each day. For one picture with a countdown to a date, use `main`.
 
 ## Setting up
 
