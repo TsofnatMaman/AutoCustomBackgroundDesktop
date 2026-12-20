@@ -13,11 +13,14 @@ function Test-ImageBytes([byte[]]$Bytes) {
     finally { $stream.Dispose() }
 }
 
-function Export-WallpaperImage([string]$BasePath, [string]$OutputPath) {
+function Export-WallpaperImage([byte[]]$Bytes, [string]$OutputPath) {
     # Saves the image as PNG, the one format Windows takes for the desktop and the lock screen.
-    $source = [Drawing.Image]::FromFile($BasePath)
-    try { $source.Save($OutputPath, [Drawing.Imaging.ImageFormat]::Png) }
-    finally { $source.Dispose() }
+    $stream = [IO.MemoryStream]::new($Bytes)
+    try {
+        $image = [Drawing.Image]::FromStream($stream)
+        try { $image.Save($OutputPath, [Drawing.Imaging.ImageFormat]::Png) } finally { $image.Dispose() }
+    }
+    finally { $stream.Dispose() }
 }
 
 Export-ModuleMember -Function Test-ImageBytes, Export-WallpaperImage

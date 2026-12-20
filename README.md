@@ -48,7 +48,7 @@ The numbered files are sorted by number (`2` before `10`), and the picture of a 
 - every computer shows the same picture on the same day, and it stays the same all day;
 - after the last picture it goes back to the first;
 - adding or deleting a picture needs nothing else: the app lists the folder on GitHub on every run, so the rotation continues over the files that exist (the day's picture can shift, since the count changed);
-- if GitHub cannot be reached, the pictures that came with the installation are listed instead, and the last downloaded picture is used when a download fails.
+- only the picture of the day is downloaded, and it is the only one kept on the computer, in `%TEMP%\wallpaper_rotation_images` (the rest of the repository is not copied). If GitHub cannot be reached, or a download fails, the last picture stays.
 
 ## Keeping the pictures private (optional)
 
@@ -71,7 +71,7 @@ Run `release/uninstall.exe` as the same Windows user. After one confirmation it 
 
 | File | Role |
 |---|---|
-| `Src/install.ps1` | Built into `install.exe`. Downloads the repository to `%APPDATA%\.wallpaper_rotation`, registers the scheduled task and runs it once. |
+| `Src/install.ps1` | Built into `install.exe`. Downloads the repository, keeps only its `Src` folder in `%APPDATA%\.wallpaper_rotation`, registers the scheduled task and runs it once. |
 | `Src/run_hidden.vbs` | Started by the scheduled task; runs `daily_run.ps1` without a window. |
 | `Src/daily_run.ps1` | The daily update: refresh `config.json`, pick the day's picture, download it and set the wallpaper. |
 | `Src/uninstall.ps1` | Built into `uninstall.exe`. |
@@ -85,7 +85,7 @@ Run `release/uninstall.exe` as the same Windows user. After one confirmation it 
 
 Downloaded files are not trusted blindly: a new `config.json` must keep the installed repository and task name, `imageDir` must stay inside the repository, and sizes are limited. If a download fails, the last good picture is used.
 
-The daily run logs to `%APPDATA%\.wallpaper_rotation\logs` (its last 30 runs); the installer and uninstaller log to `%TEMP%\wallpaper_rotation_install.log` and `wallpaper_rotation_uninstall.log`. Nothing stays behind after uninstalling except these two files in `%TEMP%`, which Windows cleans up.
+The daily run logs to `%APPDATA%\.wallpaper_rotation\logs` (its last 30 runs); the installer and uninstaller log to `%TEMP%\wallpaper_rotation_install.log` and `wallpaper_rotation_uninstall.log`. The picture of the day is kept in `%TEMP%\wallpaper_rotation_images`. Nothing stays behind after uninstalling except these two log files in `%TEMP%`, which Windows cleans up.
 
 ## Development
 

@@ -54,8 +54,8 @@ function Show-Log([string]$Path) {
 }
 
 function New-Package([switch]$Encrypted) {
-    # A ZIP like GitHub's of this checkout. Its
-    # repository does not exist, so the app's downloads fail and it uses the installed files.
+    # A ZIP like GitHub's of this checkout. Its repository does not exist, so the installed
+    # app gets a stand-in for Remote.psm1 that serves the pictures from a folder of its own.
     $staging = Join-Path $env:TEMP "e2e_package_$([guid]::NewGuid())"
     $folder = Join-Path $staging 'AutoCustomBackgroundDesktop-e2e'
     New-Item -ItemType Directory -Force -Path $folder | Out-Null
@@ -69,6 +69,19 @@ function New-Package([switch]$Encrypted) {
         [IO.File]::WriteAllBytes("$folder\backgrounds\1.jpg.enc", (Protect-WpeBytes $picture $AccessKey))
     }
     $config | ConvertTo-Json -Depth 5 | Set-Content "$folder\Src\config.json" -Encoding UTF8
+    Copy-Item "$folder\backgrounds" -Destination "$folder\Src\e2e_remote\backgrounds" -Recurse
+    Set-Content "$folder\Src\Modules\Remote.psm1" -Encoding UTF8 -Value @'
+function Get-RawUrl($Config, [string]$File) { $File }
+function Get-RemoteBytes([string]$Url, [long]$MaxBytes) {
+    $path = Join-Path "$PSScriptRoot\..\e2e_remote" $Url
+    if (-not (Test-Path -LiteralPath $path)) { throw "404: $Url" }
+    return , [IO.File]::ReadAllBytes($path)
+}
+function Get-RemoteFileNames($Config, [string]$Folder) {
+    return @(Get-ChildItem -LiteralPath (Join-Path "$PSScriptRoot\..\e2e_remote" $Folder) -File | ForEach-Object Name)
+}
+Export-ModuleMember -Function Get-RawUrl, Get-RemoteBytes, Get-RemoteFileNames
+'@
 
     $zip = "$staging.zip"
     [IO.Compression.ZipFile]::CreateFromDirectory($folder, $zip, 'Optimal', $true)
@@ -174,11 +187,13 @@ function Save-Screenshot($Window, [string]$Name) {
 # --- Checks ---------------------------------------------------------------------------
 
 function Test-Installed([bool]$LockScreen) {
+    Test-That 'only the Src folder was installed' { -not (Get-ChildItem $AppDir -Directory | ForEach-Object Name | Where-Object { $_ -notin 'Src', 'cache', 'logs' }) }
+    Test-That 'only today''s picture is kept, in TEMP' { @(Get-ChildItem "$env:TEMP\wallpaper_rotation_images" -Filter 'wallpaper*' ).Count -eq 1 }
     $logs = Get-ChildItem "$AppDir\logs" -Filter *.log -ErrorAction SilentlyContinue | Get-Content -Raw -Encoding UTF8
     Test-That 'install.ps1 logged success' { (Get-Log $InstallLog) -match 'Installed\.' }
     Test-That 'the task runs daily and at logon' { (Get-ScheduledTask -TaskName $TaskName).Triggers.Count -eq 2 }
     Test-That 'the first run set the desktop wallpaper' { $logs -match 'Desktop wallpaper set' }
-    Test-That 'Windows uses it as the desktop wallpaper' { (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -like '*\cache\desktop-*.png' }
+    Test-That 'Windows uses it as the desktop wallpaper' { (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -like '*\wallpaper_rotation_images\desktop-*.png' }
     Test-That "the lock screen choice was saved ($LockScreen)" { (Get-Content "$AppDir\settings.json" -Raw | ConvertFrom-Json).targets.lockScreen -eq $LockScreen }
     Test-That "the lock screen was set only if chosen ($LockScreen)" { (Test-Path "$AppDir\cache\lockscreen-applied.flag") -eq $LockScreen }
 }
@@ -186,6 +201,7 @@ function Test-Installed([bool]$LockScreen) {
 function Test-NothingLeft {
     Test-That 'the app folder is gone' { -not (Test-Path $AppDir) }
     Test-That 'no staging folder is left' { -not (Test-Path "$AppDir.new") }
+    Test-That 'no pictures are left in TEMP' { -not (Test-Path "$env:TEMP\wallpaper_rotation_images") }
     Test-That 'the scheduled task is gone' { -not (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) }
     Test-That 'no folder in %LOCALAPPDATA%' { -not (Test-Path "$env:LOCALAPPDATA\WallpaperRotation") }
     Test-That 'no downloaded ZIP is left in TEMP' { -not (Get-ChildItem (Split-Path $InstallLog), $env:TEMP -Filter 'wallpaper_rotation_*.zip' -ErrorAction SilentlyContinue) }
@@ -196,7 +212,7 @@ function Test-NothingLeft {
 function Reset-Machine {
     # Also what a failed scenario left, so the next one starts clean.
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
-    Remove-Item $AppDir, "$AppDir.new", $InstallLog, $UninstallLog, "$env:TEMP\wallpaper_rotation_uninstall" -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $AppDir, "$AppDir.new", "$env:TEMP\wallpaper_rotation_images", $InstallLog, $UninstallLog, "$env:TEMP\wallpaper_rotation_uninstall" -Recurse -Force -ErrorAction SilentlyContinue
     Get-ChildItem (Split-Path $InstallLog), $env:TEMP -Filter 'wallpaper_rotation_*.zip' -ErrorAction SilentlyContinue | Remove-Item -Force
 }
 
