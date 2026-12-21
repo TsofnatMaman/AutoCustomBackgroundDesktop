@@ -106,6 +106,15 @@ If the workflows did not run:
 4. If there are no runs at all, verify that Actions are enabled and that the workflow files still exist in `.github/workflows/`. If a run failed, open it and inspect the first failed step before retrying.
 5. After a successful build, confirm that `release/install.exe` and `release/uninstall.exe` were updated on the intended branch. A successful commit to the source or configuration does not by itself prove that the EXE files were rebuilt.
 
+
+### אם תהליכי GitHub Actions לא הופעלו — בעברית
+
+1. פתחו את [לשונית Actions במאגר](https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/actions). אם GitHub מבקש להפעיל את Actions, עברו על ההודעה ואשרו את הפעלת התהליכים במאגר.
+2. בדקו אם **Auto Update Config and Install**, **Build EXE** ו־**Windows Wallpaper Tests** הופעלו בענף (branch) שבו ביצעתם את השינוי. אם Actions פעיל אך תהליך נדרש לא רץ, פתחו את התהליך, בחרו **Run workflow**, בחרו את הענף הנכון והפעילו אותו — אם האפשרות זמינה.
+3. שינוי ב־`Src/config.json` או הוספת תמונה אינם תואמים ישירות למסנני הנתיבים (`push.paths`) של תהליך בניית ה־EXE. בדרך כלל, תהליך סנכרון ההגדרות מופעל בעקבות השינוי, ולאחר הצלחתו אמור להתחיל תהליך בניית ה־EXE. בדקו את שתי ההרצות וודאו שהן פועלות בענף הנכון.
+4. אם אין בכלל הרצות, בדקו ש־Actions מופעל ושקובצי התהליכים עדיין נמצאים בתיקייה `.github/workflows/`. אם הרצה נכשלה, פתחו אותה ובדקו את השלב הראשון שנכשל לפני שמנסים שוב.
+5. לאחר בנייה מוצלחת, ודאו שהקבצים `release/install.exe` ו־`release/uninstall.exe` עודכנו בענף הרצוי. הצלחה בשמירת שינוי בקוד או בהגדרות **אינה מוכיחה** שקובצי ה־EXE נבנו מחדש.
+
 - `auto-update-config.yml` points `Src/config.json` and `Src/install.ps1` at the fork and at the branch that was pushed, so each event's branch installs from itself. An installed copy keeps following its branch: it ignores a `config.json` that names another one.
 - `build-exe.yml` builds the EXE files with `scripts/build_exe.ps1` ([ps2exe](https://github.com/MScholtes/PS2EXE)) and commits them to `release/`.
 - `windows-wallpaper-tests.yml` runs the tests, then builds the EXE files and runs `Tests/EndToEnd.ps1`, which clicks through their windows on the runner and uploads screenshots of them.
