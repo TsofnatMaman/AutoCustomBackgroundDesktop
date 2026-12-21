@@ -9,8 +9,9 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows your pi
 ## Setting up an event
 
 1. Fork this repository and create a branch for the event.
-2. Upload a picture to `backgrounds/`.
-3. Edit `Src/config.json`:
+2. Open your fork's **Actions** tab and click **"I understand my workflows, go ahead and enable them."** GitHub disables all workflows on every new fork by default, so without this step nothing below will ever run.
+3. Upload a picture to `backgrounds/`.
+4. Edit `Src/config.json`:
 
    ```json
    {
@@ -40,8 +41,8 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows your pi
    | `wallpaper.time` | The suggested daily update time (`HH:mm`). It also updates at every logon. |
    | `wallpaper.targets` | The suggested places: the desktop, the lock screen or both. |
 
-4. Wait for the **Auto Update Config and Install** and **Build EXE** actions to finish.
-5. Download `release/install.exe` and run it on the computer, from the desktop of the user whose wallpaper should change. It needs no administrator rights and installs only for that user. To install for someone else, send them just this file.
+5. Wait for the **Auto Update Config and Install** and **Build EXE** actions to finish.
+6. Download `release/install.exe` and run it on the computer, from the desktop of the user whose wallpaper should change. It needs no administrator rights and installs only for that user. To install for someone else, send them just this file.
 
 The installer is a short wizard: it shows the date and a preview of the text, lets the user change the daily time and choose the desktop, the lock screen or both (starting from `wallpaper.time` and `wallpaper.targets`), then shows each install step with a progress bar and finally the new wallpaper. The choices are kept in `%APPDATA%\.wallpaper_countdown\settings.json`, so later changes to `config.json` do not override them. `install.exe -Silent` installs without a window, with the values in `config.json`.
 
@@ -104,6 +105,4 @@ GitHub Actions:
 
 ### Your fork's Actions tab shows no runs at all
 
-GitHub disables all workflows on a new fork by default, and a fork's Actions tab shows **"This workflow has no runs yet"** for every workflow until someone with write access turns them on — pushing commits will not start them on its own. To enable them: open your fork's **Actions** tab while signed in, and click **"I understand my workflows, go ahead and enable them."** From then on, every push runs `auto-update-config.yml`.
-
-Once Actions are enabled, keep in mind that `build-exe.yml` does not run on every push: it only triggers on a push that touches `Src/install.ps1`, `Src/uninstall.ps1`, `Src/SetupWindow.ps1`, `Src/icons/**`, or `scripts/build_exe.ps1` (see the `paths:` filter at the top of the workflow file), or after `auto-update-config.yml` finishes successfully. Editing `Src/config.json` or adding a picture is expected to run `auto-update-config.yml` but **not** rebuild the EXE files by itself — that's normal, not a failure.
+That means step 2 above (enabling workflows on your fork) hasn't been done yet — do that first. Once enabled, note that `build-exe.yml` only rebuilds the EXE files on a push that touches `Src/install.ps1`, `Src/uninstall.ps1`, `Src/SetupWindow.ps1`, `Src/icons/**`, or `scripts/build_exe.ps1` (see its `paths:` filter), or after `auto-update-config.yml` finishes successfully — editing `Src/config.json` or adding a picture alone won't rebuild them, and that's expected.
