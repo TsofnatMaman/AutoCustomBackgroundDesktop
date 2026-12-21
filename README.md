@@ -98,16 +98,6 @@ python3 -m unittest discover -s Tests -p 'test_*.py'
 
 GitHub Actions:
 
-If the workflows did not run:
-
-1. Open the repository's [Actions tab](https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/actions). If GitHub asks you to enable Actions, review the prompt and enable workflows for this repository.
-2. Check **Auto Update Config and Install**, **Build EXE**, and **Windows Wallpaper Tests** for a run on the branch you changed. If Actions is enabled but a required workflow has no run, open that workflow, select **Run workflow**, choose the correct branch, and start it when manual dispatch is available.
-3. Changes to `Src/config.json` or a new picture do not directly match the EXE build workflow's `push.paths` filters. Normally, the metadata-sync workflow runs on a push, and the EXE build should follow when that workflow succeeds. Check both runs and their branch names.
-4. If there are no runs at all, verify that Actions are enabled and that the workflow files still exist in `.github/workflows/`. If a run failed, open it and inspect the first failed step before retrying.
-5. After a successful build, confirm that `release/install.exe` and `release/uninstall.exe` were updated on the intended branch. A successful commit to the source or configuration does not by itself prove that the EXE files were rebuilt.
-
-
-
 - `auto-update-config.yml` points `Src/config.json` and `Src/install.ps1` at the fork and at the branch that was pushed, so each event's branch installs from itself. An installed copy keeps following its branch: it ignores a `config.json` that names another one.
 - `build-exe.yml` builds the EXE files with `scripts/build_exe.ps1` ([ps2exe](https://github.com/MScholtes/PS2EXE)) and commits them to `release/`.
 - `windows-wallpaper-tests.yml` runs the tests, then builds the EXE files and runs `Tests/EndToEnd.ps1`, which clicks through their windows on the runner and uploads screenshots of them.
