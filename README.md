@@ -101,3 +101,9 @@ GitHub Actions:
 - `auto-update-config.yml` points `Src/config.json` and `Src/install.ps1` at the fork and at the branch that was pushed, so each event's branch installs from itself. An installed copy keeps following its branch: it ignores a `config.json` that names another one.
 - `build-exe.yml` builds the EXE files with `scripts/build_exe.ps1` ([ps2exe](https://github.com/MScholtes/PS2EXE)) and commits them to `release/`.
 - `windows-wallpaper-tests.yml` runs the tests, then builds the EXE files and runs `Tests/EndToEnd.ps1`, which clicks through their windows on the runner and uploads screenshots of them.
+
+### Your fork's Actions tab shows no runs at all
+
+GitHub disables all workflows on a new fork by default, and a fork's Actions tab shows **"This workflow has no runs yet"** for every workflow until someone with write access turns them on — pushing commits will not start them on its own. To enable them: open your fork's **Actions** tab while signed in, and click **"I understand my workflows, go ahead and enable them."** From then on, every push runs `auto-update-config.yml`.
+
+Once Actions are enabled, keep in mind that `build-exe.yml` does not run on every push: it only triggers on a push that touches `Src/install.ps1`, `Src/uninstall.ps1`, `Src/SetupWindow.ps1`, `Src/icons/**`, or `scripts/build_exe.ps1` (see the `paths:` filter at the top of the workflow file), or after `auto-update-config.yml` finishes successfully. Editing `Src/config.json` or adding a picture is expected to run `auto-update-config.yml` but **not** rebuild the EXE files by itself — that's normal, not a failure.

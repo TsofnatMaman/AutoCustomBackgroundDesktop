@@ -31,3 +31,9 @@
 - רק התמונות מוצפנות. `config.json` ושמות הקבצים נשארים גלויים.
 - מי שיש לו את הקוד יכול לפתוח את כל התמונות שהוצפנו בו. מומלץ קוד נפרד לכל אירוע.
 - תמונות שכבר הועלו בלי הצפנה נשארות גלויות בהיסטוריית הריפו.
+
+## בפורק שלכם לשונית ה-Actions ריקה (0 הרצות)
+
+GitHub משבית כברירת מחדל את כל ה-Workflows בכל פורק חדש, ובלשונית Actions של פורק כזה כל תהליך יראה **"This workflow has no runs yet"** עד שמישהו עם הרשאת כתיבה מפעיל אותם — דחיפת קומיטים לבדה לא תפעיל אותם. כדי להפעיל: פתחו את לשונית **Actions** בפורק שלכם כשאתם מחוברים, ולחצו על **"I understand my workflows, go ahead and enable them."** מרגע זה כל push יפעיל את `auto-update-config.yml`.
+
+גם לאחר ההפעלה, שימו לב: `build-exe.yml` לא רץ על כל push — הוא מוגדר לרוץ רק על שינוי שנוגע ל-`Src/install.ps1`, `Src/uninstall.ps1`, `Src/SetupWindow.ps1`, `Src/icons/**` או `scripts/build_exe.ps1` (ראו את מסנן ה-`paths:` בתחילת קובץ ה-workflow), או בעקבות הרצה מוצלחת של `auto-update-config.yml`. עריכת `Src/config.json` או הוספת תמונה אמורות להפעיל את `auto-update-config.yml` אך **לא** לבנות מחדש את קובצי ה-EXE בעצמן — וזה תקין, לא תקלה.
