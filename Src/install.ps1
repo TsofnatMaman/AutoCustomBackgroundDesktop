@@ -210,6 +210,13 @@ function Install-Files([string]$AppDir) {
             $done++
         }
         if (-not (Test-Path (Join-Path $staging 'Src\daily_run.ps1'))) { throw 'The download has no Src folder.' }
+        # The note that the app changed the lock screen outlives a reinstall: without it
+        # uninstall.ps1 would leave that picture on the lock screen.
+        $flag = Join-Path $AppDir 'cache\lockscreen-applied.flag'
+        if (Test-Path $flag) {
+            New-Item -ItemType Directory -Force -Path (Join-Path $staging 'cache') | Out-Null
+            Copy-Item -LiteralPath $flag -Destination (Join-Path $staging 'cache')
+        }
         if (Test-Path $AppDir) { Remove-Item -LiteralPath $AppDir -Recurse -Force }
         Move-Item -LiteralPath $staging -Destination $AppDir
     }
