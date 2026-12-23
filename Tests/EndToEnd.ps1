@@ -64,9 +64,10 @@ function New-Package([switch]$Encrypted) {
     $config.github.username = 'e2e-no-such-user-0'
     if ($Encrypted) {
         # The only picture is encrypted, as docs/index.html does.
-        $picture = [IO.File]::ReadAllBytes("$folder\backgrounds\1.jpg")
+        $file = Get-ChildItem "$folder\backgrounds" -File | Sort-Object Name | Select-Object -First 1
+        $picture = [IO.File]::ReadAllBytes($file.FullName)
         Remove-Item "$folder\backgrounds\*" -Force
-        [IO.File]::WriteAllBytes("$folder\backgrounds\1.jpg.enc", (Protect-WpeBytes $picture $AccessKey))
+        [IO.File]::WriteAllBytes("$folder\backgrounds\$($file.Name).enc", (Protect-WpeBytes $picture $AccessKey))
     }
     $config | ConvertTo-Json -Depth 5 | Set-Content "$folder\Src\config.json" -Encoding UTF8
     Copy-Item "$folder\backgrounds" -Destination "$folder\Src\e2e_remote\backgrounds" -Recurse
