@@ -160,7 +160,10 @@ function Initialize-Installation {
     Open-Package
     $script:Config = Read-PackageConfig
     $script:TaskName = "$($Config.system.taskName)-$($User.Sid)"
+    $script:TargetDate = $Config.wallpaper.targetDate -as [datetime]
+    if (-not $TargetDate) { throw 'config.json has no valid wallpaper.targetDate.' }
     if (-not ($Config.wallpaper.time -as [datetime])) { throw 'config.json has no valid wallpaper.time.' }
+    $script:DaysLeft = ($TargetDate - (Get-Date).Date).Days
     $script:Choices = @{
         Time       = $Config.wallpaper.time
         Desktop    = $Config.wallpaper.targets.desktop -ne $false
