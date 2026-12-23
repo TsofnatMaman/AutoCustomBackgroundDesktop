@@ -69,7 +69,7 @@ Run `release/uninstall.exe` as the same Windows user. After one confirmation it 
 
 | File | Role |
 |---|---|
-| `Src/install.ps1` | Built into `install.exe`. Downloads the repository, keeps only its `Src` folder in `%APPDATA%\.wallpaper_countdown`, registers the scheduled task and runs it once. |
+| `Src/install.ps1` | Built into `install.exe`. Downloads only the files it needs (its `Src` folder and the image, not the rest of the repository) and keeps them in `%APPDATA%\.wallpaper_countdown`, registers the scheduled task and runs it once. |
 | `Src/run_hidden.vbs` | Started by the scheduled task; runs `daily_run.ps1` without a window. |
 | `Src/daily_run.ps1` | The daily update: refresh `config.json` and the picture, draw the countdown, set the wallpaper; uninstall on the target date. |
 | `Src/uninstall.ps1` | Built into `uninstall.exe`. |
