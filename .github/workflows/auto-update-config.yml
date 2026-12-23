@@ -6,6 +6,9 @@ name: Auto Update Config and Install
 # another one (Test-Config).
 on:
   push:
+    # Not on a pull request's working branches: their name would be squash-merged into the
+    # target branch and point installs at a branch that is deleted afterwards.
+    branches-ignore: ['claude/**']
 
 jobs:
   update-files:
