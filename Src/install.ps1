@@ -18,7 +18,7 @@ param(
 # Set by .github/workflows/auto-update-config.yml from the repository and branch.
 $githubUsername = 'TsofnatMaman'
 $githubRepoName = 'AutoCustomBackgroundDesktop'
-$githubBranchName = 'claude/installer-selective-download'
+$githubBranchName = 'claude/uninstall-any-variant'
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
