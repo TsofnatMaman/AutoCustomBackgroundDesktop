@@ -1,4 +1,4 @@
-﻿# Installs the app for the current Windows user: downloads this repository, keeps only its
+﻿# Installs the app for the current Windows user: downloads the files it needs from this repository, keeps only its
 # Src folder in their %APPDATA%\.wallpaper_rotation, registers a scheduled task that runs Src/daily_run.ps1
 # daily and at logon, and runs it once.
 #
@@ -10,7 +10,8 @@
 #   install.exe -Silent   installs with the time and places in the repository's config.json.
 param(
     [switch]$Silent,
-    # Where to download the repository's ZIP from; by default the branch below on GitHub.
+    # A ZIP of the repository to install from instead of GitHub (for tests); by default
+    # the branch below on GitHub, of which only the needed files are downloaded.
     [string]$Source
 )
 
@@ -22,7 +23,6 @@ $githubBranchName = 'inspirational-quotes-spotlight'
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 'Tls12'
-if (-not $Source) { $Source = "https://github.com/$githubUsername/$githubRepoName/archive/refs/heads/$githubBranchName.zip" }
 $AppDir = Join-Path $env:APPDATA '.wallpaper_rotation'
 $LogFile = Join-Path $env:TEMP 'wallpaper_rotation_install.log'
 $Zip = Join-Path $env:TEMP "wallpaper_rotation_$([guid]::NewGuid()).zip"
@@ -71,29 +71,63 @@ function Save-Download([string]$Url, [string]$Path) {
     }
 }
 
-function Read-PackageConfig([string]$Zip) {
-    # The archive holds a single "<repository>-<branch>" folder. Some ZIP tools separate
-    # folders with \ instead of /.
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
+# --- The repository's files -----------------------------------------------------------
+# Only what is needed is downloaded: the repository's file list (one request), its Src
+# folder (the program, about 600 KB) and, to check the access key, one encrypted picture.
+# Not the whole repository: its pictures can be many megabytes.
+
+$PackageNames = @()   # the paths of all the repository's files, such as "Src/config.json"
+
+function Get-WebBytes([string]$Url) {
+    $request = [Net.WebRequest]::Create([uri]$Url)
+    $request.UserAgent = 'wallpaper-installer'   # GitHub's API refuses requests without one
+    $request.Timeout = 60000
+    $response = $request.GetResponse()
     try {
-        $entry = $archive.Entries | Where-Object FullName -Match '^[^/\\]+[/\\]Src[/\\]config\.json$' | Select-Object -First 1
-        if (-not $entry) { throw 'The download has no Src/config.json.' }
-        $reader = [IO.StreamReader]::new($entry.Open())
-        try { return $reader.ReadToEnd() | ConvertFrom-Json }
-        finally { $reader.Dispose() }
+        $copy = [IO.MemoryStream]::new()
+        $response.GetResponseStream().CopyTo($copy)
+        return , $copy.ToArray()
     }
-    finally { $archive.Dispose() }
+    finally { if ($response) { $response.Dispose() } }
 }
 
-function Read-PackageEntry([string]$Zip, [string]$Path) {
-    # The bytes of a file of the archive, given its path in the repository, or $null.
+function Get-EscapedPath([string]$Path) {
+    return ($Path -split '/' | ForEach-Object { [uri]::EscapeDataString($_) }) -join '/'
+}
+
+function Open-Package {
+    # Reads the list of the repository's files. With -Source, from that ZIP instead.
+    if ($Source) {
+        Save-Download $Source $Zip
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
+        try {
+            # A single "<repository>-<branch>" folder holds everything. Some ZIP tools
+            # separate folders with \ instead of /.
+            $script:PackageNames = @($archive.Entries | Where-Object Name |
+                ForEach-Object { $_.FullName -replace '\\', '/' -replace '^[^/]+/', '' })
+        }
+        finally { $archive.Dispose() }
+        return
+    }
+    Set-Status 'מחפשים את הקבצים...'
+    $url = "https://api.github.com/repos/$githubUsername/$githubRepoName/git/trees/$(Get-EscapedPath $githubBranchName)?recursive=1"
+    $tree = [Text.Encoding]::UTF8.GetString((Get-WebBytes $url)) | ConvertFrom-Json
+    if ($tree.truncated) { throw 'The repository has too many files to list.' }
+    $script:PackageNames = @($tree.tree | Where-Object type -eq 'blob' | ForEach-Object { $_.path })
+}
+
+function Get-PackageFile([string]$Path) {
+    # The bytes of a file of the repository, given its path, or $null if there is none.
+    $Path = $Path.Replace('\', '/').TrimStart('/')
+    if ($PackageNames -cnotcontains $Path) { return $null }
+    if (-not $Source) {
+        return , (Get-WebBytes "https://raw.githubusercontent.com/$githubUsername/$githubRepoName/$githubBranchName/$(Get-EscapedPath $Path)")
+    }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
     try {
-        $pattern = '^[^/\\]+[/\\]' + ([regex]::Escape($Path.Replace('\', '/').TrimStart('/')) -replace '/', '[/\\]') + '$'
-        $entry = $archive.Entries | Where-Object FullName -Match $pattern | Select-Object -First 1
-        if (-not $entry) { return $null }
+        $entry = $archive.Entries | Where-Object { ($_.FullName -replace '\\', '/' -replace '^[^/]+/', '') -ceq $Path } | Select-Object -First 1
         $stream = $entry.Open()
         $copy = [IO.MemoryStream]::new()
         try { $stream.CopyTo($copy); return , $copy.ToArray() }
@@ -102,26 +136,25 @@ function Read-PackageEntry([string]$Zip, [string]$Path) {
     finally { $archive.Dispose() }
 }
 
-function Find-EncryptedImage([string]$Zip, [string]$Folder, [bool]$Subfolders) {
-    # The repository path of the first encrypted image in the folder, or $null.
-    $path = ($Folder -replace '\\', '/').Trim('/')
-    $pattern = '^[^/\\]+[/\\]' + ([regex]::Escape($path) -replace '/', '[/\\]') + '[/\\]' + $(if ($Subfolders) { '((?:[^/\\]+[/\\])*' } else { '(' }) + '[^/\\]+\.(?:jpg|jpeg|png|bmp)\.enc)$'
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
-    try {
-        $names = @($archive.Entries | ForEach-Object { [regex]::Match($_.FullName, $pattern) } |
-            Where-Object Success | ForEach-Object { $_.Groups[1].Value })
-    }
-    finally { $archive.Dispose() }
-    if (-not $names) { return $null }
-    $first = $names | Sort-Object | Select-Object -First 1
-    return "$path/$($first -replace '\\', '/')"
+function Read-PackageConfig {
+    $bytes = Get-PackageFile 'Src/config.json'
+    if (-not $bytes) { throw 'The download has no Src/config.json.' }
+    return [Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xFEFF) | ConvertFrom-Json
 }
 
-function Import-PackageCrypto([string]$Zip) {
+function Find-EncryptedImage([string]$Folder, [bool]$Subfolders) {
+    # The repository path of the first encrypted image in the folder, or $null.
+    $path = ($Folder -replace '\\', '/').Trim('/')
+    $pattern = '^' + [regex]::Escape("$path/") + $(if ($Subfolders) { '(?:[^/]+/)*' } else { '' }) + '[^/]+\.(?:jpg|jpeg|png|bmp)\.enc$'
+    $names = @($PackageNames | Where-Object { $_ -match $pattern })
+    if (-not $names) { return $null }
+    return $names | Sort-Object | Select-Object -First 1
+}
+
+function Import-PackageCrypto {
     # Loads the repository's Src/Modules/Crypto.psm1, to check the access key here. From
     # its text, not as a file: Windows can refuse to load script files.
-    $bytes = Read-PackageEntry $Zip 'Src/Modules/Crypto.psm1'
+    $bytes = Get-PackageFile 'Src/Modules/Crypto.psm1'
     if (-not $bytes) { return $false }
     $text = [Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xFEFF)
     New-Module -Name WpeCrypto -ScriptBlock ([scriptblock]::Create($text)) | Import-Module -Global
@@ -129,12 +162,12 @@ function Import-PackageCrypto([string]$Zip) {
 }
 
 function Initialize-Installation {
-    # Checks the user, downloads the repository and reads its config.json.
+    # Checks the user, lists the repository's files and reads its config.json.
     $script:User = Get-InstallUser
-    Write-Log "Installing for $($User.Account) from $Source."
+    Write-Log "Installing for $($User.Account) from $(if ($Source) { $Source } else { "$githubUsername/$githubRepoName ($githubBranchName)" })."
 
-    Save-Download $Source $Zip
-    $script:Config = Read-PackageConfig $Zip
+    Open-Package
+    $script:Config = Read-PackageConfig
     $script:TaskName = "$($Config.system.taskName)-$($User.Sid)"
     if (-not ($Config.wallpaper.time -as [datetime])) { throw 'config.json has no valid wallpaper.time.' }
     $script:Choices = @{
@@ -145,20 +178,20 @@ function Initialize-Installation {
     }
 
     # Encrypted images ("<name>.<ext>.enc") need the access key. It is asked for here,
-    # and checked against the first one in the download, so that the first update has it.
-    # If it cannot be checked, daily_run.ps1 asks for the key itself.
+    # and checked against the first one in the repository, so that the first update has
+    # it. If it cannot be checked, daily_run.ps1 asks for the key itself.
     $script:EncryptedImage = $null
     try {
-        $path = Find-EncryptedImage $Zip $Config.github.imageDir ($Config.github.includeSubfolders -eq $true)
+        $path = Find-EncryptedImage $Config.github.imageDir ($Config.github.includeSubfolders -eq $true)
         if ($path) {
-            $image = Read-PackageEntry $Zip $path
-            if ($image -and (Import-PackageCrypto $Zip)) { $script:EncryptedImage = $image }
+            $image = Get-PackageFile $path
+            if ($image -and (Import-PackageCrypto)) { $script:EncryptedImage = $image }
         }
     }
     catch { Write-Log "The access key cannot be checked here: $_" }
 }
 
-function Install-Files([string]$Zip, [string]$AppDir) {
+function Install-Files([string]$AppDir) {
     # Only the program (the repository's Src folder), not the rest of the repository: the
     # pictures are downloaded one at a time when they are needed.
     $staging = "$AppDir.new"
@@ -166,21 +199,16 @@ function Install-Files([string]$Zip, [string]$AppDir) {
         Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
         New-Item -ItemType Directory -Force -Path $staging | Out-Null
         $root = [IO.Path]::GetFullPath($staging) + [IO.Path]::DirectorySeparatorChar
-        # Not Expand-Archive: it lives in a script module, which Windows refuses to load
-        # where the execution policy blocks scripts (the default on Windows client), and
-        # then the installer fails with "the module could not be loaded".
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
-        try {
-            foreach ($entry in $archive.Entries) {
-                if ($entry.FullName -notmatch '^[^/\\]+[/\\](Src[/\\].+)$' -or -not $entry.Name) { continue }
-                $target = [IO.Path]::GetFullPath((Join-Path $staging $Matches[1]))
-                if (-not $target.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw "Unsafe path in the download: $($entry.FullName)" }
-                New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
-                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $true)
-            }
+        $files = @($PackageNames | Where-Object { $_ -match '^Src/.+' })
+        $done = 0
+        foreach ($name in $files) {
+            Set-Status ('הורדו {0} מתוך {1} קבצים' -f $done, $files.Count)
+            $target = [IO.Path]::GetFullPath((Join-Path $staging $name))
+            if (-not $target.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw "Unsafe path in the download: $name" }
+            New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+            [IO.File]::WriteAllBytes($target, (Get-PackageFile $name))
+            $done++
         }
-        finally { $archive.Dispose() }
         if (-not (Test-Path (Join-Path $staging 'Src\daily_run.ps1'))) { throw 'The download has no Src folder.' }
         if (Test-Path $AppDir) { Remove-Item -LiteralPath $AppDir -Recurse -Force }
         Move-Item -LiteralPath $staging -Destination $AppDir
@@ -231,7 +259,7 @@ function Invoke-FirstRun([string]$TaskName) {
 }
 
 $InstallSteps = @(
-    @{ Name = 'העתקת הקבצים'; Action = { Install-Files $Zip $AppDir } }
+    @{ Name = 'העתקת הקבצים'; Action = { Install-Files $AppDir } }
     @{ Name = 'שמירת ההגדרות'; Action = { Save-Settings $AppDir $Choices.Desktop $Choices.LockScreen } }
     @{ Name = 'רישום העדכון היומי'; Action = { Register-Task $TaskName $AppDir $Choices.Time $User.Account } }
     @{

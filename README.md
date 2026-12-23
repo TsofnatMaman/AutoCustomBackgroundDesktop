@@ -75,7 +75,7 @@ Run `release/uninstall.exe` as the same Windows user. After one confirmation it 
 
 | File | Role |
 |---|---|
-| `Src/install.ps1` | Built into `install.exe`. Downloads the repository, keeps only its `Src` folder in `%APPDATA%\.wallpaper_rotation`, registers the scheduled task and runs it once. |
+| `Src/install.ps1` | Built into `install.exe`. Downloads only the files it needs (its `Src` folder, not the pictures) and keeps them in `%APPDATA%\.wallpaper_rotation`, registers the scheduled task and runs it once. |
 | `Src/run_hidden.vbs` | Started by the scheduled task; runs `daily_run.ps1` without a window. |
 | `Src/daily_run.ps1` | The daily update: refresh `config.json`, pick the day's picture, download it and set the wallpaper. |
 | `Src/uninstall.ps1` | Built into `uninstall.exe`. |
