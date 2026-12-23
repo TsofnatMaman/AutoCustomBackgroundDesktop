@@ -66,7 +66,7 @@ function New-Package([switch]$Encrypted) {
         # The only picture is encrypted, as docs/index.html does.
         $file = Get-ChildItem "$folder\backgrounds" -File | Sort-Object Name | Select-Object -First 1
         $picture = [IO.File]::ReadAllBytes($file.FullName)
-        Remove-Item "$folder\backgrounds\*" -Force
+        Get-ChildItem "$folder\backgrounds" -Force | Remove-Item -Recurse -Force
         [IO.File]::WriteAllBytes("$folder\backgrounds\$($file.Name).enc", (Protect-WpeBytes $picture $AccessKey))
     }
     $config | ConvertTo-Json -Depth 5 | Set-Content "$folder\Src\config.json" -Encoding UTF8
