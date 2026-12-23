@@ -12,7 +12,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$AppDir = Join-Path $env:APPDATA '.wallpaper_countdown'
+# This version's folder, or else the other version's (countdown and rotation): the user has
+# one of them at a time, and either uninstaller removes whichever is installed.
+$AppDir = @('.wallpaper_countdown', '.wallpaper_rotation') | ForEach-Object { Join-Path $env:APPDATA $_ } |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $AppDir) { $AppDir = Join-Path $env:APPDATA '.wallpaper_countdown' }
 $LogFile = Join-Path $env:TEMP 'wallpaper_countdown_uninstall.log'
 $Account = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $ExitCode = 1
@@ -52,7 +56,9 @@ $UninstallSteps = @(
     @{
         Name   = 'מחיקת הקבצים'
         Action = {
-            Remove-Item -LiteralPath (Join-Path $env:TEMP 'wallpaper_countdown_images') -Recurse -Force -ErrorAction SilentlyContinue
+            foreach ($name in 'wallpaper_countdown_images', 'wallpaper_rotation_images') {
+                Remove-Item -LiteralPath (Join-Path $env:TEMP $name) -Recurse -Force -ErrorAction SilentlyContinue
+            }
             Remove-Item -LiteralPath $AppDir -Recurse -Force
         }
     }
