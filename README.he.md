@@ -22,7 +22,7 @@
   "rules": [
     {
       "name": "אלול", "enabled": true, "calendar": "hebrew", "from": "1 Elul", "to": "29 Elul",
-      "year": null, "dir": "backgrounds/elul", "includeSubfolders": null, "rotation": "fromStart"
+      "year": null, "dir": "backgrounds/elul", "includeSubfolders": false, "rotation": "fromStart"
     }
   ]
 }
@@ -33,7 +33,7 @@
 - `name`: שם ליומן, אפשר `null`. `enabled`: `false` מכבה את הכלל בלי למחוק אותו, `null` פירושו פעיל.
 - `calendar`: `hebrew` או `gregorian`. `from` ו-`to`: `"יום חודש"`, שני הימים נכללים, למשל `"10 Tishrei"` או `"4 Dec"` (חודשים עבריים אפשר גם בעברית). אם `from` מאוחר מ-`to` בשנה, התקופה חוצה את ראש השנה, כמו `"1 Elul"` עד `"1 Tishrei"`. `"Adar"` הוא אדר ב' בשנה מעוברת, ואת אדר א' כותבים `"Adar I"`.
 - `year`: שנה עברית (5787) או לועזית (2027) כדי להפעיל את הכלל רק בה, לפי השנה שבה התקופה מתחילה. `null` חוזר בכל שנה.
-- `dir`: תיקיית התמונות. `includeSubfolders`: כמו `github.includeSubfolders` לתיקייה הזו, `null` לוקח את ההגדרה הכללית.
+- `dir`: תיקיית התמונות. `includeSubfolders`: `true` או `false` בלבד (לא `null`), אם לקחת גם תמונות מתתי התיקיות של `dir`.
 - `rotation`: `fromStart` מציג ביום הראשון של התקופה את התמונה הראשונה. `global` או `null`: כמו בכל מקום אחר, לפי הימים מאז 2000-01-01.
 
 `"enabled": false` ב-`schedule` מכבה את כל הכללים. כשכללים חופפים, זה עם התקופה הקצרה ביותר מנצח (ובשוויון, הראשון ברשימה). בלי כלל להיום, או כשתיקיית הכלל חסרה או בלי תמונות, משתמשים ב-`github.imageDir`. כלל לא תקין מדולג והיומן אומר למה. היום מתחלף בחצות, לא בשקיעה.

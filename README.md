@@ -65,7 +65,7 @@ Add rules to `schedule` in `Src/config.json` to take the pictures from another f
   "rules": [
     {
       "name": "Elul", "enabled": true, "calendar": "hebrew", "from": "1 Elul", "to": "29 Elul",
-      "year": null, "dir": "backgrounds/elul", "includeSubfolders": null, "rotation": "fromStart"
+      "year": null, "dir": "backgrounds/elul", "includeSubfolders": false, "rotation": "fromStart"
     }
   ]
 }
@@ -81,7 +81,7 @@ Every rule has all of these fields, with `null` where one is not needed (a missi
 | `from`, `to` | `"day month"`, both days included: `"10 Tishrei"`, `"4 Dec"` (Hebrew months can also be written in Hebrew). If `from` is later in the year than `to`, the period goes through the new year, as in `"1 Elul"` to `"1 Tishrei"`. `"Adar"` is Adar II in a leap year; write `"Adar I"` for the first one. |
 | `year` | A Hebrew (5787) or Gregorian (2027) year, to use the rule only in that year (the year the period starts in). `null` repeats it every year. |
 | `dir` | The picture folder for the period. |
-| `includeSubfolders` | Like `github.includeSubfolders`, for this folder. `null` uses that one. |
+| `includeSubfolders` | `true` or `false` (never `null`): whether the pictures of the subfolders of `dir` are used too. |
 | `rotation` | `fromStart`: the first day of the period shows the first picture. `global` or `null`: as everywhere else, by the day since 2000-01-01. |
 
 `schedule.enabled` set to `false` turns off every rule. When rules overlap, the one with the shortest period wins (the first one listed if they are equal). With no rule for today, or when the rule's folder is missing or has no pictures, `github.imageDir` is used. A rule that is invalid is skipped, and the log says why. The day changes at midnight, not at sunset.

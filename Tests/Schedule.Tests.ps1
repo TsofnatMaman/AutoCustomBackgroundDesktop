@@ -3,7 +3,7 @@
     Import-Module "$PSScriptRoot/../Src/Modules/Schedule.psm1" -Force
 
     function New-Rule([string]$Calendar, [string]$From, [string]$To, [string]$Dir = 'backgrounds/event', $Year = $null,
-        $Enabled = $null, $Rotation = $null, $Name = $null, $IncludeSubfolders = $null) {
+        $Enabled = $null, $Rotation = $null, $Name = $null, $IncludeSubfolders = $false) {
         # All the fields, as a rule must have them. The way a config.json gives them.
         [pscustomobject]@{
             name = $Name; enabled = $Enabled; calendar = $Calendar; from = $From; to = $To
@@ -167,6 +167,7 @@ Describe 'Get-RuleProblem' {
         @{ Case = 'dir is null'; Edit = { param($r) $r.dir = $null } }
         @{ Case = 'dir leaves the repository'; Edit = { param($r) $r.dir = '../x' } }
         @{ Case = 'includeSubfolders is text'; Edit = { param($r) $r.includeSubfolders = 'yes' } }
+        @{ Case = 'includeSubfolders is null'; Edit = { param($r) $r.includeSubfolders = $null } }
     ) {
         $rule = New-Rule hebrew '1 Elul' '29 Elul'
         & $Edit $rule
@@ -245,7 +246,7 @@ Describe 'Get-ScheduleFolder' {
 
     It 'passes on the includeSubfolders of the rule' {
         (Get-ScheduleFolder (New-Config (New-Rule hebrew '1 Elul' '29 Elul' -IncludeSubfolders $true)) ([datetime]'2026-09-01')).Subfolders | Should -BeTrue
-        (Get-ScheduleFolder (New-Config (New-Rule hebrew '1 Elul' '29 Elul')) ([datetime]'2026-09-01')).Subfolders | Should -BeNullOrEmpty
+        (Get-ScheduleFolder (New-Config (New-Rule hebrew '1 Elul' '29 Elul')) ([datetime]'2026-09-01')).Subfolders | Should -BeFalse
     }
 
     It 'skips a disabled rule, so the next one applies' {

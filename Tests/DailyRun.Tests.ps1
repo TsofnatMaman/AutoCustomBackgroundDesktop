@@ -40,7 +40,7 @@ BeforeAll {
         # A schedule rule that covers today only, with all its fields.
         $today = Get-Date
         $day = '{0} {1}' -f $today.Day, $today.ToString('MMM', [cultureinfo]::InvariantCulture)
-        [ordered]@{ name = 'today'; enabled = $Enabled; calendar = 'gregorian'; from = $day; to = $day; year = $null; dir = $Dir; includeSubfolders = $null; rotation = $Rotation }
+        [ordered]@{ name = 'today'; enabled = $Enabled; calendar = 'gregorian'; from = $day; to = $day; year = $null; dir = $Dir; includeSubfolders = $false; rotation = $Rotation }
     }
 
     function New-Schedule($Rules, $Enabled = $null) {

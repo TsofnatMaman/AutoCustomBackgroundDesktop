@@ -89,7 +89,7 @@ function Get-RuleProblem($Rule) {
     }
     if ($null -ne $Rule.year -and ($Rule.year -isnot [int] -and $Rule.year -isnot [long] -or $Rule.year -lt 1)) { return '"year" must be a number or null' }
     if ($Rule.dir -isnot [string] -or -not (Get-SafeImageDir $Rule.dir)) { return """dir"" is not a folder inside the repository: $($Rule.dir)" }
-    if ($null -ne $Rule.includeSubfolders -and $Rule.includeSubfolders -isnot [bool]) { return '"includeSubfolders" must be true, false or null' }
+    if ($Rule.includeSubfolders -isnot [bool]) { return '"includeSubfolders" must be true or false' }
     if ($null -ne $Rule.rotation -and ($Rule.rotation -isnot [string] -or $Rule.rotation -inotin 'global', 'fromStart')) { return '"rotation" must be "global", "fromStart" or null' }
     return $null
 }

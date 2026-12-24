@@ -20,7 +20,7 @@
         "to": "29 Elul",
         "year": null,
         "dir": "backgrounds/elul",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": "fromStart"
       },
       {
@@ -31,7 +31,7 @@
         "to": "2 Tishrei",
         "year": null,
         "dir": "backgrounds/rosh-hashana",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": "fromStart"
       },
       {
@@ -42,7 +42,7 @@
         "to": "3 Tishrei",
         "year": null,
         "dir": "backgrounds/zom-gedalia",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": null
       },
       {
@@ -53,7 +53,7 @@
         "to": "9 Tishrei",
         "year": null,
         "dir": "backgrounds/aseret-yemei-teshuva",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": "fromStart"
       },
       {
@@ -64,7 +64,7 @@
         "to": "10 Tishrei",
         "year": null,
         "dir": "backgrounds/yom-kipur",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": null
       },
       {
@@ -75,7 +75,7 @@
         "to": "21 Tishrei",
         "year": null,
         "dir": "backgrounds/sukkot",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": "fromStart"
       },
       {
@@ -86,7 +86,7 @@
         "to": "22 Tishrei",
         "year": null,
         "dir": "backgrounds/simchat-torah",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": null
       },
       {
@@ -97,7 +97,7 @@
         "to": "5 Dec",
         "year": null,
         "dir": "backgrounds/veten-tal-diaspora",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": "fromStart"
       },
       {
@@ -108,7 +108,7 @@
         "to": "9 Cheshvan",
         "year": null,
         "dir": "backgrounds/veten-tal",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": "fromStart"
       },
       {
@@ -119,7 +119,7 @@
         "to": "2 Tevet",
         "year": null,
         "dir": "backgrounds/chanukah",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": "fromStart"
       },
       {
@@ -130,7 +130,7 @@
         "to": "15 Shevat",
         "year": null,
         "dir": "backgrounds/tu-bishvat",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": null
       },
       {
@@ -141,7 +141,7 @@
         "to": "15 Adar",
         "year": null,
         "dir": "backgrounds/purim",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": "fromStart"
       },
       {
@@ -152,7 +152,7 @@
         "to": "21 Nisan",
         "year": null,
         "dir": "backgrounds/pesach",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": "fromStart"
       },
       {
@@ -163,7 +163,7 @@
         "to": "18 Iyar",
         "year": null,
         "dir": "backgrounds/lag-baomer",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": null
       },
       {
@@ -174,7 +174,7 @@
         "to": "6 Sivan",
         "year": null,
         "dir": "backgrounds/shavuot",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": null
       },
       {
@@ -185,7 +185,7 @@
         "to": "9 Av",
         "year": null,
         "dir": "backgrounds/tisha-beav",
-        "includeSubfolders": null,
+        "includeSubfolders": false,
         "rotation": null
       }
     ]
