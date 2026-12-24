@@ -2,12 +2,21 @@
 """Synthesizes the soundtrack for tech-showcase.mp4 (original, no samples): an ambient pad,
 a soft arpeggio, a gentle pulse in the countdown scene, a tick + tock on every calendar flip,
 faint key clicks while the config is typed, and a small chime when the countdown ends.
-Usage: python3 docs/video/make-audio.py out.wav     (needs numpy)
-Timings mirror STARTS / T_ZERO in tech-showcase.html."""
+Usage: python3 docs/video/make-audio.py out.wav [tech|iq]     (needs numpy)
+Timings mirror the timelines in tech-showcase.html ("tech") and iq-showcase.html ("iq")."""
 import sys, wave
 import numpy as np
 
-SR, DUR = 44100, 27.0
+PROFILES = {
+  'tech': dict(dur=27.0, starts=[13.8 + i * .55 for i in range(12)], fl=.5, pulse=(12.7, 21.5), keys=(.65, 3.1), term=(4.6, 5.1, 5.6),
+               blips=((7.5, 76), (8.6, 79), (9.2, 1100), (10.1, 880), (10.8, 1318)), steps=(11.45, 11.85, 12.25, 12.65), done=13.0,
+               hit=13.8 + 11 * .55 + .5, pops=()),
+  'iq':   dict(dur=32.0, starts=[15.0 + .75 * i for i in range(7)] + [20.9] + [22.0 + .6 * i for i in range(7)], fl=.55, pulse=(14.8, 27.0), keys=(3.7, 5.8), term=(),
+               blips=((7.6, 76), (8.6, 79), (10.1, 1100), (11.0, 880), (11.7, 1318), (21.0, 83)), steps=(12.35, 12.75, 13.15, 13.55), done=14.0,
+               hit=None, pops=tuple(.6 + .18 * i for i in range(12))),
+}
+PR = PROFILES[sys.argv[2] if len(sys.argv) > 2 else 'tech']
+SR, DUR = 44100, PR['dur']
 N = int(SR * DUR)
 rng = np.random.default_rng(7)
 L = np.zeros(N); R = np.zeros(N)
@@ -64,8 +73,8 @@ def kick():
 def hat():
     tv = tvec(.06); x = rng.standard_normal(len(tv)); x = x - np.concatenate(([0], x[:-1]))  # crude high-pass
     return x * np.exp(-tv * 70)
-t = 12.7
-while t < 21.5:
+t = PR['pulse'][0]
+while t < PR['pulse'][1]:
     both(kick(), t, .22); both(hat(), t + BEAT / 2, .05, pan=.3); t += BEAT
 
 # ---------- UI sounds ----------
@@ -75,32 +84,38 @@ def tick(freq=2100, d=.05):
 def tock(freq=620, d=.11):
     tv = tvec(d); return np.sin(2 * np.pi * freq * tv * (1 - .15 * tv / d)) * np.exp(-tv * 40) + .3 * rng.standard_normal(len(tv)) * np.exp(-tv * 250)
 
-STARTS = [13.8 + i * .55 for i in range(12)]; FL = .5
+STARTS = PR['starts']; FL = PR['fl']
 for i, s in enumerate(STARTS):
     both(tick(2100 + i * 25), s + .02, .55)               # page lifts
     both(tock(640 - i * 8), s + FL * .86, .5)             # page lands
 # faint key clicks while config.json is typed (0.6 - 3.1 s)
-t = .65
-while t < 3.1:
+t = PR['keys'][0]
+while t < PR['keys'][1]:
     both(tick(1500 + rng.integers(0, 600), .03), t, .09, pan=rng.uniform(-.2, .2)); t += rng.uniform(.035, .09)
 # terminal lines
-for s in (4.6, 5.1, 5.6):
+for s in PR['term']:
     t = s
     while t < s + .42: both(tick(1700 + rng.integers(0, 500), .03), t, .08); t += rng.uniform(.03, .05)
 # job finished chimes (Actions), installer toggles + button
 def blip(f, d=.25):
     tv = tvec(d); return np.sin(2 * np.pi * f * tv) * np.exp(-tv * 14) * (1 - np.exp(-tv * 400))
-for tt, f in ((7.5, mid(76)), (8.6, mid(79)), (9.2, 1100), (10.1, 880), (10.8, 1318)):
-    both(blip(f), tt, .12)                       # jobs done, field focus, checkbox, button
-for tt in (11.45, 11.85, 12.25, 12.65): both(blip(mid(84), .15), tt, .05)   # installer steps
-both(blip(mid(88), .6), 13.0, .1)                                           # installed
+for tt, f in PR['blips']:
+    both(blip(f if f > 200 else mid(f)), tt, .12)   # jobs done, field focus, checkbox, button, ...
+for tt in PR['steps']: both(blip(mid(84), .15), tt, .05)   # installer steps
+both(blip(mid(88), .6), PR['done'], .1)                    # installed
+for tt in PR['pops']: both(blip(1760, .12), tt, .045, pan=.2)   # pictures appear
 
 # the big day: low hit + sparkle
-T0 = STARTS[11] + FL
-tv = tvec(1.6); both(np.sin(2 * np.pi * 55 * tv * (1 - .2 * tv)) * np.exp(-tv * 3.2), T0, .5)
-for j, n in enumerate((72, 76, 79, 84, 88, 91)):
-    tv = tvec(1.4); f = mid(n)
-    both((np.sin(2 * np.pi * f * tv) + .3 * np.sin(6 * np.pi * f * tv)) * np.exp(-tv * 3.4), T0 + .06 * j, .1, pan=(j - 2.5) / 6)
+T0 = PR['hit']
+if T0:
+    tv = tvec(1.6); both(np.sin(2 * np.pi * 55 * tv * (1 - .2 * tv)) * np.exp(-tv * 3.2), T0, .5)
+    for j, n in enumerate((72, 76, 79, 84, 88, 91)):
+        tv = tvec(1.4); f = mid(n)
+        both((np.sin(2 * np.pi * f * tv) + .3 * np.sin(6 * np.pi * f * tv)) * np.exp(-tv * 3.4), T0 + .06 * j, .1, pan=(j - 2.5) / 6)
+else:  # end card: one soft sparkle
+    for j, n in enumerate((79, 84, 88, 91)):
+        tv = tvec(1.4); f = mid(n)
+        both((np.sin(2 * np.pi * f * tv) + .3 * np.sin(6 * np.pi * f * tv)) * np.exp(-tv * 3.4), 26.9 + .09 * j, .07, pan=(j - 1.5) / 5)
 
 # ---------- master ----------
 fade = np.minimum(np.arange(N) / (SR * .8), 1) * np.minimum((N - np.arange(N)) / (SR * 2.0), 1)

@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+<meta charset="utf-8">
+<title>IQ showcase</title>
+<style>
+  :root{--bg:#0a0e1c;--panel:#111830;--line:#243055;--txt:#dfe7ff;--dim:#7d8bb5;--blue:#3aa0ff;--orange:#ff6a13;--sun:#ffb81c;--pink:#ff4f8b;--green:#3ddc97;--purple:#8b6cff}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;background:#000;overflow:hidden}
+  body{font-family:"Heebo","Liberation Sans","DejaVu Sans",Arial,sans-serif;color:var(--txt)}
+  .mono{font-family:"JetBrains Mono","DejaVu Sans Mono","Liberation Mono",monospace}
+  .he{direction:rtl}
+  #stage{position:relative;width:1920px;height:1080px;overflow:hidden;
+    background:radial-gradient(1300px 800px at 80% -10%,#1c2a6a55,transparent 60%),radial-gradient(1000px 700px at 0% 110%,#5b2a6a40,transparent 60%),var(--bg)}
+  #grid{position:absolute;inset:0;opacity:.5;
+    background-image:linear-gradient(#1b2550 1px,transparent 1px),linear-gradient(90deg,#1b2550 1px,transparent 1px);
+    background-size:60px 60px;-webkit-mask-image:radial-gradient(ellipse at 50% 45%,#000 0%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 45%,#000 0%,transparent 75%)}
+  .abs{position:absolute}
+  .scene{position:absolute;inset:0;will-change:opacity,transform}
+
+  /* top bar */
+  #top{left:90px;right:90px;top:46px;height:46px;display:flex;align-items:center;justify-content:space-between;direction:ltr}
+  #brand{font-size:24px;color:var(--dim);letter-spacing:.5px}
+  #brand b{color:var(--txt);font-weight:700}
+  #steps{display:flex;gap:34px;direction:rtl}
+  .stp{font-size:24px;color:#4a5886;display:flex;gap:10px;align-items:center;transition:none}
+  .stp i{font-style:normal;font-family:"DejaVu Sans Mono",monospace;font-size:20px;padding:3px 9px;border-radius:8px;border:1.5px solid #34406c}
+  .stp.on{color:#fff}
+  .stp.on i{background:var(--blue);border-color:var(--blue);color:#06112b}
+  .stp.done{color:var(--dim)}
+  .stp.done i{border-color:var(--green);color:var(--green)}
+
+  /* window chrome */
+  .win{position:absolute;border-radius:18px;background:var(--panel);border:1.5px solid var(--line);box-shadow:0 40px 90px rgba(0,0,0,.55);overflow:hidden}
+  .wbar{height:52px;background:#0d1328;border-bottom:1.5px solid var(--line);display:flex;align-items:center;padding:0 20px;gap:10px;direction:ltr}
+  .wctl{margin-left:auto;display:flex;height:100%;margin-right:-20px}
+  .wctl i{font-style:normal;width:62px;display:flex;align-items:center;justify-content:center;font-size:22px;color:#aab6dd;font-family:"DejaVu Sans",sans-serif}
+  .wtitle{font-size:21px;color:var(--dim)}
+
+  /* editor */
+  #editor{left:90px;top:140px;width:960px;height:830px}
+  #code{padding:20px 0;font-size:27px;line-height:40px;direction:ltr;white-space:pre}
+  .ln{display:inline-block;width:70px;text-align:right;padding-right:22px;color:#3d4a78;user-select:none}
+  .cl{display:block;height:40px;padding-right:20px;position:relative}
+  .cl.hl{background:linear-gradient(90deg,#3aa0ff30,#3aa0ff10)}
+  .cl.hl::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--blue)}
+  .k{color:#7dcfff}.s{color:#9ece6a}.n{color:#ff9e64}.p{color:#8a98c8}
+  .cur{display:inline-block;width:14px;height:32px;background:var(--blue);vertical-align:-6px;margin-left:2px}
+
+  /* terminal */
+  #term{left:1090px;top:150px;width:740px;height:250px}
+  #termbody{padding:20px 26px;font-size:24px;line-height:36px;direction:ltr;white-space:pre}
+  .pr{color:var(--green)}.ok{color:var(--green)}.dm{color:var(--dim)}
+
+  /* actions */
+  #actions{left:1090px;top:430px;width:740px;height:510px}
+  .job{display:flex;align-items:center;gap:20px;margin:0 26px;height:92px;border-bottom:1.5px solid #1c2748;direction:rtl}
+  .job:last-child{border:0}
+  .ji{width:40px;height:40px;position:relative;flex:none}
+  .spin{position:absolute;inset:3px;border-radius:50%;border:5px solid #2a3a72;border-top-color:var(--sun)}
+  .chk{position:absolute;inset:0;border-radius:50%;background:var(--green);color:#052a1a;font-weight:900;font-size:26px;display:flex;align-items:center;justify-content:center}
+  .jn{font-size:28px;font-weight:600;flex:1}
+  .jt{font-size:22px;color:var(--dim);direction:ltr}
+  .art{margin:20px 26px;padding:20px 26px;border-radius:14px;background:linear-gradient(90deg,#1463e633,#7b3fe433);border:1.5px solid #3a55b0;display:flex;align-items:center;gap:20px;direction:rtl}
+  .art .fi{width:46px;height:56px;border-radius:8px;background:linear-gradient(#5ab2ff,#1463e6);position:relative}
+  .art .fi::after{content:"EXE";position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:13px;font-weight:800;color:#fff}
+  .art b{font-size:28px;direction:ltr;display:block}
+  .art span{font-size:21px;color:var(--dim)}
+
+  /* installer wizard */
+  #wiz{left:480px;top:170px;width:960px;height:760px;background:#f3f6fd;border-color:#b9c6ee;color:#0e1a3b}
+  #wiz .wbar{background:#e4eafa;border-color:#c5d0ef;direction:rtl;justify-content:flex-start}
+  #wiz .wtitle{color:#33406b;margin:0;font-size:22px;font-weight:600}
+  #wizbody{padding:30px 40px;direction:rtl}
+  #prev{width:430px;height:242px;border-radius:12px;overflow:hidden;position:relative;box-shadow:0 14px 34px rgba(8,25,63,.35)}
+  .wallimg{background-size:cover;background-position:center}
+  #prevtxt{position:absolute;left:50%;top:50%;padding:7px;background:rgba(0,0,0,.47);font-family:"David","Liberation Serif","FreeSerif",serif;font-size:21.5px;line-height:1.25;font-weight:700;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.59);direction:ltr;white-space:nowrap;transform:translate(-50%,-50%)}
+  .wcol{display:flex;gap:34px}
+  .lbl{font-size:20px;color:#5b6a99;margin-bottom:6px}
+  .bigdate{font-size:50px;font-weight:800;color:#0b2a6b;margin-bottom:20px}
+  .field{display:flex;align-items:center;justify-content:space-between;width:340px;height:52px;border-radius:10px;background:#fff;border:2px solid #c5d0ef;padding:0 16px;font-size:26px;font-weight:700;margin-bottom:20px}
+  .field.hot{border-color:#1463e6;box-shadow:0 0 0 5px #1463e633}
+  .cbx{display:flex;align-items:center;gap:14px;font-size:25px;font-weight:600;margin-bottom:14px}
+  .box{width:30px;height:30px;border-radius:8px;border:2.5px solid #7d8fc8;background:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;color:#fff}
+  .box.on{background:#1463e6;border-color:#1463e6}
+  #btn{margin-top:26px;width:250px;height:60px;border-radius:12px;background:linear-gradient(#ff7a24,#e8590c);color:#fff;font-size:28px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px rgba(232,89,12,.4)}
+  #bar{height:16px;border-radius:9px;background:#d3dcf5;overflow:hidden;margin:34px 0 18px}
+  #barf{height:100%;width:0;background:linear-gradient(90deg,#3aa0ff,#7b3fe4);border-radius:9px}
+  .step{font-size:23px;height:36px;color:#8895c2;display:flex;gap:12px}
+  .step.on{color:#0e1a3b;font-weight:600}
+  .step em{font-style:normal;color:#1ba86c;font-weight:900;width:24px}
+  .step.on em{color:#1ba86c}
+
+  /* calendar */
+  #cal{left:150px;top:190px;width:440px;height:380px;perspective:1800px}
+  .page{position:absolute;inset:0;border-radius:24px;background:linear-gradient(#fff,#eef2fb);overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.5);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+  .band{height:88px;background:linear-gradient(#ff7a24,#e8590c);display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:700;padding-top:34px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.2)}
+  .num{height:208px;display:flex;align-items:center;justify-content:center;font-size:206px;font-weight:800;color:#08193f;line-height:1;padding-bottom:6px}
+  .lab{height:84px;text-align:center;font-size:42px;font-weight:700;color:#3b4a78}
+  .shade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+  .back{background:linear-gradient(#e9edf7,#d9e0f1)}
+  #flipwrap{position:absolute;inset:0;transform-origin:50% 0;transform-style:preserve-3d}
+  .rings{left:0;right:0;top:-32px;height:60px;z-index:20;display:flex;justify-content:space-around;padding:0 66px}
+  .ring{width:24px;height:62px;border-radius:13px;background:linear-gradient(90deg,#8d96ad,#f4f6fb 45%,#6f7894);box-shadow:0 6px 10px rgba(0,0,0,.4);position:relative}
+  .ring::after{content:"";position:absolute;left:50%;top:21px;width:13px;height:13px;margin-left:-6.5px;border-radius:50%;background:#10224d;box-shadow:0 0 0 3px #2a3c6e}
+
+  /* monitor */
+  #mon{left:742px;top:178px;width:1100px;height:690px}
+  #lid{position:absolute;left:0;top:0;width:1100px;height:640px;border-radius:26px 26px 10px 10px;padding:20px;background:linear-gradient(#2a3042,#10131f);box-shadow:0 40px 90px rgba(0,0,0,.6),0 0 0 2px #475072 inset}
+  #screen{position:relative;width:1060px;height:600px;border-radius:8px;overflow:hidden;background:#000}
+  #wall{position:absolute;inset:0}
+  #wtext{position:absolute;left:50%;top:50%;padding:17px 17px;background:rgba(0,0,0,.47);font-family:"David","Frank Ruhl Libre","Liberation Serif","FreeSerif",serif;font-size:53px;line-height:1.25;font-weight:700;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.59);direction:ltr;white-space:nowrap;transform:translate(-50%,-50%)}
+  #taskbar{position:absolute;left:0;right:0;bottom:0;height:52px;background:rgba(14,19,38,.78);display:flex;align-items:center;justify-content:center;gap:14px}
+  .tb{width:24px;height:24px;border-radius:7px;background:rgba(255,255,255,.22)}
+  .winlogo{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:24px;height:24px}
+  .winlogo i{background:linear-gradient(#5ab2ff,#1463e6);display:block}
+  #clock{position:absolute;left:16px;bottom:5px;font-size:15px;line-height:1.25;text-align:center;direction:ltr;color:#e8edff}
+  #glare{position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,0) 32%)}
+  #stand{position:absolute;left:480px;top:636px;width:140px;height:44px;background:linear-gradient(#59627f,#2c3247);clip-path:polygon(18% 0,82% 0,100% 100%,0 100%)}
+  #foot{position:absolute;left:380px;top:676px;width:340px;height:14px;border-radius:8px;background:linear-gradient(#78829f,#3c445e)}
+
+  /* log + timeline */
+  #log{left:90px;top:650px;width:610px;height:300px;background:#0b1126}
+  #logbody{padding:14px 22px;font-size:18px;line-height:30px;white-space:pre;direction:ltr;color:#9fb0e0}
+  #tl{left:742px;top:930px;width:1100px;height:90px;direction:ltr}
+  #track{position:absolute;left:0;right:0;top:34px;height:8px;border-radius:5px;background:#1b2750}
+  #trackf{position:absolute;left:0;top:34px;height:8px;border-radius:5px;background:linear-gradient(90deg,var(--blue),var(--purple),var(--orange))}
+  .tk{position:absolute;top:26px;width:3px;height:24px;margin-left:-1px;background:#34406c;border-radius:2px}
+  .tl{position:absolute;top:56px;font-size:17px;color:var(--dim);transform:translateX(-50%);font-family:"DejaVu Sans Mono",monospace}
+  #marker{position:absolute;top:22px;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:#fff;box-shadow:0 0 0 6px #3aa0ff55,0 0 24px #3aa0ff}
+
+  #fx{position:absolute;inset:0;pointer-events:none}
+
+  /* end */
+  #endlogo{position:absolute;left:810px;top:210px;width:300px;height:300px;object-fit:contain;filter:drop-shadow(0 24px 36px rgba(0,0,0,.5))}
+  .ctr{position:absolute;left:0;right:0;text-align:center}
+  #etitle{top:540px;font-size:92px;font-weight:800}
+  .grad{background:linear-gradient(90deg,var(--sun),var(--orange) 45%,var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+  #etag{top:672px;font-size:38px;color:#b6c4ee}
+  #eurl{top:770px;display:flex;justify-content:center}
+  #eurl span{direction:ltr;font-size:36px;padding:20px 40px;border-radius:14px;background:#0d1530;border:1.5px solid #34406c;color:#9ece6a}
+  #epill{top:880px;display:flex;justify-content:center;gap:16px}
+  .pill{font-size:26px;padding:10px 24px;border-radius:999px;border:1.5px solid #34406c;color:var(--dim)}
+  /* ---- iq additions ---- */
+  #files{left:90px;top:140px;width:960px;height:830px}
+  #fpath{padding:18px 28px 0;font-size:21px;color:var(--dim);direction:ltr}
+  #grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;padding:20px 28px 0;direction:ltr}
+  .th{border-radius:10px;overflow:hidden;background:#0b1126;border:1.5px solid #243055;opacity:0}
+  .th .im{aspect-ratio:16/9;background-size:cover;background-position:center}
+  .th span{display:block;font-size:18px;padding:6px 10px;color:#9fb0e0;font-family:"DejaVu Sans Mono",monospace}
+  #folders{display:flex;gap:14px;padding:22px 28px;direction:ltr;flex-wrap:wrap}
+  .fld{padding:10px 18px;border-radius:10px;background:#16204a;border:1.5px solid #34406c;font-size:21px;font-family:"DejaVu Sans Mono",monospace;color:#ffd27a;opacity:0}
+  #cfgwin{left:1090px;top:140px;width:740px;height:470px}
+  #cfg{padding:14px 0;font-size:24px;line-height:34px;direction:ltr;white-space:pre}
+  #actions{top:640px;height:330px}
+  #actions .job{height:68px}
+  #actions .art{margin:14px 26px;padding:14px 24px}
+  #prev{border:2px dashed #aab8e6;box-shadow:none;background:#e8eefc}
+  #prevph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px;color:#7d8fc8}
+  #previmg{position:absolute;inset:0;opacity:0}
+  #strip{left:742px;top:930px;width:1100px;height:92px;display:flex;gap:14px;direction:ltr}
+  .st{width:125px;height:70px;margin-top:10px;border-radius:8px;background-size:cover;background-position:center;opacity:.5;border:3px solid transparent}
+  .st.on{opacity:1;border-color:#fff;box-shadow:0 0 0 4px #3aa0ff88,0 0 28px #3aa0ff;transform:translateY(-6px)}
+  #chip{left:742px;top:936px;width:1100px;height:80px;display:flex;align-items:center;justify-content:center;gap:18px;direction:rtl;font-size:30px;font-weight:700;
+    border-radius:16px;background:linear-gradient(90deg,#1463e633,#7b3fe433);border:1.5px solid #3a55b0;opacity:0}
+  #chip .mono{direction:ltr;color:#9ece6a;font-size:26px}
+  #taskbar,#clock{display:none}
+  #ebranch{top:872px;font-size:28px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="grid"></div>
+
+  <div id="top" class="abs">
+    <div id="brand" class="mono"><b>AutoCustomBackgroundDesktop</b> / inspirational-quotes-spotlight</div>
+    <div id="steps">
+      <div class="stp" id="s1"><i>01</i>תמונות</div>
+      <div class="stp" id="s2"><i>02</i>בנייה</div>
+      <div class="stp" id="s3"><i>03</i>התקנה</div>
+      <div class="stp" id="s4"><i>04</i>כל יום חדש</div>
+    </div>
+  </div>
+
+  <!-- ===== scene A: pictures folder + schedule rule + pipeline ===== -->
+  <div class="scene" id="sA">
+    <div class="win" id="files">
+      <div class="wbar"><span class="wtitle mono">backgrounds/</span><span class="wctl"><i>&#x2013;</i><i>&#x25A1;</i><i class="x">&#x2715;</i></span></div>
+      <div id="fpath" class="mono">backgrounds &nbsp;·&nbsp; <span id="fcount">0</span> pictures</div>
+      <div id="grid4"></div>
+      <div id="folders"></div>
+    </div>
+    <div class="win" id="cfgwin">
+      <div class="wbar"><span class="wtitle mono">Src/config.json</span><span class="wctl"><i>&#x2013;</i><i>&#x25A1;</i><i class="x">&#x2715;</i></span></div>
+      <div id="cfg" class="mono"></div>
+    </div>
+    <div class="win" id="actions">
+      <div class="wbar"><span class="wtitle mono">GitHub Actions</span><span class="wctl"><i>&#x2013;</i><i>&#x25A1;</i><i class="x">&#x2715;</i></span></div>
+      <div class="job" id="j1"><div class="ji"><div class="spin"></div><div class="chk">✓</div></div><div class="jn">Auto Update Config and Install</div><div class="jt mono"></div></div>
+      <div class="job" id="j2"><div class="ji"><div class="spin"></div><div class="chk">✓</div></div><div class="jn">Build EXE</div><div class="jt mono"></div></div>
+      <div class="art" id="art"><div class="fi"></div><div><b class="mono">release/install.exe</b><span>קובץ התקנה אחד לשליחה למי שרוצים.</span></div></div>
+    </div>
+  </div>
+
+  <!-- ===== scene B: installer ===== -->
+  <div class="scene" id="sB">
+    <div class="win" id="wiz">
+      <div class="wbar"><span class="wtitle">התקנת רקע מתחלף</span></div>
+      <div id="wizbody">
+        <div class="wcol">
+          <div>
+            <div id="prev"><div id="prevph">הרקע של היום יופיע כאן</div><div id="previmg" class="wallimg"></div></div>
+            <div style="height:20px"></div>
+            <div class="lbl">התמונה של היום</div>
+          </div>
+          <div>
+            <div class="lbl">שעת עדכון יומית</div>
+            <div class="field" id="ftime"><span class="mono">00:30</span><span style="color:#7d8fc8;font-size:20px">⏱</span></div>
+            <div class="lbl">איפה להציג</div>
+            <div class="cbx"><div class="box on" id="bx1">✓</div><span>שולחן העבודה</span></div>
+            <div class="cbx"><div class="box" id="bx2">✓</div><span>מסך הנעילה</span></div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:center"><div id="btn">התקן</div></div>
+        <div id="bar"><div id="barf"></div></div>
+        <div id="steps2">
+          <div class="step"><em></em>יוצר משימה מתוזמנת למשתמש הנוכחי</div>
+          <div class="step"><em></em>מוריד את התמונה של היום מ-GitHub</div>
+          <div class="step"><em></em>שומר אותה כקובץ PNG</div>
+          <div class="step"><em></em>קובע את הרקע החדש</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== scene C: a new picture every day ===== -->
+  <div class="scene" id="sC">
+    <div id="cal" class="abs">
+      <div class="page" id="basepage"><div class="band"></div><div class="num"></div><div class="lab"></div><div class="shade" id="basesh"></div></div>
+      <div id="flipwrap">
+        <div class="page" id="front"><div class="band"></div><div class="num"></div><div class="lab"></div><div class="shade" id="frontsh"></div></div>
+        <div class="page back" id="backface" style="transform:rotateX(180deg)"><div class="shade" id="backsh"></div></div>
+      </div>
+      <div class="rings abs"><div class="ring"></div><div class="ring"></div><div class="ring"></div><div class="ring"></div></div>
+    </div>
+    <div class="win" id="log">
+      <div class="wbar"><span class="wtitle mono">daily_run.ps1 — log</span><span class="wctl"><i>&#x2013;</i><i>&#x25A1;</i><i class="x">&#x2715;</i></span></div>
+      <div id="logbody" class="mono"></div>
+    </div>
+    <div id="mon" class="abs">
+      <div id="lid"><div id="screen">
+        <div id="wall" class="wallimg"></div><div id="wall2" class="wallimg" style="position:absolute;inset:0"></div>
+        <div id="taskbar"><div class="tb"></div><div class="winlogo"><i></i><i></i><i></i><i></i></div><div class="tb"></div><div class="tb"></div><div class="tb"></div></div>
+        <div id="clock" class="mono">00:30</div>
+        <div id="glare"></div>
+      </div></div>
+      <div id="stand"></div><div id="foot"></div>
+    </div>
+    <div id="strip" class="abs"></div>
+    <div id="chip" class="abs"><span>כלל לפי תאריך עברי: 25 בכסלו – 2 בטבת</span><span>→</span><span class="mono">backgrounds/chanukah</span></div>
+  </div>
+
+  <!-- ===== scene D: end ===== -->
+  <div class="scene" id="sD">
+    <img id="endlogo" src="../logo.webp">
+    <div id="etitle" class="ctr he">תמונה חדשה <span class="grad">בכל יום</span></div>
+    <div id="etag" class="ctr he">תיקיית תמונות ב-GitHub, וכלל אחד ללוח השנה העברי. כל מחשב מתעדכן לבד.</div>
+    <div id="eurl" class="ctr mono"><span>github.com/TsofnatMaman/AutoCustomBackgroundDesktop</span></div>
+    <div id="ebranch" class="ctr mono">branch: inspirational-quotes-spotlight</div>
+    <div id="epill" class="ctr" style="top:930px"><span class="pill">PowerShell</span><span class="pill">GitHub Actions</span><span class="pill">לוח שנה עברי</span><span class="pill">ללא הרשאות מנהל</span></div>
+  </div>
+
+  <div id="preload" style="position:absolute;width:0;height:0;overflow:hidden"></div>
+  <canvas id="fx" width="1920" height="1080" style="display:none"></canvas>
+</div>
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const easeIO = x => x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3)/2;
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const easeBack = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3*Math.pow(x-1,3) + c1*Math.pow(x-1,2); };
+
+/* ---------- assets ---------- */
+const Q = Array.from({length: 12}, (_, i) => `iq-assets/q${i + 1}.jpg`);
+const C = Array.from({length: 8}, (_, i) => `iq-assets/c${i + 1}.jpg`);
+const IMGS = [...Q.slice(0, 8), ...C];                // image shown after page i
+[...Q, ...C].forEach(u => { const im = document.createElement('img'); im.src = u; $('#preload').appendChild(im); });
+
+/* ---------- timeline ---------- */
+const A = [0, 9.6], B = [9.1, 14.0], Cc = [13.5, 27.3], D = [26.9, 32];
+const FL = .55;
+const STARTS = [...Array.from({length: 7}, (_, i) => 15.0 + .75*i), 20.9, ...Array.from({length: 7}, (_, i) => 22.0 + .6*i)];
+window.DURATION = 32;
+
+const CAND = ['נר ראשון', 'נר שני', 'נר שלישי', 'נר רביעי', 'נר חמישי', 'נר שישי', 'נר שביעי', 'נר שמיני'];
+const HEB = [['כסלו', 25], ['כסלו', 26], ['כסלו', 27], ['כסלו', 28], ['כסלו', 29], ['כסלו', 30], ['טבת', 1], ['טבת', 2]];
+const LAT = { 'כסלו': 'Kislev', 'טבת': 'Tevet' };
+const PAGES = [
+  ...Array.from({length: 8}, (_, i) => ({ b: 'דצמבר', n: String(19 + i), l: `תמונה ${i + 1} מתוך 36` })),
+  ...HEB.map(([m, d], i) => ({ b: m, n: String(d), l: CAND[i] })),
+];
+
+function cal(t){
+  let c = 0, prog = 0;
+  for (let i = 0; i < STARTS.length; i++){ if (t >= STARTS[i] + FL) c = i + 1; else { if (t >= STARTS[i]) prog = (t - STARTS[i])/FL; break; } }
+  let m = 0; for (let i = 0; i < STARTS.length; i++) if (t >= STARTS[i] + FL*.5) m = i + 1;
+  return { c, prog, m };
+}
+function sceneVis(el, t, [a, b], f = .5){
+  const o = Math.min(clamp((t - a)/f), clamp((b - t)/f));
+  el.style.opacity = o; el.style.display = o <= 0 ? 'none' : 'block';
+  el.style.transform = `translateY(${(1 - easeOut(clamp((t - a)/f)))*28 - (1 - easeOut(clamp((b - t)/f)))*20}px)`;
+}
+function pop(el, t, a, f = .45){ const x = clamp((t - a)/f); el.style.opacity = x; el.style.transform = `translateY(${(1 - easeOut(x))*26}px)`; }
+function setHTML(el, s){ if (el._s !== s){ el._s = s; el.innerHTML = s; } }
+const bg = (el, u) => { if (el._u !== u){ el._u = u; el.style.backgroundImage = `url(${u})`; } };
+
+/* ---------- scene A ---------- */
+const g4 = $('#grid4');
+for (let i = 0; i < 12; i++){ const d = document.createElement('div'); d.className = 'th'; d.innerHTML = `<div class="im" style="background-image:url(${Q[i]})"></div><span>${i + 1}.png</span>`; g4.appendChild(d); }
+const FOLD = ['chanukah/', 'purim/', 'elul/', 'rosh-hashana/', 'tu-bishvat/'];
+FOLD.forEach(n => { const d = document.createElement('div'); d.className = 'fld'; d.textContent = '📁 ' + n; $('#folders').appendChild(d); });
+
+const CODE = [
+  [['{', 'p']],
+  [['  "github"', 'k'], [': {', 'p']],
+  [['    "imageDir"', 'k'], [': ', 'p'], ['"backgrounds"', 's'], [',', 'p']],
+  [['    "includeSubfolders"', 'k'], [': ', 'p'], ['false', 'n']],
+  [['  },', 'p']],
+  [['  "schedule"', 'k'], [': { ', 'p'], ['"rules"', 'k'], [': [ {', 'p']],
+  [['    "name"', 'k'], [': ', 'p'], ['"Chanukah"', 's'], [', ', 'p'], ['"calendar"', 'k'], [': ', 'p'], ['"hebrew"', 's'], [',', 'p']],
+  [['    "from"', 'k'], [': ', 'p'], ['"25 Kislev"', 's'], [', ', 'p'], ['"to"', 'k'], [': ', 'p'], ['"2 Tevet"', 's'], [',', 'p']],
+  [['    "dir"', 'k'], [': ', 'p'], ['"backgrounds/chanukah"', 's']],
+  [['  } ] }', 'p']],
+  [['}', 'p']],
+];
+const CODE_LEN = CODE.map(l => l.reduce((a, s) => a + s[0].length, 0)), CODE_TOTAL = CODE_LEN.reduce((a, b) => a + b, 0);
+function lastLine(N){ let a = 0; for (let i = 0; i < CODE_LEN.length; i++){ a += CODE_LEN[i]; if (N <= a) return i; } return CODE_LEN.length - 1; }
+function codeHTML(t){
+  const N = Math.floor(clamp((t - 3.7)/2.2)*CODE_TOTAL); let left = N, out = '';
+  const hlOn = t > 6.0 && t < 7.0;
+  CODE.forEach((line, i) => {
+    let s = '', used = 0;
+    for (const [tx, cl] of line){ if (left <= 0) break; const take = Math.min(left, tx.length); left -= take; used += take; s += `<span class="${cl}">${tx.slice(0, take)}</span>`; }
+    const hl = i >= 5 && i <= 9 && hlOn ? ' hl' : '';
+    if (N < CODE_TOTAL && used > 0 && i === lastLine(N) && Math.floor(t*2) % 2) s += '<span class="cur" style="height:26px;vertical-align:-4px;width:11px"></span>';
+    out += `<span class="cl${hl}" style="height:34px"><span class="ln" style="width:56px">${i + 1}</span>${s}</span>`;
+  });
+  return out;
+}
+function sceneA(t){
+  $$('#grid4 .th').forEach((el, i) => { const x = clamp((t - (.6 + .18*i))/.35); el.style.opacity = x; el.style.transform = `scale(${.85 + .15*easeBack(x)})`; });
+  $('#fcount').textContent = Math.min(36, Math.round(clamp((t - .6)/2.3)*36));
+  $$('#folders .fld').forEach((el, i) => { const x = clamp((t - (3.0 + .25*i))/.35); el.style.opacity = x; el.style.transform = `translateY(${(1 - x)*10}px)`; });
+  setHTML($('#cfg'), codeHTML(t));
+  for (const [a, b, id, dur] of [[7.0, 8.0, 'j1', '0:12'], [8.0, 9.0, 'j2', '0:41']]){
+    const el = $('#' + id), run = t >= a && t < b, done = t >= b;
+    el.style.opacity = t >= a - .2 ? 1 : .35;
+    el.querySelector('.spin').style.display = run ? 'block' : 'none'; el.querySelector('.spin').style.transform = `rotate(${t*540}deg)`;
+    el.querySelector('.chk').style.display = done ? 'flex' : 'none';
+    el.querySelector('.jt').textContent = done ? dur : run ? '…' : '';
+  }
+  const x = clamp((t - 8.7)/.5); $('#art').style.opacity = x; $('#art').style.transform = `translateY(${(1 - easeOut(x))*24}px)`;
+}
+
+/* ---------- scene B ---------- */
+function sceneB(t){
+  const tb = t - B[0];
+  $('#wiz').style.transform = `scale(${.9 + .1*easeBack(clamp((tb - .1)/.6))})`;
+  $('#ftime').classList.toggle('hot', tb > 1.0 && tb < 1.8);
+  $('#bx2').classList.toggle('on', tb > 1.9);
+  $('#btn').style.transform = tb > 2.6 && tb < 2.8 ? 'scale(.94)' : 'scale(1)';
+  $('#barf').style.width = (easeIO(clamp((tb - 2.8)/1.5))*100) + '%';
+  $$('#steps2 .step').forEach((el, i) => { const on = tb >= 2.9 + i*.4; el.classList.toggle('on', on); el.querySelector('em').textContent = tb >= 3.25 + i*.4 ? '✓' : (on ? '…' : ''); });
+  const p = clamp((tb - 4.3)/.5); bg($('#previmg'), Q[0]); $('#previmg').style.opacity = p; $('#prevph').style.opacity = 1 - p;
+  $('#prev').style.borderStyle = p > 0 ? 'solid' : 'dashed';
+}
+
+/* ---------- scene C ---------- */
+const cache = {};
+function setPage(sel, i){
+  if (cache[sel] === i) return; cache[sel] = i; const p = PAGES[i], el = $(sel);
+  el.querySelector('.band').textContent = p.b; el.querySelector('.num').textContent = p.n; el.querySelector('.lab').textContent = p.l;
+  el.querySelector('.num').style.fontSize = '206px'; el.querySelector('.lab').style.fontSize = i >= 8 ? '42px' : '36px';
+}
+const strip = $('#strip');
+for (let i = 0; i < 8; i++){ const d = document.createElement('div'); d.className = 'st'; strip.appendChild(d); }
+function logHTML(m){
+  const dim = s => `<span style="color:#5b6a99">${s}</span>`, ok = s => `<span style="color:#3ddc97">${s}</span>`;
+  const lines = [`${dim('[19/12 00:30]')} installed · picture 1/36`];
+  for (let j = 0; j < m; j++){
+    if (j < 7) lines.push(`${dim(`[${20 + j}/12 00:30]`)} picture ${ok(`${j + 2}/36`)} · wallpaper set`);
+    else if (j === 7) lines.push(`<span style="color:#ffb81c">[25 Kislev] rule "Chanukah" → backgrounds/chanukah</span>`);
+    else { const [mo, d] = HEB[j - 7]; lines.push(`${dim(`[${d} ${LAT[mo]}]`)} chanukah ${ok(`${j - 6}/8`)} · wallpaper set`); }
+  }
+  return lines.slice(-7).join('\n');
+}
+function sceneC(t){
+  const c = cal(t);
+  setPage('#front', c.c); setPage('#basepage', Math.min(c.c + 1, PAGES.length - 1));
+  const th = easeIO(c.prog)*180, rad = th*Math.PI/180;
+  $('#flipwrap').style.transform = `rotateX(${-th}deg)`;
+  $('#flipwrap').style.opacity = c.prog > 0 ? (th > 55 ? 1 - clamp((th - 55)/70) : 1) : 1;
+  $('#frontsh').style.opacity = th < 90 ? .55*Math.sin(rad) : 0;
+  $('#backsh').style.opacity = th >= 90 ? .35 - .35*Math.cos(rad - Math.PI/2) : 0;
+  $('#basesh').style.opacity = c.prog > 0 && th < 150 ? .28*Math.sin(Math.min(rad, Math.PI)) : 0;
+  // wallpaper: cross-fade to the picture of the new day in the middle of every flip
+  const m = c.m, tc = m > 0 ? STARTS[m - 1] + FL*.5 : -9, f = clamp((t - tc)/.7);
+  bg($('#wall'), IMGS[Math.max(m - 1, 0)]); bg($('#wall2'), IMGS[m]); $('#wall2').style.opacity = m === 0 ? 1 : easeIO(f);
+  setHTML($('#logbody'), logHTML(m));
+  // film strip: the 8 pictures of the current folder, the current one lit
+  const phase2 = m >= 8, set = phase2 ? C : Q;
+  $$('#strip .st').forEach((el, i) => { bg(el, set[i]); el.classList.toggle('on', i === m % 8 && (m < 8 || m >= 8)); });
+  const chipOn = Math.min(clamp((t - 20.1)/.4), clamp((21.9 - t)/.4));
+  $('#chip').style.opacity = chipOn; $('#chip').style.transform = `translateY(${(1 - chipOn)*14}px)`;
+  strip.style.opacity = 1 - chipOn;
+}
+
+/* ---------- render ---------- */
+window.render = function(t){
+  sceneVis($('#sA'), t, A); sceneVis($('#sB'), t, B); sceneVis($('#sC'), t, Cc); sceneVis($('#sD'), t, D);
+  if (t < A[1]) sceneA(t);
+  if (t >= B[0] - .1 && t < B[1]) sceneB(t);
+  if (t >= Cc[0] - .1 && t < Cc[1]) sceneC(t);
+  const cur = t < 7.0 ? 1 : t < 9.1 ? 2 : t < 13.5 ? 3 : t < 26.9 ? 4 : 5;
+  [1, 2, 3, 4].forEach(i => { const e = $('#s' + i); e.classList.toggle('on', i === cur); e.classList.toggle('done', i < cur); });
+  $('#top').style.opacity = clamp((t - .1)/.4)*(1 - clamp((t - 27.0)/.5));
+  pop($('#endlogo'), t, 27.3, .6); pop($('#etitle'), t, 27.6, .6); pop($('#etag'), t, 28.0, .6); pop($('#eurl'), t, 28.4, .6); pop($('#ebranch'), t, 28.7, .6); pop($('#epill'), t, 29.0, .6);
+};
+window.render(0);
+</script>
+</body>
+</html>
