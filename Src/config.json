@@ -10,8 +10,185 @@
     "includeSubfolders": false
   },
   "schedule": {
-    "enabled": false,
-    "rules": []
+    "enabled": true,
+    "rules": [
+      {
+        "name": "Elul",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "1 Elul",
+        "to": "29 Elul",
+        "year": null,
+        "dir": "backgrounds/elul",
+        "includeSubfolders": null,
+        "rotation": "fromStart"
+      },
+      {
+        "name": "Rosh Hashana",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "1 Tishrei",
+        "to": "2 Tishrei",
+        "year": null,
+        "dir": "backgrounds/rosh-hashana",
+        "includeSubfolders": null,
+        "rotation": "fromStart"
+      },
+      {
+        "name": "Fast of Gedalia",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "3 Tishrei",
+        "to": "3 Tishrei",
+        "year": null,
+        "dir": "backgrounds/zom-gedalia",
+        "includeSubfolders": null,
+        "rotation": null
+      },
+      {
+        "name": "Ten days of repentance",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "4 Tishrei",
+        "to": "9 Tishrei",
+        "year": null,
+        "dir": "backgrounds/aseret-yemei-teshuva",
+        "includeSubfolders": null,
+        "rotation": "fromStart"
+      },
+      {
+        "name": "Yom Kippur",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "10 Tishrei",
+        "to": "10 Tishrei",
+        "year": null,
+        "dir": "backgrounds/yom-kipur",
+        "includeSubfolders": null,
+        "rotation": null
+      },
+      {
+        "name": "Sukkot",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "15 Tishrei",
+        "to": "21 Tishrei",
+        "year": null,
+        "dir": "backgrounds/sukkot",
+        "includeSubfolders": null,
+        "rotation": "fromStart"
+      },
+      {
+        "name": "Shemini Atzeret and Simchat Torah (Israel)",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "22 Tishrei",
+        "to": "22 Tishrei",
+        "year": null,
+        "dir": "backgrounds/simchat-torah",
+        "includeSubfolders": null,
+        "rotation": null
+      },
+      {
+        "name": "Tal u-Matar in the Diaspora (4 or 5 December)",
+        "enabled": true,
+        "calendar": "gregorian",
+        "from": "4 Dec",
+        "to": "5 Dec",
+        "year": null,
+        "dir": "backgrounds/veten-tal-diaspora",
+        "includeSubfolders": null,
+        "rotation": "fromStart"
+      },
+      {
+        "name": "Tal u-Matar in Israel",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "7 Cheshvan",
+        "to": "9 Cheshvan",
+        "year": null,
+        "dir": "backgrounds/veten-tal",
+        "includeSubfolders": null,
+        "rotation": "fromStart"
+      },
+      {
+        "name": "Chanukah",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "25 Kislev",
+        "to": "2 Tevet",
+        "year": null,
+        "dir": "backgrounds/chanukah",
+        "includeSubfolders": null,
+        "rotation": "fromStart"
+      },
+      {
+        "name": "Tu BiShvat",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "15 Shevat",
+        "to": "15 Shevat",
+        "year": null,
+        "dir": "backgrounds/tu-bishvat",
+        "includeSubfolders": null,
+        "rotation": null
+      },
+      {
+        "name": "Purim (Adar II in a leap year)",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "14 Adar",
+        "to": "15 Adar",
+        "year": null,
+        "dir": "backgrounds/purim",
+        "includeSubfolders": null,
+        "rotation": "fromStart"
+      },
+      {
+        "name": "Pesach",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "15 Nisan",
+        "to": "21 Nisan",
+        "year": null,
+        "dir": "backgrounds/pesach",
+        "includeSubfolders": null,
+        "rotation": "fromStart"
+      },
+      {
+        "name": "Lag BaOmer",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "18 Iyar",
+        "to": "18 Iyar",
+        "year": null,
+        "dir": "backgrounds/lag-baomer",
+        "includeSubfolders": null,
+        "rotation": null
+      },
+      {
+        "name": "Shavuot",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "6 Sivan",
+        "to": "6 Sivan",
+        "year": null,
+        "dir": "backgrounds/shavuot",
+        "includeSubfolders": null,
+        "rotation": null
+      },
+      {
+        "name": "Tisha B'Av",
+        "enabled": true,
+        "calendar": "hebrew",
+        "from": "9 Av",
+        "to": "9 Av",
+        "year": null,
+        "dir": "backgrounds/tisha-beav",
+        "includeSubfolders": null,
+        "rotation": null
+      }
+    ]
   },
   "wallpaper": {
     "time": "00:30",
