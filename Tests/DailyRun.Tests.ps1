@@ -26,12 +26,25 @@ BeforeAll {
     }
 
     function New-ConfigJson([string]$Username = 'user', [string]$ImageDir = 'backgrounds',
-        [string]$Time = '00:30', [bool]$LockScreen = $false, [bool]$IncludeSubfolders = $false) {
-        @{
+        [string]$Time = '00:30', [bool]$LockScreen = $false, [bool]$IncludeSubfolders = $false, $Schedule = $null) {
+        $config = @{
             system    = @{ taskName = 'Test' }
             github    = @{ username = $Username; repository = 'repo'; branch = 'main'; imageDir = $ImageDir; includeSubfolders = $IncludeSubfolders }
             wallpaper = @{ time = $Time; targets = @{ desktop = $true; lockScreen = $LockScreen } }
-        } | ConvertTo-Json -Depth 3
+        }
+        if ($null -ne $Schedule) { $config.schedule = $Schedule }
+        $config | ConvertTo-Json -Depth 6
+    }
+
+    function New-TodayRule([string]$Dir, $Rotation = $null, $Enabled = $null) {
+        # A schedule rule that covers today only, with all its fields.
+        $today = Get-Date
+        $day = '{0} {1}' -f $today.Day, $today.ToString('MMM', [cultureinfo]::InvariantCulture)
+        [ordered]@{ name = 'today'; enabled = $Enabled; calendar = 'gregorian'; from = $day; to = $day; year = $null; dir = $Dir; includeSubfolders = $null; rotation = $Rotation }
+    }
+
+    function New-Schedule($Rules, $Enabled = $null) {
+        [ordered]@{ enabled = $Enabled; rules = @($Rules) }
     }
 
     function Set-File([string]$Path, $Content) {
@@ -318,6 +331,66 @@ function Read-KeyFromUser([switch]$WrongKey) {
             Invoke-DailyRun | Should -Be 0
             Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeFalse
             Test-Path "$env:TEST_OUT\lockscreen.txt" | Should -BeTrue
+        }
+    }
+
+    Context 'the schedule' {
+        BeforeEach {
+            Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
+            Set-File "$env:TEST_REMOTE\backgrounds\event\1.png" (New-ImageBytes $green)
+            Set-File "$env:TEST_REMOTE\backgrounds\event\2.png" (New-ImageBytes $blue)
+        }
+
+        It 'takes the image from the folder of the rule that covers today' {
+            $schedule = New-Schedule (New-TodayRule 'backgrounds/event' 'fromStart')
+            Set-File "$appDir\Src\config.json" (New-ConfigJson -Schedule $schedule)
+            Remove-Item "$env:TEST_REMOTE\Src\config.json"
+
+            Invoke-DailyRun | Should -Be 0
+            # The first day of the period shows the first picture.
+            Get-WallpaperColor | Should -Be $green
+        }
+
+        It 'uses a schedule that comes with a new config.json from the repository' {
+            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -Schedule (New-Schedule (New-TodayRule 'backgrounds/event' 'fromStart')))
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be $green
+        }
+
+        It 'uses github.imageDir when <Case>' -TestCases @(
+            @{ Case = 'the rule''s folder does not exist'; Schedule = { New-Schedule (New-TodayRule 'backgrounds/missing') } }
+            @{ Case = 'the rule is off'; Schedule = { New-Schedule (New-TodayRule 'backgrounds/event' -Enabled $false) } }
+            @{ Case = 'the whole schedule is off'; Schedule = { New-Schedule (New-TodayRule 'backgrounds/event') -Enabled $false } }
+            @{ Case = 'there are no rules'; Schedule = { New-Schedule @() } }
+        ) {
+            Set-File "$appDir\Src\config.json" (New-ConfigJson -Schedule (& $Schedule))
+            Remove-Item "$env:TEST_REMOTE\Src\config.json"
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be $red
+        }
+
+        It 'uses github.imageDir when the rule''s folder has no image' {
+            Remove-Item "$env:TEST_REMOTE\backgrounds\event\*"
+            Set-File "$env:TEST_REMOTE\backgrounds\event\notes.txt" 'no pictures here'
+            Set-File "$appDir\Src\config.json" (New-ConfigJson -Schedule (New-Schedule (New-TodayRule 'backgrounds/event')))
+            Remove-Item "$env:TEST_REMOTE\Src\config.json"
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be $red
+            Get-Content (Get-ChildItem "$appDir\logs" -Filter 'daily_run_*.log').FullName -Raw | Should -Match 'has no images'
+        }
+
+        It 'skips a rule with a missing field and says so in the log' {
+            $rule = New-TodayRule 'backgrounds/event'
+            $rule.Remove('rotation')
+            Set-File "$appDir\Src\config.json" (New-ConfigJson -Schedule (New-Schedule $rule))
+            Remove-Item "$env:TEST_REMOTE\Src\config.json"
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be $red
+            Get-Content (Get-ChildItem "$appDir\logs" -Filter 'daily_run_*.log').FullName -Raw | Should -Match 'rule 1 is skipped'
         }
     }
 

@@ -9,6 +9,10 @@
     "imageDir": "backgrounds",
     "includeSubfolders": false
   },
+  "schedule": {
+    "enabled": false,
+    "rules": []
+  },
   "wallpaper": {
     "time": "00:30",
     "targets": {

@@ -6,7 +6,7 @@
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-foreach ($module in 'Config', 'Remote', 'Crypto', 'KeyPrompt', 'Image', 'Wallpaper') {
+foreach ($module in 'Config', 'Schedule', 'Remote', 'Crypto', 'KeyPrompt', 'Image', 'Wallpaper') {
     Import-Module "$PSScriptRoot/Modules/$module.psm1"
 }
 
@@ -94,12 +94,31 @@ function Get-RemoteImage([string]$Url) {
 
 function Get-ImagePath($Config) {
     # The repository path of today's image, e.g. "backgrounds/3.jpg". The folder is listed
-    # on GitHub, so added and deleted files count at once.
+    # on GitHub, so added and deleted files count at once. It is the folder of the schedule
+    # rule that covers today (see Schedule.psm1) or else github.imageDir; if the rule's
+    # folder is missing or empty, github.imageDir.
     $folder = Get-SafeImageDir $Config.github.imageDir
     if (-not $folder) { throw "Unsupported github.imageDir: $($Config.github.imageDir)" }
-
     $subfolders = $Config.github.includeSubfolders -eq $true
-    $name = Select-DailyImage (Get-RemoteFileNames $Config $folder -Recurse:$subfolders) (Get-Date)
+    $today = Get-Date
+
+    $plan = Get-ScheduleFolder $Config $today
+    foreach ($note in $plan.Notes) { Write-Log $note }
+    if ($plan.Dir) {
+        $ruleSubfolders = if ($null -ne $plan.Subfolders) { $plan.Subfolders } else { $subfolders }
+        try {
+            $names = Get-RemoteFileNames $Config $plan.Dir -Recurse:$ruleSubfolders
+            $name = Select-DailyImage $names $today $plan.PeriodStart
+            if ($name) {
+                Write-Log "Today's image, from the schedule rule ""$($plan.RuleName)"": $($plan.Dir)/$name"
+                return "$($plan.Dir)/$name"
+            }
+            Write-Log "The folder $($plan.Dir) of the schedule rule ""$($plan.RuleName)"" has no images; using $folder."
+        }
+        catch { Write-Log "The folder $($plan.Dir) of the schedule rule ""$($plan.RuleName)"" cannot be listed ($_); using $folder." }
+    }
+
+    $name = Select-DailyImage (Get-RemoteFileNames $Config $folder -Recurse:$subfolders) $today
     if (-not $name) { throw "There are no images (jpg, jpeg, png or bmp) in $folder$(if ($subfolders) { ' or its subfolders' })." }
     Write-Log "Today's image: $folder/$name"
     return "$folder/$name"
