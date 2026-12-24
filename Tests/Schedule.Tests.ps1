@@ -294,3 +294,37 @@ Describe 'the repository config.json' {
         @($example.schedule.rules).Count | Should -BeGreaterThan 5
     }
 }
+
+Describe 'the sample event folders' {
+    BeforeAll {
+        $script:repo = Resolve-Path "$PSScriptRoot/.."
+        function Get-Pictures($Folder) {
+            @(Get-ChildItem (Join-Path $repo $Folder) -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -match '^\.(jpe?g|png|bmp)$' })
+        }
+    }
+
+    It 'has <Count> pictures in <Folder>' -TestCases @(
+        @{ Folder = 'backgrounds/elul'; Count = 3 }
+        @{ Folder = 'backgrounds/rosh-hashana'; Count = 2 }
+        @{ Folder = 'backgrounds/zom-gedalia'; Count = 1 }
+        @{ Folder = 'backgrounds/yom-kipur'; Count = 1 }
+        @{ Folder = 'backgrounds/chanukah'; Count = 8 }
+        @{ Folder = 'backgrounds/tu-bishvat'; Count = 1 }
+        @{ Folder = 'backgrounds/purim'; Count = 2 }
+        @{ Folder = 'backgrounds/aseret-yemei-teshuva'; Count = 0 }
+        @{ Folder = 'backgrounds/sukkot'; Count = 0 }
+    ) {
+        (Get-Pictures $Folder).Count | Should -Be $Count
+    }
+
+    It 'gives Chanukah one picture a night from the start of the period' {
+        $names = (Get-Pictures 'backgrounds/chanukah').Name
+        $start = [datetime]'2026-12-05'   # 25 Kislev 5787
+        $rule = New-Rule hebrew '25 Kislev' '2 Tevet' 'backgrounds/chanukah' -Rotation 'fromStart'
+        $shown = 0..7 | ForEach-Object {
+            $plan = Get-ScheduleFolder (New-Config $rule) $start.AddDays($_)
+            Select-DailyImage $names $start.AddDays($_) $plan.PeriodStart
+        }
+        $shown | Should -Be (1..8 | ForEach-Object { "$_.png" })
+    }
+}

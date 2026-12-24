@@ -57,7 +57,7 @@ The pictures are sorted by name in natural order (`2` before `10`, case ignored)
 
 ## A folder for some dates
 
-Add rules to `schedule` in `Src/config.json` to take the pictures from another folder on some dates, such as a folder for Elul or for a holiday. The Hebrew calendar is built into Windows PowerShell, so nothing else is installed. A ready example for Israel is in [`docs/schedule.example.json`](docs/schedule.example.json).
+Add rules to `schedule` in `Src/config.json` to take the pictures from another folder on some dates, such as a folder for Elul or for a holiday. The Hebrew calendar is built into Windows PowerShell, so nothing else is installed. A ready example for Israel is in [`docs/schedule.example.json`](docs/schedule.example.json). Sample folders for some of its rules are in `backgrounds/` (made by `scripts/generate_event_images.py`): several pictures (`elul`, `chanukah`, `purim`, `rosh-hashana`), one (`yom-kipur`, `zom-gedalia`, `tu-bishvat`), none (`aseret-yemei-teshuva`, which holds only a README), and the rest have no folder at all.
 
 ```json
 "schedule": {
