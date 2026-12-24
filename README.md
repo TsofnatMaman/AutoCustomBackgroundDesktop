@@ -37,6 +37,7 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
    | `github.*` | Where the app downloads updates from. Filled in automatically on push. |
    | `github.imageDir` | The folder the pictures are taken from, relative to the repository root. It can be any folder or subfolder, e.g. `backgrounds/summer`. Only this folder is used. |
    | `github.includeSubfolders` | `true` to take the pictures of the subfolders too (`false` by default). They are ordered by their path, e.g. `a.jpg`, `summer/1.jpg`. |
+   | `schedule` | Optional: a different picture folder for some dates, Hebrew or Gregorian. See [A folder for some dates](#a-folder-for-some-dates). Off (`"enabled": false`) and empty by default. |
    | `wallpaper.time` | The suggested daily update time (`HH:mm`). It also updates at every logon. |
    | `wallpaper.targets` | The suggested places: the desktop, the lock screen or both. |
 
@@ -53,6 +54,37 @@ The pictures are sorted by name in natural order (`2` before `10`, case ignored)
 - after the last picture it goes back to the first;
 - adding or deleting a picture needs nothing else: the app lists the folder on GitHub on every run, so the rotation continues over the files that exist (the day's picture can shift, since the count changed);
 - only the picture of the day is downloaded, and it is the only one kept on the computer, in `%TEMP%\wallpaper_rotation_images` (the rest of the repository is not copied). If GitHub cannot be reached, or a download fails, the last picture stays.
+
+## A folder for some dates
+
+Add rules to `schedule` in `Src/config.json` to take the pictures from another folder on some dates, such as a folder for Elul or for a holiday. The Hebrew calendar is built into Windows PowerShell, so nothing else is installed. A ready example for Israel is in [`docs/schedule.example.json`](docs/schedule.example.json). Sample folders for some of its rules are in `backgrounds/` (made by `scripts/generate_event_images.py`): several pictures (`elul`, `chanukah`, `purim`, `rosh-hashana`), one (`yom-kipur`, `zom-gedalia`, `tu-bishvat`), none (`aseret-yemei-teshuva`, which holds only a README), and the rest have no folder at all.
+
+```json
+"schedule": {
+  "enabled": true,
+  "rules": [
+    {
+      "name": "Elul", "enabled": true, "calendar": "hebrew", "from": "1 Elul", "to": "29 Elul",
+      "year": null, "dir": "backgrounds/elul", "includeSubfolders": false, "rotation": "fromStart"
+    }
+  ]
+}
+```
+
+Every rule has all of these fields, with `null` where one is not needed (a missing field makes the rule invalid):
+
+| Field | Meaning |
+|---|---|
+| `name` | A name for the log. May be `null`. |
+| `enabled` | `false` turns this rule off without deleting it. `null` means on. |
+| `calendar` | `hebrew` or `gregorian`. |
+| `from`, `to` | `"day month"`, both days included: `"10 Tishrei"`, `"4 Dec"` (Hebrew months can also be written in Hebrew). If `from` is later in the year than `to`, the period goes through the new year, as in `"1 Elul"` to `"1 Tishrei"`. `"Adar"` is Adar II in a leap year; write `"Adar I"` for the first one. |
+| `year` | A Hebrew (5787) or Gregorian (2027) year, to use the rule only in that year (the year the period starts in). `null` repeats it every year. |
+| `dir` | The picture folder for the period. |
+| `includeSubfolders` | `true` or `false` (never `null`): whether the pictures of the subfolders of `dir` are used too. |
+| `rotation` | `fromStart`: the first day of the period shows the first picture. `global` or `null`: as everywhere else, by the day since 2000-01-01. |
+
+`schedule.enabled` set to `false` turns off every rule. When rules overlap, the one with the shortest period wins (the first one listed if they are equal). With no rule for today, or when the rule's folder is missing or has no pictures, `github.imageDir` is used. A rule that is invalid is skipped, and the log says why. The day changes at midnight, not at sunset.
 
 ## Keeping the pictures private (optional)
 
@@ -81,6 +113,7 @@ Run `release/uninstall.exe` as the same Windows user. After one confirmation it 
 | `Src/uninstall.ps1` | Built into `uninstall.exe`. |
 | `Src/SetupWindow.ps1` | The window of the installer and the uninstaller, and the step runner they share. |
 | `Src/Modules/Config.psm1` | Validates downloaded config files and chooses the day's picture. |
+| `Src/Modules/Schedule.psm1` | Chooses the picture folder of a date from the schedule rules (Hebrew and Gregorian calendars). |
 | `Src/Modules/Remote.psm1` | Downloads files and lists the picture folder from the repository. |
 | `Src/Modules/Crypto.psm1` | Decrypts `.enc` pictures and stores the key. |
 | `Src/Modules/KeyPrompt.psm1` | The window that asks for the key. |

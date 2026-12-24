@@ -124,6 +124,13 @@ Describe 'Select-DailyImage' {
         Select-DailyImage '4.jpg.enc', '4.jpg' ([datetime]'2000-01-01') | Should -Be '4.jpg'
     }
 
+    It 'counts the days from the start of a period when it is given' {
+        $names = '1.jpg', '2.jpg', '3.jpg'
+        $start = [datetime]'2026-09-01'
+        0..5 | ForEach-Object { Select-DailyImage $names $start.AddDays($_) $start } |
+            Should -Be '1.jpg', '2.jpg', '3.jpg', '1.jpg', '2.jpg', '3.jpg'
+    }
+
     It 'returns nothing without images' {
         Select-DailyImage 'a.txt', 'b.md' ([datetime]'2026-04-10') | Should -BeNullOrEmpty
         Select-DailyImage @() ([datetime]'2026-04-10') | Should -BeNullOrEmpty
@@ -135,6 +142,12 @@ Describe 'Test-Config' {
         Test-Config (New-TestConfig) (New-TestConfig) | Should -BeTrue
     }
 
+    It 'accepts a config with a schedule, even one with a faulty rule (that rule is skipped later)' {
+        $config = New-TestConfig
+        $config | Add-Member schedule ([pscustomobject]@{ enabled = $true; rules = @([pscustomobject]@{ name = 'x' }) })
+        Test-Config $config (New-TestConfig) | Should -BeTrue
+    }
+
     It 'rejects a config where <Change>' -TestCases @(
         @{ Change = 'the user changed'; Edit = { param($c) $c.github.username = 'attacker' } }
         @{ Change = 'the repository changed'; Edit = { param($c) $c.github.repository = 'other' } }
@@ -144,6 +157,8 @@ Describe 'Test-Config' {
         @{ Change = 'the branch contains ..'; Edit = { param($c) $c.github.branch = 'a/../b' } }
         @{ Change = 'includeSubfolders is not true or false'; Edit = { param($c) $c.github | Add-Member includeSubfolders 'yes' } }
         @{ Change = 'the time is invalid'; Edit = { param($c) $c.wallpaper.time = 'noon' } }
+        @{ Change = 'the schedule is not an object'; Edit = { param($c) $c | Add-Member schedule 'daily' } }
+        @{ Change = 'the schedule has no list of rules'; Edit = { param($c) $c | Add-Member schedule ([pscustomobject]@{ enabled = $true }) } }
     ) {
         $config = New-TestConfig
         & $Edit $config
