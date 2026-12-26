@@ -6,7 +6,7 @@
     "username": "TsofnatMaman",
     "repository": "AutoCustomBackgroundDesktop",
     "branch": "inspirational-quotes-spotlight",
-    "imageDir": "backgrounds",
+    "imageDir": "backgrounds/default",
     "includeSubfolders": false
   },
   "schedule": {

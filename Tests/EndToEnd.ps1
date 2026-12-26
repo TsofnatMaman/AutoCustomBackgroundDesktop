@@ -64,10 +64,12 @@ function New-Package([switch]$Encrypted) {
     $config.github.username = 'e2e-no-such-user-0'
     if ($Encrypted) {
         # The only picture is encrypted, as docs/index.html does.
-        $file = Get-ChildItem "$folder\backgrounds" -File | Sort-Object Name | Select-Object -First 1
+        $imageDir = ($config.github.imageDir -replace '/', '\')
+        $file = Get-ChildItem "$folder\$imageDir" -File | Sort-Object Name | Select-Object -First 1
         $picture = [IO.File]::ReadAllBytes($file.FullName)
         Get-ChildItem "$folder\backgrounds" -Force | Remove-Item -Recurse -Force
-        [IO.File]::WriteAllBytes("$folder\backgrounds\$($file.Name).enc", (Protect-WpeBytes $picture $AccessKey))
+        New-Item -ItemType Directory -Force -Path "$folder\$imageDir" | Out-Null
+        [IO.File]::WriteAllBytes("$folder\$imageDir\$($file.Name).enc", (Protect-WpeBytes $picture $AccessKey))
     }
     $config | ConvertTo-Json -Depth 5 | Set-Content "$folder\Src\config.json" -Encoding UTF8
     Copy-Item "$folder\backgrounds" -Destination "$folder\Src\e2e_remote\backgrounds" -Recurse
@@ -78,7 +80,7 @@ function Get-RemoteBytes([string]$Url, [long]$MaxBytes) {
     if (-not (Test-Path -LiteralPath $path)) { throw "404: $Url" }
     return , [IO.File]::ReadAllBytes($path)
 }
-function Get-RemoteFileNames($Config, [string]$Folder) {
+function Get-RemoteFileNames($Config, [string]$Folder, [switch]$Recurse) {
     return @(Get-ChildItem -LiteralPath (Join-Path "$PSScriptRoot\..\e2e_remote" $Folder) -File | ForEach-Object Name)
 }
 Export-ModuleMember -Function Get-RawUrl, Get-RemoteBytes, Get-RemoteFileNames
