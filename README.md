@@ -9,7 +9,7 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
 ## Setting up
 
 1. Fork this repository and create a branch for the event (or use this one).
-2. Put the pictures in a folder of the repository (`backgrounds/` by default). You can keep several folders, e.g. one per event, and choose one in step 3.
+2. Put the pictures in a folder of the repository (`backgrounds/default` by default). You can keep several folders, e.g. one per event, and choose one in step 3.
    - Any names, as `jpg`, `jpeg`, `png` or `bmp` files: letters (Hebrew too), digits, spaces, `-`, `_` and `.`. Other files are ignored.
    - The order is the order of the names, with numbers compared as numbers: `1.jpg`, `2.png`, `10.jpg`, then `a.jpg`, `B.png`. To choose the order, start the names with numbers: `01-beach.jpg`, `02-city.jpg`.
 3. Optionally edit `Src/config.json`:
@@ -21,7 +21,7 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
        "username": "YourGitHubUser",
        "repository": "AutoCustomBackgroundDesktop",
        "branch": "main",
-       "imageDir": "backgrounds",
+       "imageDir": "backgrounds/default",
        "includeSubfolders": false
      },
      "wallpaper": {
@@ -57,7 +57,7 @@ The pictures are sorted by name in natural order (`2` before `10`, case ignored)
 
 ## A folder for some dates
 
-Add rules to `schedule` in `Src/config.json` to take the pictures from another folder on some dates, such as a folder for Elul or for a holiday. The Hebrew calendar is built into Windows PowerShell, so nothing else is installed. A ready example for Israel is in [`docs/schedule.example.json`](docs/schedule.example.json). Sample folders for some of its rules are in `backgrounds/` (made by `scripts/generate_event_images.py`): several pictures (`elul`, `chanukah`, `purim`, `rosh-hashana`), one (`yom-kipur`, `zom-gedalia`, `tu-bishvat`), none (`aseret-yemei-teshuva`, which holds only a README), and the rest have no folder at all.
+Add rules to `schedule` in `Src/config.json` to take the pictures from another folder on some dates, such as a folder for Elul or for a holiday. The Hebrew calendar is built into Windows PowerShell, so nothing else is installed. A ready example for Israel is in [`docs/schedule.example.json`](docs/schedule.example.json). The general pictures are in `backgrounds/default` and sample folders for some of its rules are next to it in `backgrounds/` (made by `scripts/generate_event_images.py`): several pictures (`elul`, `chanukah`, `purim`, `rosh-hashana`), one (`yom-kipur`, `zom-gedalia`, `tu-bishvat`), none (`aseret-yemei-teshuva`, which holds only a README), and the rest have no folder at all.
 
 ```json
 "schedule": {
@@ -92,7 +92,7 @@ The repository can stay public while the pictures are readable only with an acce
 
 1. Open <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/#encrypt>, click **Generate** and save the key. Never commit it.
 2. Drop your pictures on the page and download the `.enc` files. Nothing leaves your computer.
-3. Upload the `.enc` files to `backgrounds/` instead of the pictures. Keep each file's name and add `.enc` (`1.jpg.enc`, `beach.png.enc`), so the order does not change: a file ending in `.enc` is opened with the key, any other file is a plain picture. Encrypted and plain pictures can be mixed.
+3. Upload the `.enc` files to `backgrounds/default/` instead of the pictures. Keep each file's name and add `.enc` (`1.jpg.enc`, `beach.png.enc`), so the order does not change: a file ending in `.enc` is opened with the key, any other file is a plain picture. Encrypted and plain pictures can be mixed.
 4. Send the key privately to whoever installs.
 
 During installation, and whenever the key stops working (new key, or pictures encrypted only later), a small window asks for the key, at most once every 20 hours. A key is kept only if it opens the picture, encrypted with Windows DPAPI for that Windows user.
