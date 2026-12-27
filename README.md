@@ -8,6 +8,8 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows your pi
 
 ## Setting up an event
 
+> 🌿 **One branch = one event. Event branches are not meant to be merged.** Each branch holds its own picture, date and text, and stays separate: there is no need to open a pull request or merge it into `main`, even if GitHub suggests "Compare & pull request". For another event, create another branch. Keep the branch for as long as the app is installed somewhere, because installed computers update from it.
+
 1. Fork this repository and create a branch for the event.
 2. Open your fork's **Actions** tab and click **"I understand my workflows, go ahead and enable them."** GitHub disables all workflows on every new fork by default, so without this step nothing below will ever run.
 3. Upload a picture to `backgrounds/`.
@@ -99,7 +101,7 @@ python3 -m unittest discover -s Tests -p 'test_*.py'
 
 GitHub Actions:
 
-- `auto-update-config.yml` points `Src/config.json` and `Src/install.ps1` at the fork and at the branch that was pushed, so each event's branch installs from itself. An installed copy keeps following its branch: it ignores a `config.json` that names another one.
+- `auto-update-config.yml` points `Src/config.json` and `Src/install.ps1` at the fork and at the branch that was pushed, so each event's branch installs from itself, without being merged into `main`. An installed copy keeps following its branch: it ignores a `config.json` that names another one.
 - `build-exe.yml` builds the EXE files with `scripts/build_exe.ps1` ([ps2exe](https://github.com/MScholtes/PS2EXE)) and commits them to `release/`.
 - `windows-wallpaper-tests.yml` runs the tests, then builds the EXE files and runs `Tests/EndToEnd.ps1`, which clicks through their windows on the runner and uploads screenshots of them.
 

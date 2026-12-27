@@ -4,6 +4,9 @@ name: Auto Update Config and Install
 # installs from itself and each event's branch from that branch. Installed copies keep
 # following the branch they were installed from: they refuse a config.json that names
 # another one (Test-Config).
+#
+# Each event's branch is permanent and stands on its own: it is not meant to be merged into
+# main, and needs no pull request.
 on:
   push:
     # Not on a pull request's working branches: their name would be squash-merged into the
