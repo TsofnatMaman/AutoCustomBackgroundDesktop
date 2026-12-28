@@ -12,8 +12,12 @@ BeforeAll {
         $app = Join-Path $env:APPDATA $Folder
         New-Item -ItemType Directory -Force -Path "$app\Src\Modules", "$app\cache", "$env:TEMP\wallpaper_rotation_images" | Out-Null
         Copy-Item "$PSScriptRoot/../Src/Modules/Wallpaper.psm1" -Destination "$app\Src\Modules"
-        Set-Content "$app\Src\config.json" '{ "system": { "taskName": "Test" } }'
         $app
+    }
+
+    function New-AppTask([string]$Folder = '.wallpaper_rotation') {
+        # As install.ps1 makes it, but not registered.
+        New-ScheduledTask -Action (New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$env:APPDATA\$Folder\Src\run_hidden.vbs`"")
     }
 
     function Get-UninstallLog { Get-Content "$env:TEMP\wallpaper_rotation_uninstall.log" -Raw -Encoding UTF8 }
@@ -30,7 +34,10 @@ Describe 'uninstall.ps1' {
         Mock Set-ItemProperty { }
         Mock Set-DesktopWallpaper { }
         Mock Set-LockScreenImage { }
-        Mock Unregister-ScheduledTask { }
+        Mock Get-ItemProperty { [pscustomobject]@{ Wallpaper = 'C:\Users\Me\AppData\Local\Temp\wallpaper_rotation_images\desktop-20270101003000.png' } }
+        $tasks = [Collections.ArrayList]@(New-AppTask)
+        Mock Get-ScheduledTask { $tasks }
+        Mock Unregister-ScheduledTask { $tasks.Clear() }
     }
 
     AfterEach {
@@ -47,7 +54,8 @@ Describe 'uninstall.ps1' {
         Test-Path $app | Should -BeFalse
         Test-Path "$env:TEMP\wallpaper_rotation_images" | Should -BeFalse
         Should -Invoke Set-DesktopWallpaper -Times 1 -Exactly -ParameterFilter { $Path -eq '' }
-        Should -Invoke Unregister-ScheduledTask -Times 1 -Exactly -ParameterFilter { "$TaskName" -like 'Test-S-1-*' }
+        Should -Invoke Get-ScheduledTask -ParameterFilter { "$TaskName" -like '[*]-S-1-*' }
+        Should -Invoke Unregister-ScheduledTask -Times 1 -Exactly
         Should -Invoke Set-LockScreenImage -Times 0
         Get-UninstallLog | Should -Match 'Uninstalled\.'
     }
@@ -61,19 +69,69 @@ Describe 'uninstall.ps1' {
 
     It 'removes the countdown version too' {
         $app = New-App '.wallpaper_countdown'
+        $tasks = [Collections.ArrayList]@(New-AppTask '.wallpaper_countdown')
 
+        Invoke-Uninstall -Silent | Should -Be 0
+        Test-Path $app | Should -BeFalse
+        Should -Invoke Unregister-ScheduledTask -Times 1 -Exactly
+    }
+
+    It 'clears the desktop when it shows the picture <Case>' -TestCases @(
+        @{ Case = 'of this version, with a short TEMP path'; Picture = 'C:\Users\LONGNA~1\AppData\Local\Temp\wallpaper_rotation_images\desktop-20270101003000.png' }
+        @{ Case = 'of the countdown version'; Picture = 'C:\Users\Me\AppData\Local\Temp\wallpaper_countdown_images\desktop-20270101003000.png' }
+        @{ Case = 'that an earlier version kept in the app folder'; Picture = 'C:\Users\Me\AppData\Roaming\.wallpaper_rotation\cache\desktop-20261219003000.png' }
+    ) {
+        New-App | Out-Null
+        Mock Get-ItemProperty { [pscustomobject]@{ Wallpaper = $Picture } }
+
+        Invoke-Uninstall -Silent | Should -Be 0
+        Should -Invoke Set-DesktopWallpaper -Times 1 -Exactly -ParameterFilter { $Path -eq '' }
+    }
+
+    It 'keeps the desktop when it shows <Case>' -TestCases @(
+        @{ Case = 'a picture of the user'; Picture = 'C:\Users\Me\Pictures\wallpaper.png' }
+        @{ Case = 'a solid color'; Picture = '' }
+        @{ Case = 'no recorded picture'; Picture = $null }
+    ) {
+        New-App | Out-Null
+        Mock Get-ItemProperty { [pscustomobject]@{ Wallpaper = $Picture } }
+
+        Invoke-Uninstall -Silent | Should -Be 0
+        Should -Invoke Set-DesktopWallpaper -Times 0
+        Should -Invoke Set-ItemProperty -Times 0
+    }
+
+    It 'leaves a task that runs something else' {
+        $app = New-App
+        $tasks = [Collections.ArrayList]@(New-AppTask '.wallpaper_countdown')
+
+        Invoke-Uninstall -Silent | Should -Be 0
+        Test-Path $app | Should -BeFalse
+        Should -Invoke Unregister-ScheduledTask -Times 0
+    }
+
+    It 'keeps the files while the task remains, so that uninstalling again works' {
+        $app = New-App
+        Mock Unregister-ScheduledTask { throw 'access is denied' }
+
+        Invoke-Uninstall -Silent | Should -Be 1
+        Test-Path $app | Should -BeTrue
+        Get-UninstallLog | Should -Match 'access is denied'
+        Get-UninstallLog | Should -Match 'Could not uninstall completely\.'
+
+        Mock Unregister-ScheduledTask { $tasks.Clear() }
         Invoke-Uninstall -Silent | Should -Be 0
         Test-Path $app | Should -BeFalse
     }
 
     It 'removes the rest when a step fails' {
         $app = New-App
-        Mock Unregister-ScheduledTask { throw 'no such task' }
+        Mock Set-DesktopWallpaper { throw 'rejected' }
 
         Invoke-Uninstall -Silent | Should -Be 1
         Test-Path $app | Should -BeFalse
-        Get-UninstallLog | Should -Match 'no such task'
-        Get-UninstallLog | Should -Match 'Could not uninstall completely\.'
+        Should -Invoke Unregister-ScheduledTask -Times 1 -Exactly
+        Get-UninstallLog | Should -Match 'rejected'
     }
 
     It 'does nothing when the app is not installed' {
