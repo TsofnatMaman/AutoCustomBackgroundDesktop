@@ -1,7 +1,7 @@
 # Runs every day and at logon (see install.ps1). Refreshes config.json from GitHub, picks
-# the day's image from the pictures of the repository's image folder (and, if asked, its
-# subfolders) in the order of their names, one per day and round again after the last,
-# downloads just that image and sets it as the wallpaper. The only picture kept on the
+# the day's image from the pictures of the folder that its schedule gives for the day (and, if
+# asked, its subfolders) in the order of their names, one per day and round again after the
+# last, downloads just that image and sets it as the wallpaper. The only picture kept on the
 # computer is today's, in %TEMP%.
 param([string]$AppDir = "$PSScriptRoot\..")   # the installed app: its config, key, settings and logs
 
@@ -94,17 +94,14 @@ function Get-RemoteImage([string]$Url) {
 
 function Get-ImagePath($Config) {
     # The repository path of today's image, e.g. "backgrounds/3.jpg". It comes from the first
-    # folder that has images: those of the schedule rules that cover today, the most specific
-    # first (see Schedule.psm1), and then github.imageDir. The folders are listed on GitHub,
-    # so added and deleted files count at once.
-    $imageDir = Get-SafeImageDir $Config.github.imageDir
-    if (-not $imageDir) { throw "Unsupported github.imageDir: $($Config.github.imageDir)" }
+    # folder that has images, of the schedule rules that cover today, the most specific first
+    # (see Schedule.psm1). The folders are listed on GitHub, so added and deleted files count
+    # at once.
     $today = Get-Date
     $schedule = Get-ScheduleFolders $Config $today
     foreach ($note in $schedule.Notes) { Write-Log $note }
 
-    $general = [pscustomobject]@{ Dir = $imageDir; Subfolders = $Config.github.includeSubfolders -eq $true; Place = $null; Source = 'github.imageDir' }
-    foreach ($folder in @($schedule.Folders) + $general) {
+    foreach ($folder in $schedule.Folders) {
         $from = "$($folder.Dir)$(if ($folder.Subfolders) { ' and its subfolders' }) ($($folder.Source))"
         try { $name = Select-DailyImage (Get-RemoteFileNames $Config $folder.Dir -Recurse:$folder.Subfolders) $today $folder.Place }
         catch { Write-Log "Cannot list $from`: $_"; continue }
@@ -114,7 +111,7 @@ function Get-ImagePath($Config) {
         }
         Write-Log "No images (jpg, jpeg, png or bmp) in $from."
     }
-    throw 'no folder has an image for today'
+    throw 'no schedule rule has an image for today'
 }
 
 New-Item -ItemType Directory -Force -Path $LogDir, $CacheDir, $ImagesDir | Out-Null

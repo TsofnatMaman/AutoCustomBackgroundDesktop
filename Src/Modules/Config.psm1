@@ -6,7 +6,7 @@
 $ImageName = '^(?=[\w\-. ]+$)[\w\-].*?\.(?:jpg|jpeg|png|bmp)(?:\.enc)?$'
 
 function Get-SafeImageDir([string]$ImageDir) {
-    # Returns github.imageDir as a clean relative folder ("backgrounds"), or $null when it
+    # Returns a picture folder as a clean relative one ("backgrounds"), or $null when it
     # could point outside the app folder or change the download URL.
     $path = ($ImageDir -replace '\\', '/').Trim('/')
     if (-not $path) { return $null }
@@ -58,16 +58,14 @@ function Test-Config($Config, $Installed) {
     # True when a downloaded config is complete and names the same repository, branch and
     # task as the installed config, so a remote change cannot redirect the app: each event
     # has its own branch, and an installation keeps following the one it came from. The
-    # schedule, if any, must at least be a list of rules; a faulty rule is skipped later.
+    # schedule must at least have rules; a faulty one is skipped later.
     return [bool](
         $Config.github.username -eq $Installed.github.username -and
         $Config.github.repository -eq $Installed.github.repository -and
         $Config.github.branch -ceq $Installed.github.branch -and
         $Config.system.taskName -eq $Installed.system.taskName -and
         $Config.github.branch -match '^[\w./-]+$' -and $Config.github.branch -notmatch '\.\.' -and
-        (Get-SafeImageDir $Config.github.imageDir) -and
-        ($null -eq $Config.github.includeSubfolders -or $Config.github.includeSubfolders -is [bool]) -and
-        ($null -eq $Config.schedule -or ($Config.schedule -is [pscustomobject] -and $Config.schedule.rules -is [array])) -and
+        $Config.schedule.rules -is [array] -and $Config.schedule.rules.Count -and
         ($Config.wallpaper.time -as [datetime])
     )
 }

@@ -50,7 +50,7 @@ function Get-ScheduleFolders($Config, [datetime]$Date) {
     $number = 0
     $matching = foreach ($entry in $Config.schedule.rules) {
         $number++
-        if ($Config.schedule.enabled -eq $false -or $entry.enabled -eq $false) { continue }
+        if ($entry.enabled -eq $false) { continue }
         try { $rule = ConvertTo-Rule $entry }
         catch { $notes.Add("Schedule rule $number is skipped: $_"); continue }
         $match = Get-WhenMatch $rule.When $Date

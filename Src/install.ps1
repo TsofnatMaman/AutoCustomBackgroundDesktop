@@ -178,11 +178,12 @@ function Initialize-Installation {
     }
 
     # Encrypted images ("<name>.<ext>.enc") need the access key. It is asked for here,
-    # and checked against the first one in the repository, so that the first update has
-    # it. If it cannot be checked, daily_run.ps1 asks for the key itself.
+    # and checked against the first one in the folders of the schedule, so that the first
+    # update has it. If it cannot be checked, daily_run.ps1 asks for the key itself.
     $script:EncryptedImage = $null
     try {
-        $path = Find-EncryptedImage $Config.github.imageDir ($Config.github.includeSubfolders -eq $true)
+        $path = $Config.schedule.rules | Where-Object { $_.enabled -ne $false } |
+            ForEach-Object { Find-EncryptedImage $_.dir ($_.includeSubfolders -eq $true) } | Select-Object -First 1
         if ($path) {
             $image = Get-PackageFile $path
             if ($image -and (Import-PackageCrypto)) { $script:EncryptedImage = $image }

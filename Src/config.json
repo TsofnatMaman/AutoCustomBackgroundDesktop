@@ -5,13 +5,19 @@
   "github": {
     "username": "TsofnatMaman",
     "repository": "AutoCustomBackgroundDesktop",
-    "branch": "inspirational-quotes-spotlight",
-    "imageDir": "backgrounds/default",
-    "includeSubfolders": false
+    "branch": "inspirational-quotes-spotlight"
   },
   "schedule": {
-    "enabled": true,
     "rules": [
+      {
+        "name": "General",
+        "enabled": true,
+        "calendar": "hebrew",
+        "when": "* * * *",
+        "dir": "backgrounds/default",
+        "includeSubfolders": false,
+        "rotation": "global"
+      },
       {
         "name": "Elul",
         "enabled": true,

@@ -22,7 +22,7 @@ class SyncRepoMetadataTests(unittest.TestCase):
         self.config_path = self.root / "Src" / "config.json"
         self.install_path = self.root / "Src" / "install.ps1"
         self.config_path.write_text(
-            '{"github": {"username": "old", "repository": "old", "branch": "main", "imageDir": "backgrounds"}}\n',
+            '{"github": {"username": "old", "repository": "old", "branch": "main", "other": "kept"}}\n',
             encoding="utf-8-sig",
         )
         self.install_path.write_text(
@@ -36,7 +36,7 @@ class SyncRepoMetadataTests(unittest.TestCase):
     def test_points_both_files_at_the_fork_and_branch(self):
         self.assertEqual(sync_metadata(self.root, "Owner/fork", "feat/event"), (True, True))
         self.assertEqual(self.config()["github"], {
-            "username": "Owner", "repository": "fork", "branch": "feat/event", "imageDir": "backgrounds",
+            "username": "Owner", "repository": "fork", "branch": "feat/event", "other": "kept",
         })
         install = self.install_path.read_text(encoding="utf-8-sig")
         self.assertIn("$githubBranchName = 'feat/event'\n", install)

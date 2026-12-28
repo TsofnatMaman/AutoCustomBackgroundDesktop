@@ -11,8 +11,8 @@
         } | ConvertTo-Json | ConvertFrom-Json
     }
 
-    function New-Config($Rules, $Enabled = $null) {
-        [pscustomobject]@{ schedule = ([pscustomobject]@{ enabled = $Enabled; rules = @($Rules) } | ConvertTo-Json -Depth 5 | ConvertFrom-Json) }
+    function New-Config($Rules) {
+        [pscustomobject]@{ schedule = ([pscustomobject]@{ rules = @($Rules) } | ConvertTo-Json -Depth 5 | ConvertFrom-Json) }
     }
 
     function Get-FirstFolder($Config, [datetime]$Date) {
@@ -181,11 +181,6 @@ Describe 'Get-ScheduleFolders' {
         (Get-FirstFolder (New-Config $elul) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/elul'
     }
 
-    It 'gives no folder when the whole schedule is off' {
-        (Get-FirstFolder (New-Config $elul -Enabled $false) ([datetime]'2026-09-01')).Dir | Should -BeNullOrEmpty
-        (Get-FirstFolder (New-Config $elul -Enabled $true) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/elul'
-    }
-
     It 'skips a faulty rule and says so, the others still apply' {
         $broken = New-Rule hebrew 'x' 'backgrounds/broken'
         $plan = Get-ScheduleFolders (New-Config $broken, $elul) ([datetime]'2026-09-01')
@@ -195,7 +190,7 @@ Describe 'Get-ScheduleFolders' {
     }
 
     It 'ignores a schedule that is not a list of rules, and says so' {
-        $plan = Get-ScheduleFolders ([pscustomobject]@{ schedule = [pscustomobject]@{ enabled = $true; rules = 'x' } }) ([datetime]'2026-09-01')
+        $plan = Get-ScheduleFolders ([pscustomobject]@{ schedule = [pscustomobject]@{ rules = 'x' } }) ([datetime]'2026-09-01')
         $plan.Folders | Should -BeNullOrEmpty
         $plan.Notes | Should -HaveCount 1
     }
@@ -209,6 +204,16 @@ Describe 'the repository config.json' {
     It 'has a valid schedule' {
         $config = Get-Content "$PSScriptRoot/../Src/config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
         foreach ($rule in $config.schedule.rules) { { ConvertTo-Rule $rule } | Should -Not -Throw -Because $rule.name }
+    }
+
+    It 'ends with the general pictures on every day' {
+        $config = Get-Content "$PSScriptRoot/../Src/config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($date in '2026-09-12', '2026-10-15', '2027-03-23', '2027-09-03') {
+            $folder = (Get-ScheduleFolders $config ([datetime]$date)).Folders[-1]
+            $folder.Dir | Should -Be 'backgrounds/default'
+            $folder.Place | Should -BeNullOrEmpty
+        }
+        Get-ChildItem "$PSScriptRoot/../backgrounds/default" -File | Should -Not -BeNullOrEmpty
     }
 }
 

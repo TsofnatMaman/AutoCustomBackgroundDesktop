@@ -9,7 +9,7 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
 ## Setting up
 
 1. Fork this repository and create a branch for the event (or use this one).
-2. Put the pictures in a folder of the repository (`backgrounds/default` by default). You can keep several folders, e.g. one per event, and choose one in step 3.
+2. Put the pictures in a folder of the repository (`backgrounds/default` by default). You can keep several folders, e.g. one per event, and choose in step 3 when each is used.
    - Any names, as `jpg`, `jpeg`, `png` or `bmp` files: letters (Hebrew too), digits, spaces, `-`, `_` and `.`. Other files are ignored.
    - The order is the order of the names, with numbers compared as numbers: `1.jpg`, `2.png`, `10.jpg`, then `a.jpg`, `B.png`. To choose the order, start the names with numbers: `01-beach.jpg`, `02-city.jpg`.
 3. Optionally edit `Src/config.json`:
@@ -20,9 +20,15 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
      "github": {
        "username": "YourGitHubUser",
        "repository": "AutoCustomBackgroundDesktop",
-       "branch": "main",
-       "imageDir": "backgrounds/default",
-       "includeSubfolders": false
+       "branch": "main"
+     },
+     "schedule": {
+       "rules": [
+         {
+           "name": "General", "enabled": true, "calendar": "hebrew", "when": "* * * *",
+           "dir": "backgrounds/default", "includeSubfolders": false, "rotation": "global"
+         }
+       ]
      },
      "wallpaper": {
        "time": "00:30",
@@ -35,9 +41,7 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
    |---|---|
    | `system.taskName` | Name of the Windows scheduled task (the user's SID is appended). |
    | `github.*` | Where the app downloads updates from. Filled in automatically on push. |
-   | `github.imageDir` | The folder the pictures are taken from, relative to the repository root. It can be any folder or subfolder, e.g. `backgrounds/summer`. Only this folder is used. |
-   | `github.includeSubfolders` | `true` to take the pictures of the subfolders too (`false` by default). They are ordered by their path, e.g. `a.jpg`, `summer/1.jpg`. |
-   | `schedule` | Optional: a different picture folder for some dates, Hebrew or Gregorian. See [A folder for some dates](#a-folder-for-some-dates). `"enabled": false` turns it off. |
+   | `schedule.rules` | The folders the pictures are taken from, and when. For one folder all year, keep just the `General` rule, whose `* * * *` is every day, and set its `dir`. See [Which folder is used](#which-folder-is-used). |
    | `wallpaper.time` | The suggested daily update time (`HH:mm`). It also updates at every logon. |
    | `wallpaper.targets` | The suggested places: the desktop, the lock screen or both. |
 
@@ -55,14 +59,17 @@ The pictures are sorted by name in natural order (`2` before `10`, case ignored)
 - adding or deleting a picture needs nothing else: the app lists the folder on GitHub on every run, so the rotation continues over the files that exist (the day's picture can shift, since the count changed);
 - only the picture of the day is downloaded, and it is the only one kept on the computer, in `%TEMP%\wallpaper_rotation_images` (the rest of the repository is not copied). If GitHub cannot be reached, or a download fails, the last picture stays.
 
-## A folder for some dates
+## Which folder is used
 
-Add rules to `schedule` in `Src/config.json` to take the pictures from another folder on some dates, such as a folder for Elul or for a holiday. The Hebrew calendar is built into Windows PowerShell, so nothing else is installed. The file already has rules for Elul and the holidays, as in Israel. The general pictures are in `backgrounds/default` and sample folders for some of its rules are next to it in `backgrounds/` (made by `scripts/generate_event_images.py`): several pictures (`elul`, `chanukah`, `purim`, `rosh-hashana`), one (`yom-kipur`, `zom-gedalia`, `tu-bishvat`), none (`aseret-yemei-teshuva`, which holds only a README), and the rest have no folder at all.
+Each rule of `schedule` in `Src/config.json` gives a picture folder for some dates. The `General` rule is for every day (`* * * *`), and gives way to any other, such as one for Elul or for a holiday. The Hebrew calendar is built into Windows PowerShell, so nothing else is installed. The file already has rules for Elul and the holidays, as in Israel. The general pictures are in `backgrounds/default` and sample folders for some of its rules are next to it in `backgrounds/` (made by `scripts/generate_event_images.py`): several pictures (`elul`, `chanukah`, `purim`, `rosh-hashana`), one (`yom-kipur`, `zom-gedalia`, `tu-bishvat`), none (`aseret-yemei-teshuva`, which holds only a README), and the rest have no folder at all.
 
 ```json
 "schedule": {
-  "enabled": true,
   "rules": [
+    {
+      "name": "General", "enabled": true, "calendar": "hebrew", "when": "* * * *",
+      "dir": "backgrounds/default", "includeSubfolders": false, "rotation": "global"
+    },
     {
       "name": "Elul", "enabled": true, "calendar": "hebrew", "when": "* Elul",
       "dir": "backgrounds/elul", "includeSubfolders": false, "rotation": "fromStart"
@@ -79,9 +86,9 @@ Every rule has all of these fields, with `null` where one is not needed (a missi
 | `enabled` | `false` turns this rule off without deleting it. `null` means on. |
 | `calendar` | `hebrew` or `gregorian`: the calendar that `when` is read in. |
 | `when` | The dates, as an expression. See below. |
-| `dir` | The picture folder for these dates. |
-| `includeSubfolders` | `true` or `false` (never `null`): whether the pictures of the subfolders of `dir` are used too. |
-| `rotation` | `fromStart`: the rule's first date in the year shows the first picture, and each of its dates the next one. `global` or `null`: as everywhere else, by the day since 2000-01-01. |
+| `dir` | The picture folder for these dates, relative to the repository root, e.g. `backgrounds/summer`. |
+| `includeSubfolders` | `true` or `false` (never `null`): whether the pictures of the subfolders of `dir` are used too. They are ordered by their path, e.g. `a.jpg`, `summer/1.jpg`. |
+| `rotation` | `fromStart`: the rule's first date in the year shows the first picture, and each of its dates the next one. `global` or `null`: by the day since 2000-01-01, as in [Which picture is shown](#which-picture-is-shown). |
 
 `when` is an expression in the manner of cron, in English or Hebrew. It is made of one of three forms:
 
@@ -148,7 +155,7 @@ Parts that are not needed can be left out from the end, which is the same as `*`
 
 A period ends on the first day that matches its end date, so write a day there: `1 Av - 29 Elul`, not `* Av - * Elul`. A period longer than a year needs a year at both ends. If the month does not have the end day that year (such as 30 Cheshvan in a short one), the period ends on the last day of the month.
 
-`schedule.enabled` set to `false` turns off every rule. When rules overlap, the most specific wins: the one with the fewest dates a year (if equal, one with a year, then the first one listed). For example, Shabbat (about 50) gives way to Rosh Chodesh (about 20), both to Chanukah (8), and all of them to Yom Kippur (1). Elul (29) also wins over Shabbat, unless you add a rule for `* Elul * Shabbat`. When the winning rule's folder is missing or has no pictures, the next rule that matches today is used, and after the last one, or with no rule for today, `github.imageDir`. A rule that is invalid is skipped, and the log says why. The day changes at midnight, not at sunset.
+When rules overlap, the most specific wins: the one with the fewest dates a year (if equal, one with a year, then the first one listed). For example, Shabbat (about 50) gives way to Rosh Chodesh (about 20), both to Chanukah (8), all of them to Yom Kippur (1), and the general rule to every other. Elul (29) also wins over Shabbat, unless you add a rule for `* Elul * Shabbat`. When the winning rule's folder is missing or has no pictures, the next rule that matches today is used, so the general pictures come last. If no rule has a picture, the last picture stays. A rule that is invalid is skipped, and the log says why. The day changes at midnight, not at sunset.
 
 ## Keeping the pictures private (optional)
 
@@ -186,7 +193,7 @@ Run `release/uninstall.exe` as the same Windows user. After one confirmation it 
 | `Src/Modules/Image.psm1` | Checks a picture and saves it as PNG. |
 | `Src/Modules/Wallpaper.psm1` | Sets the desktop wallpaper and the lock screen. |
 
-Downloaded files are not trusted blindly: a new `config.json` must keep the installed repository and task name, `imageDir` must stay inside the repository, and sizes are limited. If a download fails, the last good picture is used.
+Downloaded files are not trusted blindly: a new `config.json` must keep the installed repository and task name, the folder of a rule must stay inside the repository, and sizes are limited. If a download fails, the last good picture is used.
 
 The daily run logs to `%APPDATA%\.wallpaper_rotation\logs` (its last 30 runs); the installer and uninstaller log to `%TEMP%\wallpaper_rotation_install.log` and `wallpaper_rotation_uninstall.log`. The picture of the day is kept in `%TEMP%\wallpaper_rotation_images`. Nothing stays behind after uninstalling except these two log files in `%TEMP%`, which Windows cleans up.
 

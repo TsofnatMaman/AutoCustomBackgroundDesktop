@@ -20,7 +20,10 @@ BeforeAll {
         # The files of a small repository, by path.
         $config = @{
             system    = @{ taskName = 'Test' }
-            github    = @{ imageDir = 'backgrounds'; includeSubfolders = $Subfolders }
+            schedule  = @{ rules = @(
+                    @{ enabled = $false; dir = 'backgrounds/off'; includeSubfolders = $false }
+                    @{ enabled = $true; dir = 'backgrounds/event'; includeSubfolders = $false }
+                    @{ enabled = $true; dir = 'backgrounds'; includeSubfolders = $Subfolders }) }
             wallpaper = @{ time = $Time; targets = @{ desktop = $true; lockScreen = $false } }
         }
         $files = @{
@@ -152,6 +155,17 @@ Describe 'install.ps1' {
             . $Prepare
             Invoke-Install -Silent | Should -Be 0
             Test-Path "$app\key.dat" | Should -BeFalse
+        }
+
+        It 'checks the key with a picture of any rule that is on: <Picture>' -TestCases @(
+            @{ Picture = 'backgrounds/event/1.jpg.enc'; Checked = $true }
+            @{ Picture = 'backgrounds/off/1.jpg.enc'; Checked = $false }
+        ) {
+            $files = New-Files
+            $files[$Picture] = [byte[]](1, 2, 3)
+            Set-Repository $files -Lost $Picture
+            Invoke-Install -Silent | Should -Be 0
+            (Get-InstallLog) -match 'cannot be checked' | Should -Be $Checked
         }
     }
 
