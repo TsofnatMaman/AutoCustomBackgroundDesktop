@@ -57,15 +57,14 @@ function Select-DailyImage([string[]]$Names, [datetime]$Date, $Place = $null) {
 function Test-Config($Config, $Installed) {
     # True when a downloaded config is complete and names the same repository, branch and
     # task as the installed config, so a remote change cannot redirect the app: each event
-    # has its own branch, and an installation keeps following the one it came from. The
-    # schedule must at least have rules; a faulty one is skipped later.
+    # has its own branch, and an installation keeps following the one it came from. Its
+    # schedule is checked by Test-Schedule.
     return [bool](
         $Config.github.username -eq $Installed.github.username -and
         $Config.github.repository -eq $Installed.github.repository -and
         $Config.github.branch -ceq $Installed.github.branch -and
         $Config.system.taskName -eq $Installed.system.taskName -and
         $Config.github.branch -match '^[\w./-]+$' -and $Config.github.branch -notmatch '\.\.' -and
-        $Config.schedule.rules -is [array] -and $Config.schedule.rules.Count -and
         ($Config.wallpaper.time -as [datetime])
     )
 }

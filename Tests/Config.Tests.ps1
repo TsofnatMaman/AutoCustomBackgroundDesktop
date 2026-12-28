@@ -5,7 +5,6 @@
         '{
             "system": { "taskName": "Task" },
             "github": { "username": "user", "repository": "repo", "branch": "feat/x" },
-            "schedule": { "rules": [{ "name": "General" }] },
             "wallpaper": { "time": "00:30" }
         }' | ConvertFrom-Json
     }
@@ -138,7 +137,7 @@ Describe 'Select-DailyImage' {
 }
 
 Describe 'Test-Config' {
-    It 'accepts a complete config, even one with a faulty rule (that rule is skipped later)' {
+    It 'accepts a complete config' {
         Test-Config (New-TestConfig) (New-TestConfig) | Should -BeTrue
     }
 
@@ -149,10 +148,6 @@ Describe 'Test-Config' {
         @{ Change = 'the task name changed'; Edit = { param($c) $c.system.taskName = 'Other' } }
         @{ Change = 'the branch contains ..'; Edit = { param($c) $c.github.branch = 'a/../b' } }
         @{ Change = 'the time is invalid'; Edit = { param($c) $c.wallpaper.time = 'noon' } }
-        @{ Change = 'the schedule is not an object'; Edit = { param($c) $c.schedule = 'daily' } }
-        @{ Change = 'there is no schedule'; Edit = { param($c) $c.PSObject.Properties.Remove('schedule') } }
-        @{ Change = 'the schedule has no rules'; Edit = { param($c) $c.schedule.rules = @() } }
-        @{ Change = 'the schedule has no list of rules'; Edit = { param($c) $c.schedule = [pscustomobject]@{ rules = 'x' } } }
     ) {
         $config = New-TestConfig
         & $Edit $config

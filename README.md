@@ -193,7 +193,7 @@ Run `release/uninstall.exe` as the same Windows user. After one confirmation it 
 | `Src/Modules/Image.psm1` | Checks a picture and saves it as PNG. |
 | `Src/Modules/Wallpaper.psm1` | Sets the desktop wallpaper and the lock screen. |
 
-Downloaded files are not trusted blindly: a new `config.json` must keep the installed repository and task name, the folder of a rule must stay inside the repository, and sizes are limited. If a download fails, the last good picture is used.
+Downloaded files are not trusted blindly: a new `config.json` must keep the installed repository and task name, at least one of its rules must be valid, the folder of a rule must stay inside the repository, and sizes are limited. If a download fails, the last good picture is used.
 
 The daily run logs to `%APPDATA%\.wallpaper_rotation\logs` (its last 30 runs); the installer and uninstaller log to `%TEMP%\wallpaper_rotation_install.log` and `wallpaper_rotation_uninstall.log`. The picture of the day is kept in `%TEMP%\wallpaper_rotation_images`. Nothing stays behind after uninstalling except these two log files in `%TEMP%`, which Windows cleans up.
 

@@ -54,6 +54,22 @@ Describe 'ConvertTo-Rule' {
     }
 }
 
+Describe 'Test-Schedule' {
+    It 'accepts a schedule with a rule that can be used, even next to a faulty one' {
+        Test-Schedule (New-Config (New-Rule hebrew 'x'), (New-Rule hebrew '* * * *')) | Should -BeTrue
+    }
+
+    It 'rejects a config where <Case>' -TestCases @(
+        @{ Case = 'there is no schedule'; Config = { [pscustomobject]@{} } }
+        @{ Case = 'the schedule is not an object'; Config = { [pscustomobject]@{ schedule = 'daily' } } }
+        @{ Case = 'there are no rules'; Config = { New-Config @() } }
+        @{ Case = 'every rule is faulty'; Config = { New-Config (New-Rule hebrew 'x') } }
+        @{ Case = 'every rule is off'; Config = { New-Config (New-Rule hebrew '* * * *' -Enabled $false) } }
+    ) {
+        Test-Schedule (& $Config) | Should -BeFalse
+    }
+}
+
 Describe 'Get-ScheduleFolders' {
     BeforeAll {
         $script:elul = New-Rule hebrew '* Elul' 'backgrounds/elul' -Name 'Elul'

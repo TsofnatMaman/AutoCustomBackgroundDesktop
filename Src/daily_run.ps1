@@ -38,6 +38,7 @@ function Update-Config {
     try {
         $remote = [Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xFEFF) | ConvertFrom-Json
         if (-not (Test-Config $remote $local)) { throw 'it is incomplete or names another repository or task' }
+        if (-not (Test-Schedule $remote)) { throw 'none of its schedule rules can be used' }
     }
     catch {
         Write-Log "Keeping the local config.json, the repository's copy is invalid: $_"

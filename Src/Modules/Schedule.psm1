@@ -41,6 +41,15 @@ function ConvertTo-Rule($Rule) {
     }
 }
 
+function Test-Schedule($Config) {
+    # True when at least one rule is valid and on, so there is a folder to take pictures from.
+    foreach ($entry in $Config.schedule.rules) {
+        try { if ((ConvertTo-Rule $entry) -and $entry.enabled -ne $false) { return $true } }
+        catch { continue }   # Get-ScheduleFolders says what is wrong with it
+    }
+    return $false
+}
+
 function Get-ScheduleFolders($Config, [datetime]$Date) {
     # The folders of the rules that apply on the date, the most specific rule first, and lines
     # to log about rules that were skipped because they are invalid: @{ Folders; Notes }. Each
@@ -67,4 +76,4 @@ function Get-ScheduleFolders($Config, [datetime]$Date) {
     return [pscustomobject]@{ Folders = @($folders); Notes = $notes.ToArray() }
 }
 
-Export-ModuleMember -Function ConvertTo-Rule, Get-ScheduleFolders
+Export-ModuleMember -Function ConvertTo-Rule, Test-Schedule, Get-ScheduleFolders

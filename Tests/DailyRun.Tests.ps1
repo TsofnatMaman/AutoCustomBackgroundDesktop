@@ -128,7 +128,7 @@ Describe 'daily_run.ps1' {
 
         It 'keeps the local config when the repository copy <Case>' -TestCases @(
             @{ Case = 'names another repository'; Remote = { New-ConfigJson -Username 'attacker' } }
-            @{ Case = 'has no rules'; Remote = { $c = New-ConfigJson | ConvertFrom-Json; $c.schedule.rules = @(); $c | ConvertTo-Json -Depth 6 } }
+            @{ Case = 'has no rule that can be used'; Remote = { New-ConfigJson -ImageDir '../../x' } }
             @{ Case = 'is not JSON'; Remote = { 'not json' } }
         ) {
             Set-File "$env:TEST_REMOTE\Src\config.json" (& $Remote)
