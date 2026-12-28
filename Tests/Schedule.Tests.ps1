@@ -11,6 +11,13 @@
         } | ConvertTo-Json | ConvertFrom-Json
     }
 
+    function New-WhenRule([string]$Calendar, [string]$When, [string]$Dir = 'backgrounds/event', $Year = $null, $Rotation = $null) {
+        [pscustomobject]@{
+            name = $null; enabled = $null; calendar = $Calendar; when = $When
+            year = $Year; dir = $Dir; includeSubfolders = $false; rotation = $Rotation
+        } | ConvertTo-Json | ConvertFrom-Json
+    }
+
     function New-Config($Rules, $Enabled = $null) {
         [pscustomobject]@{ schedule = ([pscustomobject]@{ enabled = $Enabled; rules = @($Rules) } | ConvertTo-Json -Depth 5 | ConvertFrom-Json) }
     }
@@ -48,6 +55,128 @@ Describe 'ConvertTo-DayKey' {
         @{ Text = '4 Dec'; Calendar = 'julian' }
     ) {
         ConvertTo-DayKey $Text $Calendar | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'ConvertTo-WhenKey' {
+    It 'reads <Text> (<Calendar>)' -TestCases @(
+        @{ Text = '1,30 * *'; Calendar = 'hebrew'; Days = @(1, 30); Ranks = 1..13; Weekdays = 0..6 }
+        @{ Text = 'א,ל * *'; Calendar = 'hebrew'; Days = @(1, 30); Ranks = 1..13; Weekdays = 0..6 }
+        @{ Text = '* * שבת'; Calendar = 'hebrew'; Days = 1..30; Ranks = 1..13; Weekdays = @(6) }
+        @{ Text = '  *  *  Shabbat '; Calendar = 'gregorian'; Days = 1..31; Ranks = 1..12; Weekdays = @(6) }
+        @{ Text = 'ט״ו שבט *'; Calendar = 'hebrew'; Days = @(15); Ranks = @(5); Weekdays = 0..6 }
+        @{ Text = "כ-כה כסלו,טבת א'-ג'"; Calendar = 'hebrew'; Days = 20..25; Ranks = @(3, 4); Weekdays = 0..2 }
+        @{ Text = "14 אדר_א' *"; Calendar = 'hebrew'; Days = @(14); Ranks = @(6); Weekdays = 0..6 }
+        @{ Text = '14 Adar *'; Calendar = 'hebrew'; Days = @(14); Ranks = @(7); Weekdays = 0..6 }
+        @{ Text = ('* * ' + [char]0x2018 + 'sun' + [char]0x2019 + [char]0x5BE + 'mon'); Calendar = 'hebrew'; Days = 1..30; Ranks = 1..13; Weekdays = @(0, 1) }
+        @{ Text = '1-3,5 Elul-Tishrei fri-sun'; Calendar = 'hebrew'; Days = @(1, 2, 3, 5); Ranks = @(1, 13); Weekdays = @(0, 5, 6) }
+        @{ Text = '13 * Friday'; Calendar = 'gregorian'; Days = @(13); Ranks = 1..12; Weekdays = @(5) }
+        @{ Text = '31 Jan-Apr *'; Calendar = 'gregorian'; Days = @(31); Ranks = 1..4; Weekdays = 0..6 }
+    ) {
+        $key = ConvertTo-WhenKey $Text $Calendar
+        $key.Days | Should -Be $Days
+        $key.Ranks | Should -Be $Ranks
+        $key.Weekdays | Should -Be $Weekdays
+    }
+
+    It 'rejects <Text> (<Calendar>)' -TestCases @(
+        @{ Text = ''; Calendar = 'hebrew' }
+        @{ Text = '* *'; Calendar = 'hebrew' }
+        @{ Text = '* * * *'; Calendar = 'hebrew' }
+        @{ Text = '0 * *'; Calendar = 'hebrew' }
+        @{ Text = '31 * *'; Calendar = 'hebrew' }
+        @{ Text = '5-3 * *'; Calendar = 'hebrew' }
+        @{ Text = '1-2-3 * *'; Calendar = 'hebrew' }
+        @{ Text = '1, * *'; Calendar = 'hebrew' }
+        @{ Text = '1,x * *'; Calendar = 'hebrew' }
+        @{ Text = '-1 * *'; Calendar = 'hebrew' }
+        @{ Text = '30 Elul *'; Calendar = 'hebrew' }
+        @{ Text = '31 Apr *'; Calendar = 'gregorian' }
+        @{ Text = '1 Dec *'; Calendar = 'hebrew' }
+        @{ Text = '1 1 *'; Calendar = 'gregorian' }
+        @{ Text = '* * 7'; Calendar = 'hebrew' }
+        @{ Text = '* * *'; Calendar = 'julian' }
+    ) {
+        ConvertTo-WhenKey $Text $Calendar | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'a "when" rule' {
+    It 'finds every Rosh Chodesh, of one day or two' {
+        $rule = New-WhenRule hebrew '1,30 * *'
+        # 30 Tishrei and 1 Cheshvan 5787, then 1 Kislev.
+        foreach ($date in '2026-10-11', '2026-10-12', '2026-11-11') { Get-RulePeriod $rule ([datetime]$date) | Should -Not -BeNullOrEmpty }
+        foreach ($date in '2026-10-10', '2026-10-13') { Get-RulePeriod $rule ([datetime]$date) | Should -BeNullOrEmpty }
+    }
+
+    It 'finds every Shabbat, and only it' {
+        $rule = New-WhenRule hebrew '* * שבת'
+        $found = 0..13 | ForEach-Object { ([datetime]'2026-12-20').AddDays($_) } | Where-Object { Get-RulePeriod $rule $_ }
+        $found | Should -Be ([datetime]'2026-12-26'), ([datetime]'2027-01-02')
+    }
+
+    It 'needs all three fields to match' {
+        $rule = New-WhenRule gregorian '13 * Friday'
+        Get-RulePeriod $rule ([datetime]'2026-11-13') | Should -Not -BeNullOrEmpty
+        Get-RulePeriod $rule ([datetime]'2026-12-13') | Should -BeNullOrEmpty
+        Get-RulePeriod $rule ([datetime]'2026-11-20') | Should -BeNullOrEmpty
+    }
+
+    It 'follows its "year"' {
+        Get-RulePeriod (New-WhenRule hebrew '* * שבת' -Year 5787) ([datetime]'2026-12-26') | Should -Not -BeNullOrEmpty
+        Get-RulePeriod (New-WhenRule hebrew '* * שבת' -Year 5786) ([datetime]'2026-12-26') | Should -BeNullOrEmpty
+    }
+
+    It 'loses to a more specific rule, whatever the order: <Winner> on <Date>' -TestCases @(
+        @{ Date = '2026-12-26'; Winner = 'shabbat' }
+        @{ Date = '2026-10-12'; Winner = 'rosh-chodesh' }
+        @{ Date = '2026-10-10'; Winner = 'last-shabbat' }    # 29 Tishrei
+        @{ Date = '2026-09-12'; Winner = 'rosh-hashana' }    # Shabbat, and 1 Tishrei
+        @{ Date = '2026-08-22'; Winner = 'shabbat-elul' }    # inside Elul and a Shabbat
+        @{ Date = '2026-08-23'; Winner = 'elul' }
+        @{ Date = '2026-12-10'; Winner = 'chanukah' }        # also 30 Kislev
+    ) {
+        $rules = @(
+            New-WhenRule hebrew '* * שבת' 'shabbat'
+            New-WhenRule hebrew '1,30 * *' 'rosh-chodesh'
+            New-WhenRule hebrew '23-29 * שבת' 'last-shabbat'
+            New-WhenRule hebrew '* אלול שבת' 'shabbat-elul'
+            New-Rule hebrew '1 Elul' '29 Elul' 'elul'
+            New-Rule hebrew '1 Tishrei' '2 Tishrei' 'rosh-hashana'
+            New-Rule hebrew '25 Kislev' '2 Tevet' 'chanukah'
+        )
+        (Get-ScheduleFolder (New-Config $rules) ([datetime]$Date)).Dir | Should -Be $Winner
+        [array]::Reverse($rules)
+        (Get-ScheduleFolder (New-Config $rules) ([datetime]$Date)).Dir | Should -Be $Winner
+    }
+
+    It 'prefers a rule for one year to the same rule for every year' {
+        $always = New-WhenRule hebrew '* * שבת' 'always'
+        $once = New-WhenRule hebrew '* * שבת' 'once' -Year 5787
+        (Get-ScheduleFolder (New-Config $always, $once) ([datetime]'2026-12-26')).Dir | Should -Be 'once'
+        (Get-ScheduleFolder (New-Config $once, $always) ([datetime]'2026-12-26')).Dir | Should -Be 'once'
+    }
+
+    It 'shows the next picture on each of its days with fromStart' {
+        $names = 1..7 | ForEach-Object { "$_.jpg" }
+        $rule = New-WhenRule hebrew '* * שבת' -Rotation 'fromStart'
+        $shown = 0..8 | ForEach-Object {
+            $day = ([datetime]'2026-09-12').AddDays(7 * $_)   # 1 Tishrei 5787, a Shabbat
+            Select-DailyImage $names $day (Get-ScheduleFolder (New-Config $rule) $day).PeriodStart
+        }
+        $shown | Should -Be '1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg', '6.jpg', '7.jpg', '1.jpg', '2.jpg'
+    }
+
+    It 'has a problem when <Case>' -TestCases @(
+        @{ Case = 'the expression is wrong'; Edit = { param($r) $r.when = 'every Shabbat' } }
+        @{ Case = 'the expression is null'; Edit = { param($r) $r.when = $null } }
+        @{ Case = 'it also has "from"'; Edit = { param($r) $r | Add-Member from '1 Elul' } }
+        @{ Case = 'a field is missing'; Edit = { param($r) $r.PSObject.Properties.Remove('year') } }
+    ) {
+        $rule = New-WhenRule hebrew '* * שבת'
+        Get-RuleProblem $rule | Should -BeNullOrEmpty
+        & $Edit $rule
+        Get-RuleProblem $rule | Should -Not -BeNullOrEmpty
     }
 }
 

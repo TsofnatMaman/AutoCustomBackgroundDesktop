@@ -1,6 +1,8 @@
 ﻿# Choosing the day's picture folder from the "schedule" of config.json: rules that map a
-# range of Hebrew or Gregorian dates to a folder. The narrowest range that holds today
-# wins; with none, the caller uses github.imageDir.
+# set of Hebrew or Gregorian dates to a folder: a range ("from" and "to"), or an expression
+# in the manner of cron ("when": day, month, weekday). The most specific rule that holds
+# today wins, the one with the fewest days a year; with none, the caller uses
+# github.imageDir.
 #
 # The Hebrew calendar is the one built into .NET (System.Globalization.HebrewCalendar,
 # years 5343 to 6000): no library and no network. The day changes at midnight, not at
@@ -12,8 +14,10 @@ Import-Module "$PSScriptRoot/Config.psm1"
 $script:HebrewCalendar = [Globalization.HebrewCalendar]::new()
 
 # The fields of a rule and of the schedule. All of them must be present, with null where
-# they are not needed, so a misspelled name is an error instead of being ignored.
-$script:RuleFields = 'name', 'enabled', 'calendar', 'from', 'to', 'year', 'dir', 'includeSubfolders', 'rotation'
+# they are not needed, so a misspelled name is an error instead of being ignored. The dates
+# are either "when" or both "from" and "to".
+$script:RuleFields = 'name', 'enabled', 'calendar', 'year', 'dir', 'includeSubfolders', 'rotation'
+$script:RangeFields = 'from', 'to'
 $script:ScheduleFields = 'enabled', 'rules'
 $script:MaxRuleDays = 400   # a longer period is cut here, so a rule that never stops cannot loop
 
@@ -41,6 +45,63 @@ $names = 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august
 for ($i = 0; $i -lt 12; $i++) {
     $script:GregorianMonths[$names[$i]] = $i + 1
     $script:GregorianMonths[$names[$i].Substring(0, 3)] = $i + 1
+}
+
+# The names of the weekdays, Sunday first, and of the days of the month in Hebrew letters.
+$script:Weekdays = @{}
+$weekdayNames = @(
+    @('sunday', 'sun', 'ראשון', 'א'), @('monday', 'mon', 'שני', 'ב'), @('tuesday', 'tue', 'שלישי', 'ג'),
+    @('wednesday', 'wed', 'רביעי', 'ד'), @('thursday', 'thu', 'חמישי', 'ה'), @('friday', 'fri', 'שישי', 'ששי', 'ו'),
+    @('saturday', 'sat', 'shabbat', 'שבת', 'ש')
+)
+for ($i = 0; $i -lt 7; $i++) { foreach ($name in $weekdayNames[$i]) { $script:Weekdays[$name] = $i } }
+$script:HebrewNumbers = @{}
+$letters = 'א ב ג ד ה ו ז ח ט י יא יב יג יד טו טז יז יח יט כ כא כב כג כד כה כו כז כח כט ל לא' -split ' '
+for ($i = 0; $i -lt $letters.Count; $i++) { $script:HebrewNumbers[$letters[$i]] = $i + 1 }
+
+function ConvertTo-FieldValues([string]$Field, [hashtable]$Names, [int]$First, [int]$Last, [bool]$Cyclic, [bool]$Numbers) {
+    # One field of a "when" expression as the list of numbers it stands for, or nothing when
+    # it is wrong: "*", a value, a range "a-b", or several of them with commas. A cyclic
+    # field may have a range that goes round its end (Friday to Sunday, Elul to Tishrei).
+    if ($Field -eq '*') { return $First..$Last }
+    $values = [Collections.Generic.List[int]]::new()
+    foreach ($part in $Field -split ',') {
+        $ends = [Collections.Generic.List[int]]::new()
+        foreach ($end in $part -split '-') {
+            $name = $end -replace '_', ' '
+            if ($Numbers -and $name -match '^[0-9]{1,2}$') { $ends.Add([int]$name) }
+            elseif ($Names.ContainsKey($name)) { $ends.Add($Names[$name]) }
+            else { return }
+        }
+        if ($ends.Count -gt 2) { return }
+        $from = $ends[0]
+        $to = $ends[$ends.Count - 1]
+        if ($from -lt $First -or $from -gt $Last -or $to -lt $First -or $to -gt $Last) { return }
+        if ($from -le $to) { $values.AddRange([int[]]($from..$to)) }
+        elseif ($Cyclic) { $values.AddRange([int[]](@($from..$Last) + @($First..$to))) }
+        else { return }
+    }
+    return @($values | Sort-Object -Unique)
+}
+
+function ConvertTo-WhenKey([string]$Text, [string]$Calendar) {
+    # "day month weekday", such as "1,30 * *" or "* אלול שבת", as @{ Days; Ranks; Weekdays },
+    # or $null when it is not an expression of that calendar or no date can ever match it.
+    # A name of two words has "_" for the space: "אדר_א", "Adar_I".
+    # Without quotes and geresh marks (\u05F3, \u05F4), and with a plain hyphen for a maqaf or a dash.
+    $clean = ($Text -replace '["''\u05F3\u05F4\u2018\u2019\u00B4\u201C\u201D]', '') -replace '[\u05BE\u2013]', '-'
+    $fields = @($clean.Trim() -split '\s+')
+    if ($fields.Count -ne 3) { return $null }
+    if ($Calendar -ieq 'hebrew') { $months = $script:HebrewMonths; $most = $script:HebrewMonthDays }
+    elseif ($Calendar -ieq 'gregorian') { $months = $script:GregorianMonths; $most = $script:GregorianMonthDays }
+    else { return $null }
+
+    $days = @(ConvertTo-FieldValues $fields[0] $script:HebrewNumbers 1 ($most | Measure-Object -Maximum).Maximum $false $true)
+    $ranks = @(ConvertTo-FieldValues $fields[1] $months 1 $most.Count $true $false)
+    $weekdays = @(ConvertTo-FieldValues $fields[2] $script:Weekdays 0 6 $true $false)
+    if (-not $days.Count -or -not $ranks.Count -or -not $weekdays.Count) { return $null }
+    if (-not @($ranks | Where-Object { $most[$_ - 1] -ge $days[0] }).Count) { return $null }
+    return [pscustomobject]@{ Days = $days; Ranks = $ranks; Weekdays = $weekdays }
 }
 
 function ConvertTo-DayKey([string]$Text, [string]$Calendar) {
@@ -73,20 +134,28 @@ function Get-RuleProblem($Rule) {
     # Why a rule cannot be used, or $null when it is fine. Every field must be there.
     if ($Rule -isnot [pscustomobject]) { return 'it is not an object' }
     $present = @($Rule.PSObject.Properties.Name)
-    foreach ($field in $script:RuleFields) {
+    $usesWhen = $present -ccontains 'when'
+    if ($usesWhen -and ($present -ccontains 'from' -or $present -ccontains 'to')) { return 'it has "when" and also "from" or "to": use one way only' }
+    $fields = $script:RuleFields + $(if ($usesWhen) { 'when' } else { $script:RangeFields })
+    foreach ($field in $fields) {
         if ($present -cnotcontains $field) { return "the field ""$field"" is missing (write null where it is not needed)" }
     }
     foreach ($field in $present) {
-        if ($script:RuleFields -cnotcontains $field) { return "the field ""$field"" is not known" }
+        if ($fields -cnotcontains $field) { return "the field ""$field"" is not known" }
     }
     if ($null -ne $Rule.name -and $Rule.name -isnot [string]) { return '"name" must be text or null' }
     if ($null -ne $Rule.enabled -and $Rule.enabled -isnot [bool]) { return '"enabled" must be true, false or null' }
     if ($Rule.calendar -isnot [string] -or $Rule.calendar -inotin 'hebrew', 'gregorian') { return '"calendar" must be "hebrew" or "gregorian"' }
-    foreach ($field in 'from', 'to') {
+    if ($usesWhen) {
+        if ($Rule.when -isnot [string] -or -not (ConvertTo-WhenKey $Rule.when $Rule.calendar)) {
+            return '"when" is not a ' + $Rule.calendar + ' expression "day month weekday" like "1,30 * *" or "* * Shabbat": ' + $Rule.when
+        }
+    }
+    else { foreach ($field in $script:RangeFields) {
         if ($Rule.$field -isnot [string] -or -not (ConvertTo-DayKey $Rule.$field $Rule.calendar)) {
             return """$field"" is not a $($Rule.calendar) date like ""10 Tishrei"" or ""4 Dec"": $($Rule.$field)"
         }
-    }
+    } }
     if ($null -ne $Rule.year -and ($Rule.year -isnot [int] -and $Rule.year -isnot [long] -or $Rule.year -lt 1)) { return '"year" must be a number or null' }
     if ($Rule.dir -isnot [string] -or -not (Get-SafeImageDir $Rule.dir)) { return """dir"" is not a folder inside the repository: $($Rule.dir)" }
     if ($Rule.includeSubfolders -isnot [bool]) { return '"includeSubfolders" must be true or false' }
@@ -133,9 +202,40 @@ function Test-DayInRule($Rule, [datetime]$Date, $From, $To) {
     return $day -ge $first -or $day -le $last
 }
 
+function Test-DayInWhen($When, $Key, [datetime]$Date) {
+    # All three fields must match (cron itself takes either the day or the weekday).
+    return $When.Days -contains $Key.Day -and $When.Ranks -contains $Key.Rank -and $When.Weekdays -contains [int]$Date.DayOfWeek
+}
+
+function Get-WhenPeriod($Rule, [datetime]$Date) {
+    # Get-RulePeriod of a "when" rule. Its days need not follow each other, so Length is how
+    # many there are in the calendar's year, and Start is the date less the number of them
+    # already past this year: counting from it, each of the rule's days takes the next picture.
+    try { $today = Get-DateKey $Date $Rule.calendar }
+    catch { return $null }   # a date the Hebrew calendar does not cover
+    $when = ConvertTo-WhenKey $Rule.when $Rule.calendar
+    if (-not (Test-DayInWhen $when $today $Date)) { return $null }
+    if ($null -ne $Rule.year -and $today.Year -ne $Rule.year) { return $null }
+
+    $calendar = if ($Rule.calendar -ieq 'hebrew') { $script:HebrewCalendar } else { [Globalization.GregorianCalendar]::new() }
+    $day = $calendar.ToDateTime($today.Year, 1, 1, 0, 0, 0, 0)
+    $past = 0
+    $length = 0
+    for ($left = $calendar.GetDaysInYear($today.Year); $left -gt 0; $left--) {
+        if (Test-DayInWhen $when (Get-DateKey $day $Rule.calendar) $day) {
+            $length++
+            if ($day -lt $Date) { $past++ }
+        }
+        $day = $day.AddDays(1)
+    }
+    return [pscustomobject]@{ Start = $Date.AddDays(-$past); End = $Date; Length = $length }
+}
+
 function Get-RulePeriod($Rule, [datetime]$Date) {
     # The stretch of days around the date that the rule covers, as @{ Start; End; Length },
-    # or $null when the rule does not cover the date (or not in its "year").
+    # or $null when the rule does not cover the date (or not in its "year"). For a "when"
+    # rule see Get-WhenPeriod.
+    if ($Rule.PSObject.Properties['when']) { return Get-WhenPeriod $Rule $Date.Date }
     $from = ConvertTo-DayKey $Rule.from $Rule.calendar
     $to = ConvertTo-DayKey $Rule.to $Rule.calendar
     $Date = $Date.Date
@@ -177,8 +277,10 @@ function Get-ScheduleFolder($Config, [datetime]$Date) {
         if ($problem) { $notes.Add("Schedule rule $number is skipped: $problem"); continue }
         $period = Get-RulePeriod $rule $Date
         if (-not $period) { continue }
-        # The narrowest period wins; the first one listed when they are equal.
-        if ($null -eq $best -or $period.Length -lt $best.Period.Length) {
+        # The most specific rule wins: the fewest days a year, then one for a single "year",
+        # then the first one listed.
+        if ($null -eq $best -or $period.Length -lt $best.Period.Length -or
+            ($period.Length -eq $best.Period.Length -and $null -ne $rule.year -and $null -eq $best.Rule.year)) {
             $best = [pscustomobject]@{ Rule = $rule; Period = $period; Number = $number }
         }
     }
@@ -196,4 +298,4 @@ function Get-ScheduleFolder($Config, [datetime]$Date) {
     return $result
 }
 
-Export-ModuleMember -Function ConvertTo-DayKey, Get-DateKey, Get-RuleProblem, Get-ScheduleProblems, Get-RulePeriod, Get-ScheduleFolder
+Export-ModuleMember -Function ConvertTo-DayKey, ConvertTo-WhenKey, Get-DateKey, Get-RuleProblem, Get-ScheduleProblems, Get-RulePeriod, Get-ScheduleFolder

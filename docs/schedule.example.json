@@ -4,6 +4,26 @@
     "enabled": true,
     "rules": [
       {
+        "name": "Shabbat",
+        "enabled": true,
+        "calendar": "hebrew",
+        "when": "* * שבת",
+        "year": null,
+        "dir": "backgrounds/shabbat",
+        "includeSubfolders": false,
+        "rotation": "fromStart"
+      },
+      {
+        "name": "Rosh Chodesh",
+        "enabled": true,
+        "calendar": "hebrew",
+        "when": "1,30 * *",
+        "year": null,
+        "dir": "backgrounds/rosh-chodesh",
+        "includeSubfolders": false,
+        "rotation": "fromStart"
+      },
+      {
         "name": "Elul",
         "enabled": true,
         "calendar": "hebrew",
