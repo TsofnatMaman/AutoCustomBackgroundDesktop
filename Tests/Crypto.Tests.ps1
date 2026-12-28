@@ -31,6 +31,7 @@ Describe 'Unprotect-WpeBytes' {
     It 'rejects other files' {
         { Unprotect-WpeBytes ([byte[]](1..200)) $key } | Should -Throw '*WPE1*'
         { Unprotect-WpeBytes ([byte[]](1..10)) $key } | Should -Throw '*too short*'
+        { Unprotect-WpeBytes ((Protect-WpeBytes ([byte[]](1..64)) $key)[0..126]) $key } | Should -Throw '*damaged*'
     }
 }
 

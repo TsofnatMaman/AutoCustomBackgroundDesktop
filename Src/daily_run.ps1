@@ -3,6 +3,7 @@
 # subfolders) in the order of their names, one per day and round again after the last,
 # downloads just that image and sets it as the wallpaper. The only picture kept on the
 # computer is today's, in %TEMP%.
+param([string]$AppDir = (Split-Path $PSScriptRoot))   # the installed app: its config, key, settings and logs
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -10,10 +11,9 @@ foreach ($module in 'Config', 'Schedule', 'Remote', 'Crypto', 'KeyPrompt', 'Imag
     Import-Module "$PSScriptRoot/Modules/$module.psm1"
 }
 
-$AppDir = Split-Path $PSScriptRoot
 $CacheDir = Join-Path $AppDir 'cache'
 $ImagesDir = Join-Path $env:TEMP 'wallpaper_rotation_images'
-$ConfigPath = Join-Path $PSScriptRoot 'config.json'
+$ConfigPath = Join-Path $AppDir 'Src\config.json'
 $KeyPath = Join-Path $AppDir 'key.dat'
 $LogDir = Join-Path $AppDir 'logs'
 $LogFile = Join-Path $LogDir ('daily_run_{0:yyyy-MM-dd_HH-mm-ss}.log' -f (Get-Date))

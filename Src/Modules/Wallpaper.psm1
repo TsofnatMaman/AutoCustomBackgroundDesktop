@@ -15,9 +15,11 @@ function Set-DesktopWallpaper([string]$Path) {
     }
 }
 
+function Test-Is32BitOn64Bit { [Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess }
+
 function Set-LockScreenImage([string]$Path) {
     # Uses the per-user Windows Runtime API; no policies or system files are changed.
-    if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) {
+    if (Test-Is32BitOn64Bit) {
         throw 'The lock screen can only be changed from 64-bit PowerShell.'
     }
     $fullPath = (Resolve-Path -LiteralPath $Path).ProviderPath
@@ -29,7 +31,7 @@ function Set-LockScreenImage([string]$Path) {
     Wait-WinRT ($lockScreen::SetImageFileAsync($file))
 }
 
-function Wait-WinRT($Operation, [type]$ResultType) {
+function Wait-WinRT($Operation, [type]$ResultType, [int]$Seconds = 30) {
     # Windows PowerShell cannot await WinRT operations, so convert them to .NET tasks.
     $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 }
     if ($ResultType) {
@@ -39,7 +41,7 @@ function Wait-WinRT($Operation, [type]$ResultType) {
         $asTask = $asTask | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' }
     }
     $task = $asTask.Invoke($null, @($Operation))
-    if (-not $task.Wait(30000)) { throw 'Windows did not answer within 30 seconds.' }
+    if (-not $task.Wait($Seconds * 1000)) { throw "Windows did not answer within $Seconds seconds." }
     return $task.GetAwaiter().GetResult()
 }
 

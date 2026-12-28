@@ -54,6 +54,14 @@ Describe 'Get-RemoteFileNames' {
         Get-RemoteFileNames $config 'backgrounds' | Should -Be '1.jpg'
     }
 
+    It 'stops at a folder with too many subfolders' {
+        Mock Invoke-WebRequest {
+            [pscustomobject]@{ RawContentStream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes('[{"name":"deeper","type":"dir"}]')) }
+        } -ModuleName Remote
+
+        { Get-RemoteFileNames $config 'backgrounds' -Recurse } | Should -Throw '*more than 40 folders*'
+    }
+
     It 'lists the files of the folder on the configured branch, not its subfolders' {
         Get-RemoteFileNames $config 'backgrounds' | Should -Be '1.jpg', '2.png'
         Should -Invoke Invoke-WebRequest -ModuleName Remote -ParameterFilter {

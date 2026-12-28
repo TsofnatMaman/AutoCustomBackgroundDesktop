@@ -954,8 +954,7 @@ function renderResults() {
   $("dl-all").textContent = et("btn_download_all");
   $("step2").dataset.done = String(results.length > 0);
   $("step3").dataset.done = String(downloaded && results.length > 0);
-  const example = "1.jpg.enc, 2.png.enc";
-  $("config-note").innerHTML = et("s4_config", { example: "<code>" + example.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])) + "</code>" });
+  $("config-note").innerHTML = et("s4_config", { example: "<code>1.jpg.enc, 2.png.enc</code>" }); // trusted static strings
 }
 
 async function encryptFiles(files) {

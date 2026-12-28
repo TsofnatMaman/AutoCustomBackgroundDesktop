@@ -1,11 +1,16 @@
+import contextlib
+import io
 import json
-import sys
+import os
+import runpy
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from sync_repo_metadata import powershell_literal, sync_metadata  # noqa: E402
+SCRIPT = str(Path(__file__).resolve().parents[1] / "scripts" / "sync_repo_metadata.py")
+script = runpy.run_path(SCRIPT)
+powershell_literal, sync_metadata = script["powershell_literal"], script["sync_metadata"]
 
 
 class SyncRepoMetadataTests(unittest.TestCase):
@@ -57,6 +62,21 @@ class SyncRepoMetadataTests(unittest.TestCase):
             sync_metadata(self.root, "no-slash", "main")
         self.assertEqual(self.config_path.read_bytes(), original)
 
+    def test_rejects_a_bad_branch(self):
+        for branch in ("", "a\nb", "a\rb"):
+            with self.assertRaises(ValueError):
+                sync_metadata(self.root, "A/B", branch)
 
-if __name__ == "__main__":
-    unittest.main()
+    def test_rejects_an_install_script_without_the_lines_to_change(self):
+        self.install_path.write_text("Write-Output 'unchanged'\n", encoding="utf-8-sig")
+        with self.assertRaisesRegex(ValueError, "githubUsername"):
+            sync_metadata(self.root, "A/B", "x")
+
+    def test_runs_as_the_workflow_runs_it(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.root)
+        output = io.StringIO()
+        with mock.patch.dict(os.environ, GITHUB_REPOSITORY="A/B", GITHUB_REF_NAME="x"), contextlib.redirect_stdout(output):
+            runpy.run_path(SCRIPT, run_name="__main__")
+        self.assertEqual(self.config()["github"]["branch"], "x")
+        self.assertIn("A/B @ x: config.json changed: True, install.ps1 changed: True", output.getvalue())

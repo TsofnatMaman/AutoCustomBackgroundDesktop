@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Test the sync script
-        run: python3 -m unittest discover -s Tests -p 'test_*.py' -v
+        run: python3 -m unittest discover -s Tests -p test_sync_repo_metadata.py -v
 
       - name: Sync repository and branch
         run: python3 scripts/sync_repo_metadata.py

@@ -192,18 +192,26 @@ The daily run logs to `%APPDATA%\.wallpaper_rotation\logs` (its last 30 runs); t
 
 ## Development
 
-Run the tests on Windows with [Pester](https://pester.dev/) 5:
+The tests run all of the code, and the CI fails when a line or a branch has none. On Windows, with [Pester](https://pester.dev/) 5.7 (the tests that change the wallpaper run only in the CI, so on your own computer it lists their code as not run):
 
 ```powershell
-Invoke-Pester .\Tests
+.\Tests\RunAll.ps1
 ```
 
+The Python scripts, with `coverage`, `numpy` and `pillow`:
+
 ```bash
-python3 -m unittest discover -s Tests -p 'test_*.py'
+python3 -m coverage run --branch --source=scripts -m unittest discover -s Tests -p 'test_*.py' && python3 -m coverage report -m
+```
+
+The guide page, with [Playwright](https://playwright.dev/):
+
+```bash
+node --test Tests/page.test.js
 ```
 
 GitHub Actions:
 
 - `auto-update-config.yml` points `Src/config.json` and `Src/install.ps1` at the fork and at the branch that was pushed, so each event's branch installs from itself. An installed copy keeps following its branch: it ignores a `config.json` that names another one.
 - `build-exe.yml` builds the EXE files with `scripts/build_exe.ps1` ([ps2exe](https://github.com/MScholtes/PS2EXE)) and commits them to `release/`.
-- `windows-wallpaper-tests.yml` runs the tests, then builds the EXE files and runs `Tests/EndToEnd.ps1`, which clicks through their windows on the runner and uploads screenshots of them.
+- `windows-wallpaper-tests.yml` runs the tests, builds the EXE files, and runs `Tests/EndToEnd.ps1`, which clicks through their windows on the runner and uploads screenshots of them.

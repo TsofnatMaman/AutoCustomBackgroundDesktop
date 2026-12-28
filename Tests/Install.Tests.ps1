@@ -1,0 +1,220 @@
+﻿# Runs install.ps1 into a fake user profile, from a fake GitHub or a ZIP, with stand-ins for
+# the scheduled task. Tests/EndToEnd.ps1 installs for real.
+
+BeforeAll {
+    Import-Module "$PSScriptRoot/WindowDriver.psm1"
+    Import-Module "$PSScriptRoot/FakeWeb.psm1"
+    Import-Module "$PSScriptRoot/../Src/Modules/Crypto.psm1" -Force
+    . "$PSScriptRoot/../Src/SetupWindow.ps1"
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+    $src = (Resolve-Path "$PSScriptRoot/../Src").ProviderPath
+    $key = 'correct horse battery staple'
+    # The repository that install.ps1 names; a fork has its own.
+    $code = Get-Content "$src\install.ps1" -Raw -Encoding UTF8
+    $user, $repository, $branch = foreach ($name in 'githubUsername', 'githubRepoName', 'githubBranchName') {
+        [regex]::Match($code, "(?m)^\`$$name = '(.*)'").Groups[1].Value
+    }
+
+    function New-Files([string]$Time = '04:15', [bool]$Subfolders = $false) {
+        # The files of a small repository, by path.
+        $config = @{
+            system    = @{ taskName = 'Test' }
+            github    = @{ imageDir = 'backgrounds'; includeSubfolders = $Subfolders }
+            wallpaper = @{ time = $Time; targets = @{ desktop = $true; lockScreen = $false } }
+        }
+        $files = @{
+            'Src/config.json' = [Text.Encoding]::UTF8.GetBytes([char]0xFEFF + ($config | ConvertTo-Json -Depth 4))
+            'README.md'       = [byte[]](1, 2, 3)
+        }
+        foreach ($name in 'daily_run.ps1', 'run_hidden.vbs', 'Modules/Crypto.psm1') { $files["Src/$name"] = [IO.File]::ReadAllBytes("$src\$name") }
+        $files
+    }
+
+    function Set-Repository([hashtable]$Files, [bool]$Truncated = $false, [string[]]$Lost = @()) {
+        # Puts the files on the fake GitHub; the lost ones are listed but cannot be downloaded.
+        $tree = @(@{ path = 'Src'; type = 'tree' }) + @($Files.Keys | ForEach-Object { @{ path = $_; type = 'blob' } })
+        $web = @{ "https://api.github.com/repos/$user/$repository/git/trees/$($branch)?recursive=1" = @{ tree = $tree; truncated = $Truncated } | ConvertTo-Json -Depth 4 }
+        foreach ($path in $Files.Keys | Where-Object { $_ -notin $Lost }) { $web["https://raw.githubusercontent.com/$user/$repository/$branch/$path"] = $Files[$path] }
+        Set-WebFile $web
+    }
+
+    function New-Zip([hashtable]$Files) {
+        $folder = Join-Path $root "zip\$repository-main"
+        foreach ($path in $Files.Keys) {
+            New-Item -ItemType Directory -Force -Path (Split-Path "$folder\$path") | Out-Null
+            [IO.File]::WriteAllBytes("$folder\$path", $Files[$path])
+        }
+        [IO.Compression.ZipFile]::CreateFromDirectory("$root\zip", "$root\package.zip")
+        "$root\package.zip"
+    }
+
+    function Invoke-Install([switch]$Silent, [string]$Source) {
+        & "$src\install.ps1" -Silent:$Silent -Source $Source | Out-Null
+        $LASTEXITCODE
+    }
+
+    function Get-InstallLog { Get-Content "$env:TEMP\wallpaper_rotation_install.log" -Raw -Encoding UTF8 }
+}
+
+Describe 'install.ps1' {
+    BeforeEach {
+        $originalEnvironment = @{ APPDATA = $env:APPDATA; TEMP = $env:TEMP }
+        $root = Join-Path $TestDrive ([guid]::NewGuid())
+        $env:APPDATA = Join-Path $root 'Roaming'
+        $env:TEMP = Join-Path $root 'Temp'
+        New-Item -ItemType Directory -Force -Path $env:APPDATA, $env:TEMP | Out-Null
+        $app = Join-Path $env:APPDATA '.wallpaper_rotation'
+
+        $desktopSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        Mock Get-CimInstance { New-CimInstance -ClassName Win32_Process -Property @{ Name = 'explorer.exe' } -ClientOnly }
+        Mock Invoke-CimMethod { [pscustomobject]@{ Sid = $desktopSid } }
+        # The first run of the task: it can finish, with a result, once it was started.
+        $task = @{ Started = $false; Finishes = $true; Result = 0 }
+        Mock Register-ScheduledTask { }
+        Mock Start-ScheduledTask { $task.Started = $true }
+        Mock Get-ScheduledTask { [pscustomobject]@{ State = 'Ready' } }
+        Mock Get-ScheduledTaskInfo {
+            [pscustomobject]@{ LastRunTime = [datetime]$(if ($task.Started -and $task.Finishes) { '2026-01-02' } else { '2026-01-01' }); LastTaskResult = $task.Result }
+        }
+        Set-Repository (New-Files)
+    }
+
+    AfterEach {
+        $env:APPDATA = $originalEnvironment.APPDATA
+        $env:TEMP = $originalEnvironment.TEMP
+        Remove-Module WpeCrypto -ErrorAction SilentlyContinue
+    }
+
+    Context 'without a window' {
+        BeforeEach { Mock Wait-Moment { } }
+
+        It 'installs the program from <From>' -TestCases @(@{ From = 'GitHub' }, @{ From = 'a ZIP' }) {
+            $source = if ($From -eq 'a ZIP') { New-Zip (New-Files) } else { '' }
+
+            Invoke-Install -Silent -Source $source | Should -Be 0
+            Get-ChildItem $app -Recurse -File | ForEach-Object { $_.FullName.Substring($app.Length + 1) } | Sort-Object |
+                Should -Be 'settings.json', 'Src\config.json', 'Src\daily_run.ps1', 'Src\Modules\Crypto.psm1', 'Src\run_hidden.vbs'
+            Get-FileHash "$app\Src\daily_run.ps1" | ForEach-Object Hash | Should -Be (Get-FileHash "$src\daily_run.ps1").Hash
+            $targets = (Get-Content "$app\settings.json" -Raw | ConvertFrom-Json).targets
+            $targets.desktop | Should -BeTrue
+            $targets.lockScreen | Should -BeFalse
+            Should -Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter { "$TaskName" -eq "Test-$desktopSid" -and @($Trigger).Count -eq 2 }
+            Get-InstallLog | Should -Match 'Installed\.'
+            Get-ChildItem $env:TEMP -Filter '*.zip' | Should -BeNullOrEmpty
+        }
+
+        It 'keeps the note that the app changed the lock screen, and nothing else of an earlier installation' {
+            New-Item -ItemType Directory -Force -Path "$app\cache" | Out-Null
+            Set-Content "$app\cache\lockscreen-applied.flag" ''
+            Set-Content "$app\old.txt" ''
+
+            Invoke-Install -Silent | Should -Be 0
+            Test-Path "$app\cache\lockscreen-applied.flag" | Should -BeTrue
+            Test-Path "$app\old.txt" | Should -BeFalse
+        }
+
+        It 'installs nothing when <Case>' -TestCases @(
+            @{ Case = 'the repository is too big'; Log = 'too many files'; Prepare = { Set-Repository (New-Files) -Truncated $true } }
+            @{ Case = 'it has no config.json'; Log = 'no Src/config.json'; Prepare = { $files = New-Files; $files.Remove('Src/config.json'); Set-Repository $files } }
+            @{ Case = 'it has no program'; Log = 'no Src folder'; Prepare = { $files = New-Files; $files.Remove('Src/daily_run.ps1'); Set-Repository $files } }
+            @{ Case = 'the time is not valid'; Log = 'no valid wallpaper.time'; Prepare = { Set-Repository (New-Files -Time 'noon') } }
+            @{ Case = 'a file would leave the folder'; Log = 'Unsafe path'; Prepare = { $files = New-Files; $files['Src/../../evil.ps1'] = [byte[]](1); Set-Repository $files } }
+            @{ Case = 'another user is signed in'; Log = 'not the user signed in'; Prepare = { Mock Invoke-CimMethod { [pscustomobject]@{ Sid = 'S-1-5-21-1' } } } }
+        ) {
+            . $Prepare
+            Invoke-Install -Silent | Should -Be 1
+            Get-InstallLog | Should -Match $Log
+            Test-Path $app | Should -BeFalse
+            Test-Path "$app.new" | Should -BeFalse
+        }
+
+        It 'fails when the first update fails' {
+            $task.Result = 5
+            Invoke-Install -Silent | Should -Be 1
+            Get-InstallLog | Should -Match 'failed \(code 5\)'
+        }
+
+        It 'does not wait for the first update for ever' {
+            $task.Finishes = $false
+            $clock = @{ Now = [datetime]'2026-01-01' }
+            Mock Get-Date { $clock.Now = $clock.Now.AddMinutes(1); $clock.Now }
+            Invoke-Install -Silent | Should -Be 1
+            Get-InstallLog | Should -Match 'did not finish within 10 minutes'
+        }
+
+        It 'installs also when the key cannot be checked, as <Case>' -TestCases @(
+            @{ Case = 'the picture is lost'; Prepare = { Set-Repository $files -Lost 'backgrounds/1.jpg.enc' } }
+            @{ Case = 'there is no Crypto.psm1'; Prepare = { $files.Remove('Src/Modules/Crypto.psm1'); Set-Repository $files } }
+        ) {
+            $files = New-Files
+            $files['backgrounds/1.jpg.enc'] = [byte[]](1, 2, 3)
+            . $Prepare
+            Invoke-Install -Silent | Should -Be 0
+            Test-Path "$app\key.dat" | Should -BeFalse
+        }
+    }
+
+    Context 'the wizard' {
+        It 'installs with the choices made in it' {
+            New-Item -ItemType Directory -Path "$env:TEMP\wallpaper_rotation_images" | Out-Null
+            $bitmap = [Drawing.Bitmap]::new(300, 200)
+            $bitmap.Save("$env:TEMP\wallpaper_rotation_images\wallpaper.png", [Drawing.Imaging.ImageFormat]::Png)
+            $bitmap.Dispose()
+
+            $steps = 'הבא', 'הקודם', 'הבא', {
+                param($form)
+                $box = Find-TextBox $form
+                $box.Text | Should -Be '04:15'
+                $box.Text = '99'
+                Find-Control $form 'התקנה' | Should -BeNullOrEmpty -Because 'the time is not valid'
+                $box.Text = '06:45'
+                $true
+            }, 'רקע שולחן העבודה', {
+                param($form)
+                Find-Control $form 'התקנה' | Should -BeNullOrEmpty -Because 'no place is chosen'
+                $true
+            }, 'מסך הנעילה', 'רקע שולחן העבודה', 'התקנה', {
+                param($form)
+                $form.Close()   # refused while it installs
+                $form.Visible
+            }, 'סיום'
+            Invoke-WithWindow { Invoke-Install } $steps | Should -Be 0
+
+            $targets = (Get-Content "$app\settings.json" -Raw | ConvertFrom-Json).targets
+            $targets.desktop | Should -BeTrue
+            $targets.lockScreen | Should -BeTrue
+            Get-InstallLog | Should -Match 'Time 06:45'
+        }
+
+        It 'installs nothing when it is cancelled' {
+            Invoke-WithWindow { Invoke-Install } 'ביטול' | Should -Be 1
+            Test-Path $app | Should -BeFalse
+            Get-InstallLog | Should -Match 'The installer was closed'
+        }
+
+        It 'shows why it cannot start' {
+            Set-WebFile @{}
+            Invoke-WithWindow { Invoke-Install } { param($form) [bool](Find-Control $form 'ההתקנה נכשלה') }, 'סגירה' | Should -Be 1
+        }
+
+        It 'shows why the installation failed' {
+            $task.Result = 5
+            $steps = 'הבא', 'התקנה', { param($form) [bool](Find-Control $form 'The first wallpaper update failed (code 5).') }, 'סגירה'
+            Invoke-WithWindow { Invoke-Install } $steps | Should -Be 1
+        }
+
+        It 'asks for the key of encrypted pictures, and checks it' {
+            $files = New-Files -Subfolders $true
+            $files['backgrounds/summer/1.jpg.enc'] = Protect-WpeBytes ([byte[]](1, 2, 3)) $key
+            Set-Repository $files
+
+            $steps = 'הבא', 'הבא', 'הקודם', 'הבא',
+                { param($form) (Find-TextBox $form).Text = 'wrong'; $true }, 'התקנה',
+                { param($form) [bool](Find-Control $form 'הקוד שגוי, נסו שוב.') },
+                { param($form) (Find-TextBox $form).Text = $key; $true }, 'התקנה', 'סיום'
+            Invoke-WithWindow { Invoke-Install } $steps | Should -Be 0
+            Read-WpeKey "$app\key.dat" | Should -Be $key
+        }
+    }
+}

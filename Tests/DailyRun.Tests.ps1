@@ -1,10 +1,9 @@
-﻿# Runs the real daily_run.ps1 in a separate Windows PowerShell process, inside a fake user
-# profile (and TEMP folder). The network, the wallpaper calls and the key window are
-# replaced by stand-ins that read from and write to test folders.
+﻿# Runs daily_run.ps1 for an app in a fake user profile (and TEMP folder). The network, the
+# wallpaper calls and the key window are replaced by stand-ins that read from and write to
+# test folders. Tests/EndToEnd.ps1 runs it the way the scheduled task does.
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../Src/Modules/Crypto.psm1" -Force
-    Import-Module "$PSScriptRoot/../Src/Modules/Config.psm1" -Force
+    foreach ($module in 'Crypto', 'Config', 'Remote', 'KeyPrompt', 'Wallpaper') { Import-Module "$PSScriptRoot/../Src/Modules/$module.psm1" -Force }
     Add-Type -AssemblyName System.Drawing
 
     $red = '255,0,0'
@@ -54,7 +53,10 @@ BeforeAll {
     }
 
     function Invoke-DailyRun {
-        (Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$appDir\Src\daily_run.ps1`"" -Wait -PassThru).ExitCode
+        # Its exit code: 0 unless it ends with "exit".
+        $global:LASTEXITCODE = 0
+        & "$PSScriptRoot/../Src/daily_run.ps1" -AppDir $appDir | Out-Null
+        $LASTEXITCODE
     }
 
     function Get-WallpaperColor {
@@ -87,33 +89,25 @@ Describe 'daily_run.ps1' {
         $env:TEST_TYPED_KEY = ''
         $appDir = Join-Path $env:APPDATA '.wallpaper_rotation'
         New-Item -ItemType Directory -Force -Path "$appDir\Src", $env:TEST_REMOTE, $env:TEST_OUT | Out-Null
-        Copy-Item "$PSScriptRoot\..\Src\daily_run.ps1", "$PSScriptRoot\..\Src\Modules" -Destination "$appDir\Src" -Recurse
 
-        Set-File "$appDir\Src\Modules\Remote.psm1" @'
-function Get-RawUrl($Config, [string]$File) { $File }
-function Get-RemoteFileNames($Config, [string]$Folder, [switch]$Recurse) {
-    $path = Join-Path $env:TEST_REMOTE $Folder
-    if (-not (Test-Path -LiteralPath $path)) { throw "404: $Folder" }
-    $root = (Resolve-Path -LiteralPath $path).ProviderPath.TrimEnd('\') + '\'
-    return @(Get-ChildItem -LiteralPath $path -File -Recurse:$Recurse | ForEach-Object { $_.FullName.Substring($root.Length).Replace('\', '/') })
-}
-function Get-RemoteBytes([string]$Url, [long]$MaxBytes) {
-    $path = Join-Path $env:TEST_REMOTE $Url
-    if (-not (Test-Path -LiteralPath $path)) { throw "404: $Url" }
-    return , [IO.File]::ReadAllBytes($path)
-}
-'@
-        Set-File "$appDir\Src\Modules\Wallpaper.psm1" @'
-function Set-DesktopWallpaper([string]$Path) { Set-Content (Join-Path $env:TEST_OUT 'desktop.txt') $Path }
-function Set-LockScreenImage([string]$Path) { Set-Content (Join-Path $env:TEST_OUT 'lockscreen.txt') $Path }
-'@
-        Set-File "$appDir\Src\Modules\KeyPrompt.psm1" @'
-function Read-KeyFromUser([switch]$WrongKey) {
-    Add-Content (Join-Path $env:TEST_OUT 'prompts.txt') 'asked'
-    if ($env:TEST_TYPED_KEY) { return $env:TEST_TYPED_KEY }
-    return $null
-}
-'@
+        # GitHub, with the files of $env:TEST_REMOTE.
+        Mock Invoke-WebRequest -ModuleName Remote {
+            $path = [uri]::UnescapeDataString(([uri]"$Uri").AbsolutePath) -replace '^/user/repo/main/|^/repos/user/repo/contents/'
+            $item = Get-Item -LiteralPath (Join-Path $env:TEST_REMOTE $path) -ErrorAction SilentlyContinue
+            if (-not $item) { throw "404: $path" }
+            $bytes = if ($item.PSIsContainer) {
+                $entries = @(Get-ChildItem -LiteralPath $item.FullName | ForEach-Object { @{ name = $_.Name; type = if ($_.PSIsContainer) { 'dir' } else { 'file' } } })
+                [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $entries))
+            }
+            else { [IO.File]::ReadAllBytes($item.FullName) }
+            [pscustomobject]@{ RawContentStream = [IO.MemoryStream]::new([byte[]]$bytes) }
+        }
+        Mock Set-DesktopWallpaper { Set-Content (Join-Path $env:TEST_OUT 'desktop.txt') $Path }
+        Mock Set-LockScreenImage { Set-Content (Join-Path $env:TEST_OUT 'lockscreen.txt') $Path }
+        Mock Read-KeyFromUser {
+            Add-Content (Join-Path $env:TEST_OUT 'prompts.txt') 'asked'
+            if ($env:TEST_TYPED_KEY) { $env:TEST_TYPED_KEY }
+        }
         Set-File "$appDir\Src\config.json" (New-ConfigJson)
         Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson)
     }
@@ -200,10 +194,17 @@ function Read-KeyFromUser([switch]$WrongKey) {
             Get-ChildItem $env:APPDATA -Force | ForEach-Object Name | Should -Be '.wallpaper_rotation'
             # No picture in the app folder: they are in TEMP.
             Get-ChildItem $appDir -Recurse -File | Where-Object Extension -In '.png', '.jpg', '.enc' | Should -BeNullOrEmpty
-            # Windows PowerShell keeps its own caches in %LOCALAPPDATA%\Microsoft.
-            $files = Get-ChildItem $env:LOCALAPPDATA -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object FullName
-            Write-Host ($files -join "`n")
-            $files | Where-Object { $_ -notlike "$env:LOCALAPPDATA\Microsoft\*" } | Should -BeNullOrEmpty
+            Test-Path $env:LOCALAPPDATA | Should -BeFalse
+        }
+
+        It 'keeps the logs of the last 30 runs' {
+            foreach ($day in 10..45) { Set-File "$appDir\logs\daily_run_2020-01-$day.log" 'old' }
+            Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
+
+            Invoke-DailyRun | Should -Be 0
+            $logs = Get-ChildItem "$appDir\logs" | ForEach-Object Name | Sort-Object
+            $logs | Should -HaveCount 31
+            $logs[0] | Should -Be 'daily_run_2020-01-16.log'
         }
 
         It 'ignores a downloaded file that is not an image' {
@@ -467,6 +468,14 @@ function Read-KeyFromUser([switch]$WrongKey) {
 
             Invoke-DailyRun | Should -Be 1
             Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeFalse
+        }
+
+        It 'fails when neither the folder nor its subfolders have an image' {
+            Remove-Item "$env:TEST_REMOTE\backgrounds\*.png"
+            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -IncludeSubfolders $true)
+
+            Invoke-DailyRun | Should -Be 1
+            Get-Content (Get-ChildItem "$appDir\logs").FullName -Raw | Should -Match 'or its subfolders'
         }
     }
 }
