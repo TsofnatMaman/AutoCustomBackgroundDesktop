@@ -10,8 +10,8 @@ const fs = require("fs");
 const path = require("path");
 
 const FRAME = "#6d3fd6", ARROW = "#e11d74";
-// The site shows the logo mostly on dark purple: a lighter frame around a lit screen.
-const SITE = { frame: "#9a78f5", screen: "#fbf8ff" };
+// The site shows the logo mostly on dark purple, so its frame is lighter.
+const SITE_FRAME = "#9a78f5";
 
 // The arrow of each icon, for the large and the small drawing.
 const INSTALL = ["M216 702l74-78h-46v-52h-56v52h-46z", "M5 29l5-5H7v-2.5H3V24H0z"];
@@ -71,7 +71,7 @@ const cutOut = (body, holes) =>
 const wordSvg = ({ letters, place }, color, width) =>
   `<path d="${letters}" transform="${place}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
 
-function largeIcon({ arrow, size = 256, frame = FRAME, screen }) {
+function largeIcon({ arrow, size = 256, frame = FRAME }) {
   const word = size >= 128 && MARK.word; // unreadable below that
   const frameWidth = Math.max(20, 1000 / size); // at least 1.3 pixels
   const body = `<rect x="153" y="141" width="718" height="499" rx="36" fill="none" stroke="${frame}" stroke-width="${frameWidth}"/>
@@ -79,9 +79,9 @@ function largeIcon({ arrow, size = 256, frame = FRAME, screen }) {
   const holes = (arrow ? rect(96, 548, 220, 220, 16) : "") +
     MARK.rings.map(x => rect(x - 36, 66, 72, 142, 36)).join("") +
     (word ? wordSvg(word, "#000", 38) : "");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="126 39 772 772">${screen ? `<g fill="${screen}">${rect(153, 141, 718, 499, 36)}</g>` : ""}${cutOut(body, holes)}
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="126 39 772 772">${cutOut(body, holes)}
     <g fill="${frame}">${MARK.rings.map(x => rect(x - 18, 84, 36, 106, 18)).join("")}</g>
-    ${word ? wordSvg(word, FRAME, 13) : ""}
+    ${word ? wordSvg(word, frame, 13) : ""}
     ${arrow ? `<g fill="${ARROW}"><path d="${arrow[0]}"/>${rect(142, 718, 148, 24, 6)}</g>` : ""}</svg>`;
 }
 
@@ -130,5 +130,5 @@ function ico(images) {
     fs.writeFileSync(path.join(root, "Src", "icons", `${name}.ico`), ico(images));
   }
   await browser.close();
-  fs.writeFileSync(path.join(root, "docs", "logo.svg"), largeIcon(SITE) + "\n");
+  fs.writeFileSync(path.join(root, "docs", "logo.svg"), largeIcon({ frame: SITE_FRAME }) + "\n");
 })();
