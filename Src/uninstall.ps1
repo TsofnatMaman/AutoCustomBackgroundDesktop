@@ -1,5 +1,6 @@
-﻿# Removes the app for the current Windows user: clears the wallpaper, restores the lock
-# screen if the app changed it, removes the scheduled task and deletes the app folder.
+﻿# Removes the app for the current Windows user: clears the desktop wallpaper if it is
+# the app's picture, restores the lock screen if the app changed it, removes the scheduled
+# task and deletes the app folder.
 #
 #   uninstall.exe           asks for confirmation, then shows the steps as they run.
 #   uninstall.exe -Silent   removes the app without a window.
@@ -27,10 +28,25 @@ function Write-Log([string]$Message) {
     Add-Content -LiteralPath $LogFile -Value ('[{0:yyyy-MM-dd HH:mm:ss}] {1}' -f (Get-Date), $Message) -Encoding UTF8
 }
 
+function Test-AppWallpaper {
+    # Whether the desktop shows a picture of the app, and not one of the user's own. The app
+    # keeps its picture in a folder of its own in TEMP or, in earlier versions, in the app folder.
+    $current = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper
+    return $current -match '\\(wallpaper_(countdown|rotation)_images|\.wallpaper_(countdown|rotation)\\cache)\\'
+}
+
+function Get-AppTask {
+    # The user's scheduled task that runs the app in $AppDir, if there is one.
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    return Get-ScheduledTask -TaskName "*-$sid" |
+        Where-Object { $_.Actions.Arguments -eq "`"$AppDir\Src\run_hidden.vbs`"" }
+}
+
 $UninstallSteps = @(
     @{
         Name   = 'החזרת רקע שולחן העבודה'
         Action = {
+            if (-not (Test-AppWallpaper)) { return 'Skipped' }
             Import-Module (Join-Path $AppDir 'Src\Modules\Wallpaper.psm1')
             Set-ItemProperty 'HKCU:\Control Panel\Colors' -Name Background -Value '0 0 0'
             Set-DesktopWallpaper ''
@@ -48,14 +64,16 @@ $UninstallSteps = @(
     @{
         Name   = 'הסרת העדכון היומי'
         Action = {
-            $config = Get-Content (Join-Path $AppDir 'Src\config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-            $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-            Unregister-ScheduledTask -TaskName "$($config.system.taskName)-$sid" -Confirm:$false
+            $task = Get-AppTask
+            if (-not $task) { return 'Skipped' }
+            $task | Unregister-ScheduledTask -Confirm:$false
         }
     }
     @{
         Name   = 'מחיקת הקבצים'
         Action = {
+            # The task runs a file in this folder, and uninstalling again needs the folder.
+            if (Get-AppTask) { throw 'The scheduled task was not removed, so the files are kept. Uninstall again to retry.' }
             foreach ($name in 'wallpaper_countdown_images', 'wallpaper_rotation_images') {
                 Remove-Item -LiteralPath (Join-Path $env:TEMP $name) -Recurse -Force -ErrorAction SilentlyContinue
             }
@@ -76,7 +94,7 @@ function Uninstall-App {
 function Show-Confirm {
     Show-Page 'הסרת הספירה לאחור' '' @(
         (New-Label "הספירה לאחור תוסר מהמחשב עבור $Account." 11)
-        (New-Label 'הרקע יחזור לרקע רגיל, העדכון היומי יבוטל וקבצי התוכנה יימחקו.' 11)
+        (New-Label 'הספירה תוסר מהרקע, העדכון היומי יבוטל וקבצי התוכנה יימחקו.' 11)
     )
     Set-Buttons 'הסרה' { Start-Uninstall } 'ביטול' { $Window.Form.Close() }
 }

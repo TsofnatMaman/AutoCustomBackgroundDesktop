@@ -8,6 +8,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $build = Join-Path ([IO.Path]::GetTempPath()) "wallpaper_countdown_build_$([guid]::NewGuid())"
 New-Item -ItemType Directory -Force -Path $build, $OutDir | Out-Null
+# An earlier build must not pass for this one.
+Get-Item "$OutDir/install.exe", "$OutDir/uninstall.exe" -ErrorAction Ignore | Remove-Item -Force
 
 $loader = '. "$PSScriptRoot\SetupWindow.ps1"'
 $windowCode = Get-Content "$root/Src/SetupWindow.ps1" -Raw -Encoding UTF8
@@ -21,3 +23,8 @@ foreach ($name in 'install', 'uninstall') {
 Invoke-ps2exe "$build/install.ps1" "$OutDir/install.exe" -noConsole -iconFile "$root/Src/icons/install.ico" -title 'Wallpaper Installer' -description 'Installs the countdown wallpaper'
 Invoke-ps2exe "$build/uninstall.ps1" "$OutDir/uninstall.exe" -noConsole -iconFile "$root/Src/icons/uninstall.ico" -title 'Wallpaper Uninstaller' -description 'Removes the countdown wallpaper'
 Remove-Item -LiteralPath $build -Recurse -Force
+
+# ps2exe can fail without an error that stops this script.
+foreach ($name in 'install', 'uninstall') {
+    if (-not (Test-Path "$OutDir/$name.exe")) { throw "$name.exe was not built." }
+}
