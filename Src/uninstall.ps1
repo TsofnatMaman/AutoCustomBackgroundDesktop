@@ -29,9 +29,10 @@ function Write-Log([string]$Message) {
 }
 
 function Test-AppWallpaper {
-    # Whether the desktop shows a picture of the app, and not one of the user's own.
+    # Whether the desktop shows a picture of the app, and not one of the user's own. The app
+    # keeps its picture in a folder of its own in TEMP or, in earlier versions, in the app folder.
     $current = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper
-    return $current -match '\\wallpaper_(countdown|rotation)_images\\'
+    return $current -match '\\(wallpaper_(countdown|rotation)_images|\.wallpaper_(countdown|rotation)\\cache)\\'
 }
 
 function Get-AppTask {
