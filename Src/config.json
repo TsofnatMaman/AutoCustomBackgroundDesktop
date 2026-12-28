@@ -155,6 +155,24 @@
         "dir": "backgrounds/tisha-beav",
         "includeSubfolders": false,
         "rotation": null
+      },
+      {
+        "name": "Shabbat",
+        "enabled": true,
+        "calendar": "hebrew",
+        "when": "* * * שבת",
+        "dir": "backgrounds/shabbat",
+        "includeSubfolders": false,
+        "rotation": "fromStart"
+      },
+      {
+        "name": "Rosh Chodesh",
+        "enabled": true,
+        "calendar": "hebrew",
+        "when": "1,30",
+        "dir": "backgrounds/rosh-chodesh",
+        "includeSubfolders": false,
+        "rotation": "fromStart"
       }
     ]
   },
