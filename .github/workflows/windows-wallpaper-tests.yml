@@ -27,8 +27,7 @@ jobs:
           Import-Module Pester -RequiredVersion 5.7.1
           ./Tests/RunAll.ps1
 
-  # The Python scripts and the guide page.
-  scripts-and-page:
+  scripts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -39,19 +38,12 @@ jobs:
           sudo apt-get install -y fonts-freefont-ttf libfribidi0
           python3 -m venv "$RUNNER_TEMP/python"
           "$RUNNER_TEMP/python/bin/pip" install coverage==7.18.1 numpy==2.5.3 pillow==13.0.0
-          npm install --prefix "$RUNNER_TEMP/node" playwright@1.63.0
-          "$RUNNER_TEMP/node/node_modules/.bin/playwright" install --with-deps chromium
 
       - name: Test the Python scripts
         run: |
           python="$RUNNER_TEMP/python/bin/python"
           "$python" -m coverage run --branch --source=scripts -m unittest discover -s Tests -p 'test_*.py' -v
           "$python" -m coverage report --show-missing --fail-under=100
-
-      - name: Test the guide page
-        env:
-          NODE_PATH: ${{ runner.temp }}/node/node_modules
-        run: node --test --test-timeout=60000 Tests/page.test.js
 
   # Builds install.exe and uninstall.exe, then installs, runs and uninstalls the app for
   # real on the (disposable) runner, clicking through the windows.

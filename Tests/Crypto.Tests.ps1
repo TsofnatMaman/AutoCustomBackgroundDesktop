@@ -2,7 +2,7 @@ BeforeAll {
     Import-Module "$PSScriptRoot/../Src/Modules/Crypto.psm1" -Force
 
     $key = 'correct horse battery staple'
-    # Encrypted by docs/index.html (the browser side) with this key.
+    # Encrypted by the website's encryption page (the browser side) with this key.
     $fixture = [IO.File]::ReadAllBytes("$PSScriptRoot/fixtures/wpe1-sample.enc")
     $fixtureText = 'wallpaper-test-vector-' + [string]::new([char[]](0x05E9, 0x05DC, 0x05D5, 0x05DD))
 
@@ -10,7 +10,7 @@ BeforeAll {
 }
 
 Describe 'Unprotect-WpeBytes' {
-    It 'decrypts a file made by docs/index.html' {
+    It 'decrypts a file made by the encryption page' {
         ConvertTo-Text (Unprotect-WpeBytes $fixture $key) | Should -Be $fixtureText
     }
 

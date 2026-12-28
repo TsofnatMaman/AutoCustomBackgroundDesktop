@@ -1,7 +1,5 @@
 # Rotating Wallpaper for Windows
 
-🌐 Landing page and video tutorial: <https://tsofnatmaman.github.io/AutoCustomBackgroundDesktop/>
-
 Every day, the Windows desktop (and, if you want, the lock screen) shows the next picture from your fork of this repository, in the order of their names, and starts again from the first one after the last. Add or delete files on GitHub and every installed computer follows on its next run.
 
 > This is the **inspirational-quotes-spotlight** branch (pictures are shown in the order of their names). Fork from here for a wallpaper that changes picture each day. For one picture with a countdown to a date, use `main`.
@@ -209,12 +207,6 @@ The Python scripts, with `coverage`, `numpy` and `pillow`:
 
 ```bash
 python3 -m coverage run --branch --source=scripts -m unittest discover -s Tests -p 'test_*.py' && python3 -m coverage report -m
-```
-
-The guide page, with [Playwright](https://playwright.dev/):
-
-```bash
-node --test Tests/page.test.js
 ```
 
 GitHub Actions:

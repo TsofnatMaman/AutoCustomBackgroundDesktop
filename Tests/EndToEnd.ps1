@@ -63,7 +63,7 @@ function New-Package([switch]$Encrypted) {
     $config = Get-Content "$folder\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
     $config.github.username = 'e2e-no-such-user-0'
     if ($Encrypted) {
-        # The only picture is encrypted, as docs/index.html does.
+        # The only picture is encrypted, as the website's encryption page does.
         $imageDir = (($config.schedule.rules | Where-Object when -EQ '* * * *').dir -replace '/', '\')
         $file = Get-ChildItem "$folder\$imageDir" -File | Sort-Object Name | Select-Object -First 1
         $picture = [IO.File]::ReadAllBytes($file.FullName)
