@@ -1,8 +1,8 @@
-"""Draws the sample pictures of the event folders in backgrounds/ (see docs/schedule.example.json).
+"""Draws the sample pictures of the event folders in backgrounds/ (see "schedule" in Src/config.json).
 
 Flat illustrations with a Hebrew caption, 1920x1080, with no people in them. They give the
 schedule real folders to choose from: several pictures, one, none (aseret-yemei-teshuva
-holds only a README) or no folder at all (the other rules of the example).
+holds only a README) or no folder at all (the other rules).
 
     python3 scripts/generate_event_images.py            # needs Pillow (with raqm) and numpy
 

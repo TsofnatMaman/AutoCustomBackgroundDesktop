@@ -37,7 +37,7 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
    | `github.*` | Where the app downloads updates from. Filled in automatically on push. |
    | `github.imageDir` | The folder the pictures are taken from, relative to the repository root. It can be any folder or subfolder, e.g. `backgrounds/summer`. Only this folder is used. |
    | `github.includeSubfolders` | `true` to take the pictures of the subfolders too (`false` by default). They are ordered by their path, e.g. `a.jpg`, `summer/1.jpg`. |
-   | `schedule` | Optional: a different picture folder for some dates, Hebrew or Gregorian. See [A folder for some dates](#a-folder-for-some-dates). Off (`"enabled": false`) and empty by default. |
+   | `schedule` | Optional: a different picture folder for some dates, Hebrew or Gregorian. See [A folder for some dates](#a-folder-for-some-dates). `"enabled": false` turns it off. |
    | `wallpaper.time` | The suggested daily update time (`HH:mm`). It also updates at every logon. |
    | `wallpaper.targets` | The suggested places: the desktop, the lock screen or both. |
 
@@ -57,7 +57,7 @@ The pictures are sorted by name in natural order (`2` before `10`, case ignored)
 
 ## A folder for some dates
 
-Add rules to `schedule` in `Src/config.json` to take the pictures from another folder on some dates, such as a folder for Elul or for a holiday. The Hebrew calendar is built into Windows PowerShell, so nothing else is installed. A ready example for Israel is in [`docs/schedule.example.json`](docs/schedule.example.json). The general pictures are in `backgrounds/default` and sample folders for some of its rules are next to it in `backgrounds/` (made by `scripts/generate_event_images.py`): several pictures (`elul`, `chanukah`, `purim`, `rosh-hashana`), one (`yom-kipur`, `zom-gedalia`, `tu-bishvat`), none (`aseret-yemei-teshuva`, which holds only a README), and the rest have no folder at all.
+Add rules to `schedule` in `Src/config.json` to take the pictures from another folder on some dates, such as a folder for Elul or for a holiday. The Hebrew calendar is built into Windows PowerShell, so nothing else is installed. The file already has rules for Elul and the holidays, as in Israel. The general pictures are in `backgrounds/default` and sample folders for some of its rules are next to it in `backgrounds/` (made by `scripts/generate_event_images.py`): several pictures (`elul`, `chanukah`, `purim`, `rosh-hashana`), one (`yom-kipur`, `zom-gedalia`, `tu-bishvat`), none (`aseret-yemei-teshuva`, which holds only a README), and the rest have no folder at all.
 
 ```json
 "schedule": {
@@ -93,7 +93,7 @@ DATE +N
 
 1. **`DATE`:** all the days that match the date.
 2. **`DATE - DATE`:** a period, from the start date to the next end date, both included.
-3. **`DATE +N`:** `N` days in a row, starting on the date (up to 366).
+3. **`DATE +N`:** `N` days in a row, starting on the date (up to 385).
 
 Any number of them can be joined with `@`, and then a date has to match **all** of them, in any order:
 
@@ -177,7 +177,9 @@ Run `release/uninstall.exe` as the same Windows user. After one confirmation it 
 | `Src/uninstall.ps1` | Built into `uninstall.exe`. |
 | `Src/SetupWindow.ps1` | The window of the installer and the uninstaller, and the step runner they share. |
 | `Src/Modules/Config.psm1` | Validates downloaded config files and chooses the day's picture. |
-| `Src/Modules/Schedule.psm1` | Chooses the picture folder of a date from the schedule rules (Hebrew and Gregorian calendars). |
+| `Src/Modules/Schedule.psm1` | Chooses the picture folder of a date from the schedule rules. |
+| `Src/Modules/When.psm1` | Reads the `when` expressions and finds their dates. |
+| `Src/Modules/Calendar.psm1` | The calendars, Hebrew and Gregorian, with the names of their months and weekdays. |
 | `Src/Modules/Remote.psm1` | Downloads files and lists the picture folder from the repository. |
 | `Src/Modules/Crypto.psm1` | Decrypts `.enc` pictures and stores the key. |
 | `Src/Modules/KeyPrompt.psm1` | The window that asks for the key. |
