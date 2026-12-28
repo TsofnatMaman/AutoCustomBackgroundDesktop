@@ -157,7 +157,16 @@
         "name": "Tisha B'Av",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "9 Av",
+        "when": "9 Av * Sun-Fri",
+        "dir": "backgrounds/tisha-beav",
+        "includeSubfolders": false,
+        "rotation": null
+      },
+      {
+        "name": "Tisha B'Av, moved from Shabbat to Sunday",
+        "enabled": true,
+        "calendar": "hebrew",
+        "when": "10 Av * Sun",
         "dir": "backgrounds/tisha-beav",
         "includeSubfolders": false,
         "rotation": null
