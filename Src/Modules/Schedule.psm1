@@ -1,10 +1,13 @@
 ﻿# Choosing the day's picture folder from the "schedule" of config.json: rules that map
 # Hebrew or Gregorian dates to a folder. A rule's dates are its "when", an expression in
-# the manner of cron:
+# the manner of cron, made of terms:
 #
 #   DATE            "10 Tishrei", "1,30", "* אלול * שבת", "1-3,10-12 Nisan-Sivan,Elul 5787-5789"
 #   DATE - DATE     "20 Av 5787 - 10 Tishrei 5788"   (a period, both ends included)
 #   DATE +N         "25 Kislev +8"                   (N days from the date)
+#
+# Terms are joined with "@", and a date must be in all of them: "* * * שבת @ 20 Av - 10
+# Tishrei" is every Shabbat of that period.
 #
 # DATE is "DD MM YYYY WD": day of the month, month, year, weekday. Parts can be left out from
 # its end. Each is "*" (all, as when it is left out), a value, a range X-Y, or a list of
@@ -139,14 +142,11 @@ function ConvertTo-DatePattern([string[]]$Parts, [string]$Calendar) {
     return $pattern
 }
 
-function ConvertTo-When([string]$Text, [string]$Calendar) {
-    # A "when" expression as @{ Start; End; Length }, or $null when it is wrong. Every date of
-    # Start begins a stretch of days: up to the next date of End, or, when End is $null,
-    # Length days (1 for a DATE alone).
-
-    # Quotes and geresh marks do not count, and a maqaf or an en dash is a hyphen.
-    $clean = $Text -replace '["''\u00B4\u05F3\u05F4\u2018\u2019\u201C\u201D]' -replace '[\u05BE\u2013]', '-'
-    $parts = @($clean.Trim() -split '\s+')
+function ConvertTo-Term([string]$Text, [string]$Calendar) {
+    # A term as @{ Start; End; Length }, or $null when it is wrong. Every date of Start begins
+    # a stretch of days: up to the next date of End, or, when End is $null, Length days (1 for
+    # a DATE alone).
+    $parts = @($Text.Trim() -split '\s+')
     $end = $null
     $length = 1
     $dash = [array]::IndexOf($parts, '-')
@@ -164,6 +164,16 @@ function ConvertTo-When([string]$Text, [string]$Calendar) {
     if (-not $start) { return $null }
     if ($end -and $end.Years -and $start.Years -and $end.Years[-1] -lt $start.Years[0]) { return $null }
     return [pscustomobject]@{ Start = $start; End = $end; Length = $length }
+}
+
+function ConvertTo-When([string]$Text, [string]$Calendar) {
+    # A "when" expression as @{ Terms }, or $null when one of its terms is wrong.
+
+    # Quotes and geresh marks do not count, and a maqaf or an en dash is a hyphen.
+    $clean = $Text -replace '["''\u00B4\u05F3\u05F4\u2018\u2019\u201C\u201D]' -replace '[\u05BE\u2013]', '-'
+    $terms = @($clean -split '@' | ForEach-Object { ConvertTo-Term $_ $Calendar })
+    if ($terms -contains $null) { return $null }
+    return [pscustomobject]@{ Terms = $terms }
 }
 
 $script:YearDays = @{}
@@ -204,51 +214,78 @@ function Get-PatternDates($Pattern, [string]$Calendar, [int]$Year, [switch]$AsEn
     }
 }
 
-function Get-WhenDates($When, [string]$Calendar, [int]$Year) {
+function Get-TermDates($Term, [string]$Calendar, [int]$Year) {
     # The dates of the stretches that start in the year, in order and each of them once. They
     # may go on into the next years.
-    $starts = @(Get-PatternDates $When.Start $Calendar $Year)
+    $starts = @(Get-PatternDates $Term.Start $Calendar $Year)
     if (-not $starts) { return }
 
     $ends = [Collections.Generic.List[datetime]]::new()
-    if ($When.End) {
-        $endYears = if ($When.End.Years) { $When.End.Years | Where-Object { $_ -ge $Year } } else { $Year..($Year + 2) }
+    if ($Term.End) {
+        $endYears = if ($Term.End.Years) { $Term.End.Years | Where-Object { $_ -ge $Year } } else { $Year..($Year + 2) }
         foreach ($endYear in $endYears) {
-            foreach ($date in Get-PatternDates $When.End $Calendar $endYear -AsEnd) { $ends.Add($date) }
+            foreach ($date in Get-PatternDates $Term.End $Calendar $endYear -AsEnd) { $ends.Add($date) }
             if ($ends.Count -and $ends[$ends.Count - 1] -ge $starts[-1]) { break }
         }
     }
     # Only a period with a year at both ends can be longer than a year.
-    $mostDays = if ($When.End -and $When.End.Years -and $When.Start.Years) { [int]::MaxValue } else { 385 }
+    $mostDays = if ($Term.End -and $Term.End.Years -and $Term.Start.Years) { [int]::MaxValue } else { 385 }
 
     $next = $starts[0]
     $at = 0
     foreach ($start in $starts) {
-        if ($When.End) {
+        if ($Term.End) {
             while ($at -lt $ends.Count -and $ends[$at] -lt $start) { $at++ }
             if ($at -eq $ends.Count) { return }
             $end = $ends[$at]
             if (($end - $start).Days -ge $mostDays) { continue }
         }
-        else { $end = $start.AddDays($When.Length - 1) }
+        else { $end = $start.AddDays($Term.Length - 1) }
         if ($next -lt $start) { $next = $start }
         for (; $next -le $end; $next = $next.AddDays(1)) { $next }
     }
 }
 
+function Get-StartYears($Term, [int]$From, [int]$To) {
+    # The years, latest first, in which a stretch that has days in the years From to To can
+    # start. Without a year of its own it is at most a year long, so it can start one before.
+    if ($Term.Start.Years) { return $Term.Start.Years | Where-Object { $_ -le $To } | Sort-Object -Descending }
+    return $To..($From - 1)
+}
+
 function Get-WhenMatch($When, [string]$Calendar, [datetime]$Date) {
     # The date's place, from 0, among the dates of the expression in its year, and how many
-    # they are, as @{ Place; Count }. $null when it is not one of them.
-    try { $year = $script:Calendars[$Calendar].GetYear($Date) }
+    # they are, as @{ Place; Count }. $null when it is not one of them. A stretch that goes on
+    # into another year belongs to the year it starts in.
+    $cal = $script:Calendars[$Calendar]
+    try { $year = $cal.GetYear($Date) }
     catch [ArgumentOutOfRangeException] { return $null }
-    # A stretch that holds the date can have started in an earlier year.
-    $startYears = if ($When.Start.Years) { $When.Start.Years | Where-Object { $_ -le $year } | Sort-Object -Descending } else { $year, ($year - 1) }
-    foreach ($startYear in $startYears) {
-        $dates = [datetime[]]@(Get-WhenDates $When $Calendar $startYear)
-        $place = [array]::IndexOf($dates, $Date.Date)
-        if ($place -ge 0) { return [pscustomobject]@{ Place = $place; Count = $dates.Count } }
+
+    $found = @(foreach ($term in $When.Terms) {
+        $match = $null
+        foreach ($startYear in Get-StartYears $term $year $year) {
+            $dates = [datetime[]]@(Get-TermDates $term $Calendar $startYear)
+            if ($dates -contains $Date.Date) { $match = [pscustomobject]@{ Term = $term; Year = $startYear; Dates = $dates; Last = $dates[-1] }; break }
+        }
+        if (-not $match) { return $null }
+        $match
+    })
+
+    # The term that starts in the earliest year and goes on the longest sets the year of the
+    # expression; the other terms choose from its dates.
+    $widest = $found | Sort-Object Year, @{ Expression = 'Last'; Descending = $true } | Select-Object -First 1
+    $dates = $widest.Dates
+    $firstYear = $cal.GetYear($dates[0])
+    $lastYear = $cal.GetYear($dates[-1])
+    foreach ($match in $found) {
+        if ($match -eq $widest) { continue }
+        $allowed = [Collections.Generic.HashSet[datetime]]::new()
+        foreach ($startYear in Get-StartYears $match.Term $firstYear $lastYear) {
+            foreach ($day in Get-TermDates $match.Term $Calendar $startYear) { [void]$allowed.Add($day) }
+        }
+        $dates = [datetime[]]@($dates | Where-Object { $allowed.Contains($_) })
     }
-    return $null
+    return [pscustomobject]@{ Place = [array]::IndexOf($dates, $Date.Date); Count = $dates.Count }
 }
 
 function Get-RuleProblem($Rule) {
@@ -265,7 +302,7 @@ function Get-RuleProblem($Rule) {
     if ($null -ne $Rule.enabled -and $Rule.enabled -isnot [bool]) { return '"enabled" must be true, false or null' }
     if ($Rule.calendar -isnot [string] -or $Rule.calendar -inotin 'hebrew', 'gregorian') { return '"calendar" must be "hebrew" or "gregorian"' }
     if ($Rule.when -isnot [string] -or -not (ConvertTo-When $Rule.when $Rule.calendar)) {
-        return """when"" is not a $($Rule.calendar) expression like ""10 Tishrei"", ""* * * Shabbat"", ""20 Av - 10 Tishrei"" or ""25 Kislev +8"": $($Rule.when)"
+        return """when"" is not a $($Rule.calendar) expression like ""10 Tishrei"", ""* * * Shabbat"", ""20 Av - 10 Tishrei"", ""25 Kislev +8"" or several of them with ""@"": $($Rule.when)"
     }
     if ($Rule.dir -isnot [string] -or -not (Get-SafeImageDir $Rule.dir)) { return """dir"" is not a folder inside the repository: $($Rule.dir)" }
     if ($Rule.includeSubfolders -isnot [bool]) { return '"includeSubfolders" must be true or false' }
@@ -325,7 +362,7 @@ function Get-ScheduleFolder($Config, [datetime]$Date) {
         $when = ConvertTo-When $rule.when $rule.calendar
         $match = Get-WhenMatch $when $rule.calendar $Date
         if ($match) {
-            [pscustomobject]@{ Rule = $rule; Number = $number; Place = $match.Place; Count = $match.Count; EveryYear = -not ($when.Start.Years -or $when.End.Years) }
+            [pscustomobject]@{ Rule = $rule; Number = $number; Place = $match.Place; Count = $match.Count; EveryYear = -not ($when.Terms | Where-Object { $_.Start.Years -or $_.End.Years }) }
         }
     }
     $result.Notes = @($notes)

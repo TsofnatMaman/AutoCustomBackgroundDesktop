@@ -47,7 +47,7 @@ Describe 'ConvertTo-When' {
     ) {
         $expected = $_
         foreach ($form in $Text, "$Text +5", "$Text - $Text") {
-            $when = ConvertTo-When $form $Calendar
+            $when = (ConvertTo-When $form $Calendar).Terms[0]
             foreach ($field in 'Days', 'Months', 'Years', 'Weekdays') {
                 $when.Start.$field | Should -Be $expected[$field] -Because "$field of $form"
                 if ($when.End) { $when.End.$field | Should -Be $expected[$field] -Because "$field of the end of $form" }
@@ -57,8 +57,23 @@ Describe 'ConvertTo-When' {
         }
     }
 
+    It 'reads the terms joined with "@"' {
+        $terms = (ConvertTo-When '* * * שבת@1,30 @ 20 Av 5787 - 10 Tishrei @ 1 Elul +8' 'hebrew').Terms
+        $terms | Should -HaveCount 4
+        $terms[0].Start.Weekdays | Should -Be 6
+        $terms[1].Start.Days | Should -Be 1, 30
+        $terms[2].Start.Years | Should -Be 5787
+        $terms[2].End.Months | Should -Be 1
+        $terms[3].Length | Should -Be 8
+    }
+
     It 'rejects <Text> (<Calendar>)' -TestCases @(
         @{ Text = ''; Calendar = 'hebrew' }
+        @{ Text = '@'; Calendar = 'hebrew' }
+        @{ Text = '1 @'; Calendar = 'hebrew' }
+        @{ Text = '@ 1'; Calendar = 'hebrew' }
+        @{ Text = '1 @@ * Elul'; Calendar = 'hebrew' }
+        @{ Text = '1 @ * Elul @ soon'; Calendar = 'hebrew' }
         @{ Text = 'every Shabbat'; Calendar = 'hebrew' }
         @{ Text = '0'; Calendar = 'hebrew' }
         @{ Text = '31'; Calendar = 'hebrew' }
@@ -144,6 +159,15 @@ Describe 'Get-WhenMatch' {
         @{ Calendar = 'hebrew'; When = '29 Elul +3'; Date = '2026-09-13'; Place = 2; Count = 3 }
         @{ Calendar = 'gregorian'; When = '1 * 2026 +3'; Date = '2026-02-03'; Place = 5; Count = 36 }
         @{ Calendar = 'gregorian'; When = '1,2 Jan +3'; Date = '2026-01-04'; Place = 3; Count = 4 }                 # overlapping
+        # Several terms
+        @{ Calendar = 'hebrew'; When = '1 @ 1 Elul 5787 - 30 Nisan 5788'; Date = '2027-09-03'; Place = 0; Count = 8 }
+        @{ Calendar = 'hebrew'; When = '1 @ 1 Elul 5787 - 30 Nisan 5788'; Date = '2027-10-02'; Place = 1; Count = 8 }
+        @{ Calendar = 'hebrew'; When = '1 Elul 5787 - 30 Nisan 5788 @ 1'; Date = '2027-10-02'; Place = 1; Count = 8 }
+        @{ Calendar = 'hebrew'; When = '* * * שבת @ 20 אב - 10 תשרי'; Date = '2027-08-28'; Place = 0; Count = 7 }
+        @{ Calendar = 'hebrew'; When = '* * * שבת @ 20 אב - 10 תשרי'; Date = '2027-10-09'; Place = 6; Count = 7 }
+        @{ Calendar = 'hebrew'; When = '* * * שישי @ 25 כסלו +8'; Date = '2026-12-11'; Place = 0; Count = 1 }
+        @{ Calendar = 'hebrew'; When = '* * * שישי +2 @ 1 Elul - 10 Tishrei @ * Tishrei'; Date = '2027-10-09'; Place = 2; Count = 3 }
+        @{ Calendar = 'gregorian'; When = '1 Jan 2026 - 31 Dec 2028 @ 1 @ * * * Mon'; Date = '2027-02-01'; Place = 1; Count = 5 }
     ) {
         $match = Get-Match $Calendar $When $Date
         $match.Place | Should -Be $Place
@@ -164,6 +188,10 @@ Describe 'Get-WhenMatch' {
         @{ Calendar = 'hebrew'; When = '1 Elul 5787 - 1 Tishrei 5788'; Date = '2026-09-12' }
         @{ Calendar = 'hebrew'; When = '1 Elul - 1 Tishrei 5788'; Date = '2026-09-12' }
         @{ Calendar = 'hebrew'; When = '* * 5786 Shabbat'; Date = '2026-12-26' }
+        @{ Calendar = 'hebrew'; When = '1 @ 1 Elul 5787 - 30 Nisan 5788'; Date = '2026-08-14' }
+        @{ Calendar = 'hebrew'; When = '1 @ 1 Elul 5787 - 30 Nisan 5788'; Date = '2027-09-04' }
+        @{ Calendar = 'hebrew'; When = '* * * שבת @ 20 אב - 10 תשרי'; Date = '2027-10-16' }
+        @{ Calendar = 'hebrew'; When = '10 Tishrei @ * Elul'; Date = '2026-09-21' }
         @{ Calendar = 'hebrew'; When = '*'; Date = '1500-01-01' }            # before the calendar's years
         @{ Calendar = 'gregorian'; When = '20 Dec - 5 Jan'; Date = '2027-01-06' }
         @{ Calendar = 'gregorian'; When = '20 Dec 2027 - 5 Jan 2028'; Date = '2027-01-03' }

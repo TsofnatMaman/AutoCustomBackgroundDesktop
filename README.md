@@ -83,7 +83,7 @@ Every rule has all of these fields, with `null` where one is not needed (a missi
 | `includeSubfolders` | `true` or `false` (never `null`): whether the pictures of the subfolders of `dir` are used too. |
 | `rotation` | `fromStart`: the rule's first date in the year shows the first picture, and each of its dates the next one. `global` or `null`: as everywhere else, by the day since 2000-01-01. |
 
-`when` is an expression in the manner of cron, in English or Hebrew, in one of three forms:
+`when` is an expression in the manner of cron, in English or Hebrew. It is made of one of three forms:
 
 ```
 DATE
@@ -94,6 +94,12 @@ DATE +N
 1. **`DATE`:** all the days that match the date.
 2. **`DATE - DATE`:** a period, from the start date to the next end date, both included.
 3. **`DATE +N`:** `N` days in a row, starting on the date (up to 366).
+
+Any number of them can be joined with `@`, and then a date has to match **all** of them, in any order:
+
+```
+... @ ... @ ...
+```
 
 `DATE` is always written in the same order, with spaces between its parts:
 
@@ -136,8 +142,11 @@ Parts that are not needed can be left out from the end, which is the same as `*`
 | `25 Kislev +8` | Chanukah, whether Kislev has 29 or 30 days |
 | `25 Kislev 5787 +8` | Chanukah of 5787 only |
 | `* * * Friday +2` | Every Friday and Shabbat |
+| `* * * Shabbat @ 20 Av - 10 Tishrei` | Every Shabbat of the period |
+| `1 @ 1 Elul 5787 - 30 Nisan 5788` | The 1st of every month, from Elul 5787 to Nisan 5788 |
+| `* * * Shabbat @ 1,30 @ 1 Cheshvan - 30 Nisan` | A Shabbat that is also Rosh Chodesh, from Cheshvan to Nisan |
 
-A period longer than a year needs a year at both ends. If the month does not have the end day that year (such as 30 Cheshvan in a short one), the period ends on the last day of the month.
+A period ends on the first day that matches its end date, so write a day there: `1 Av - 29 Elul`, not `* Av - * Elul`. A period longer than a year needs a year at both ends. If the month does not have the end day that year (such as 30 Cheshvan in a short one), the period ends on the last day of the month.
 
 `schedule.enabled` set to `false` turns off every rule. When rules overlap, the most specific wins: the one with the fewest dates a year (if equal, one with a year, then the first one listed). For example, Shabbat (about 50) gives way to Rosh Chodesh (about 20), both to Chanukah (8), and all of them to Yom Kippur (1). Elul (29) also wins over Shabbat, unless you add a rule for `* Elul * Shabbat`. With no rule for today, or when the rule's folder is missing or has no pictures, `github.imageDir` is used. A rule that is invalid is skipped, and the log says why. The day changes at midnight, not at sunset.
 
