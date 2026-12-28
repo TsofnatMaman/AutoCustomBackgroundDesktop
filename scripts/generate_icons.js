@@ -1,5 +1,5 @@
-// Draws Src/icons/install.ico and Src/icons/uninstall.ico, and for the site docs/logo.svg, which
-// has no arrow.
+// Draws Src/icons/install.ico and Src/icons/uninstall.ico, and for the site docs/logo.svg and
+// docs/favicon.svg, which have no arrow.
 // Usage: node scripts/generate_icons.js   (needs Playwright with Chromium)
 //
 // The icons of the project's versions are one family: a monitor, slanted gradient strokes
@@ -131,4 +131,6 @@ function ico(images) {
   }
   await browser.close();
   fs.writeFileSync(path.join(root, "docs", "logo.svg"), largeIcon(SITE) + "\n");
+  // The browser tab shows the logo on a transparent background.
+  fs.writeFileSync(path.join(root, "docs", "favicon.svg"), largeIcon({ frame: SITE.frame }) + "\n");
 })();
