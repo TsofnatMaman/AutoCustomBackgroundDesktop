@@ -76,8 +76,8 @@ function Request-Key([byte[]]$Encrypted) {
 
 function Get-RemoteImage([string]$Url) {
     # Returns the image's bytes, or $null. A URL ending in ".enc" is an encrypted image,
-    # made with docs/index.html: the stored key opens it, and if it does not, the user is
-    # asked for the key. Any other URL is a plain image.
+    # made with the website's encryption page: the stored key opens it, and if it does not,
+    # the user is asked for the key. Any other URL is a plain image.
     $image = Get-Download $Url
     if ($null -ne $image -and $Url.EndsWith('.enc', [StringComparison]::OrdinalIgnoreCase)) {
         $encrypted = $image

@@ -309,7 +309,7 @@ function Start-Wizard {
 }
 
 function Write-Scene($Screen, $Graphics) {
-    # A small screen with the sunrise scene of the guide page's wallpaper mock-up.
+    # A small screen with a sunrise scene as its wallpaper.
     $Graphics.SmoothingMode = 'AntiAlias'
     Clear-Corners $Screen $Graphics
     $w = $Screen.Width; $h = $Screen.Height

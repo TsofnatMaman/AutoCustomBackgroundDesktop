@@ -1,4 +1,4 @@
-# The "WPE1" format that docs/index.html encrypts images with:
+# The "WPE1" format that the website's encryption page encrypts images with:
 #
 #   "WPE1" | salt (16 bytes) | IV (16 bytes) | AES-256-CBC ciphertext | HMAC-SHA256 tag (32 bytes)
 #

@@ -6,9 +6,8 @@
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 
-# The look follows the guide page (docs/index.html): its palette, the navy "hero"
-# gradient with soft glows, the sunrise accent line, rounded cards, orange buttons and a
-# numbered timeline of steps.
+# The look: a navy header gradient with soft glows, the sunrise accent line, rounded cards,
+# orange buttons and a numbered timeline of steps.
 $Palette = @{
     Navy = '#08193f'; Blue = '#1463e6'; Purple = '#7b3fe4'; Pink = '#ff4f8b'; Orange = '#ff6a13'; Sun = '#ffb81c'
     Green = '#12783b'; Red = '#b42318'; Gray = '#55627f'; Text = '#0e1a3b'; White = '#ffffff'
@@ -64,7 +63,7 @@ function New-SunriseBrush([Drawing.RectangleF]$Area) {
 }
 
 function Add-Glow($Graphics, [single]$CenterX, [single]$CenterY, [single]$Width, [single]$Height, [string]$Color, [int]$Alpha) {
-    # A soft round light, like the radial gradients of the guide page.
+    # A soft round light.
     $path = [Drawing.Drawing2D.GraphicsPath]::new()
     $path.AddEllipse($CenterX - $Width / 2, $CenterY - $Height / 2, $Width, $Height)
     $brush = [Drawing.Drawing2D.PathGradientBrush]::new($path)
@@ -97,7 +96,7 @@ function Write-Header($Panel, $Graphics) {
     Add-Glow $Graphics $area.Width $area.Height ($area.Width * .6) ($area.Height * 2.4) Orange 120
     Add-Glow $Graphics 0 0 ($area.Width * .6) ($area.Height * 2.4) Blue 150
 
-    # The faint grid of the guide page's hero.
+    # The header's faint grid.
     $grid = [Drawing.Pen]::new((Get-Color White 14))
     for ($x = 23; $x -lt $area.Width; $x += 46) { $Graphics.DrawLine($grid, $x, 0, $x, $area.Height) }
     for ($y = 23; $y -lt $area.Height; $y += 46) { $Graphics.DrawLine($grid, 0, $y, $area.Width, $y) }
@@ -279,7 +278,7 @@ function New-Label([string]$Text, [float]$Size = 10, [string]$Color = 'Text', [s
 }
 
 function New-Card([object[]]$Controls, [ValidateSet('Card', 'Error', 'Info')][string]$Style = 'Card') {
-    # A rounded box around controls, like the guide page's cards and callouts.
+    # A rounded box around controls.
     $fill = @{ Card = 'White'; Error = '#fdeeec'; Info = '#eaf1fd' }[$Style]
     $card = New-Object Windows.Forms.FlowLayoutPanel -Property @{
         FlowDirection = 'TopDown'; WrapContents = $false; AutoSize = $true; AutoSizeMode = 'GrowAndShrink'
@@ -446,7 +445,7 @@ function New-SetupWindow([string]$Title) {
     $heading.BackColor = [Drawing.Color]::Transparent
     $heading.MinimumSize = [Drawing.Size]::Empty
     $heading.Location = [Drawing.Point]::new(24, 14)
-    # The current step, in a "pill" like the guide page's.
+    # The current step, in a "pill".
     $subheading = New-Label '' 9.5 White -Bold
     $subheading.BackColor = Get-Color White 34
     $subheading.Padding = [Windows.Forms.Padding]::new(10, 3, 10, 3)
