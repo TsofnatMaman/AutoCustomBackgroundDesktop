@@ -325,7 +325,7 @@ function Get-ScheduleFolder($Config, [datetime]$Date) {
         $when = ConvertTo-When $rule.when $rule.calendar
         $match = Get-WhenMatch $when $rule.calendar $Date
         if ($match) {
-            [pscustomobject]@{ Rule = $rule; Number = $number; Place = $match.Place; Count = $match.Count; EveryYear = -not $when.Start.Years }
+            [pscustomobject]@{ Rule = $rule; Number = $number; Place = $match.Place; Count = $match.Count; EveryYear = -not ($when.Start.Years -or $when.End.Years) }
         }
     }
     $result.Notes = @($notes)

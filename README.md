@@ -131,6 +131,7 @@ Parts that are not needed can be left out from the end, which is the same as `*`
 | `1-3,10-12 Nisan-Sivan,Elul 5787-5789` | The 1st to the 3rd and the 10th to the 12th of each of Nisan, Iyar, Sivan and Elul, in the years 5787 to 5789 |
 | `20 Av - 10 Tishrei` | From 20 Av to Yom Kippur, every year |
 | `20 Av 5787 - 10 Tishrei 5788` | The same period, once |
+| `20 Av - 10 Tishrei 5788` or `20 Av 5787 - 10 Tishrei` | The same as the line above: a year at one end is enough |
 | `1 - 10` | The 1st to the 10th of every month |
 | `25 Kislev +8` | Chanukah, whether Kislev has 29 or 30 days |
 | `25 Kislev 5787 +8` | Chanukah of 5787 only |

@@ -292,6 +292,16 @@ Describe 'Get-ScheduleFolder' {
         (Get-ScheduleFolder (New-Config $once, $always) ([datetime]'2026-12-26')).Dir | Should -Be 'once'
     }
 
+    It 'prefers <Once> to the same period for every year' -TestCases @(
+        @{ Once = '20 Av 5787 - 10 Tishrei 5788' }
+        @{ Once = '20 Av 5787 - 10 Tishrei' }
+        @{ Once = '20 Av - 10 Tishrei 5788' }
+    ) {
+        $config = New-Config (New-Rule hebrew '20 Av - 10 Tishrei' 'always'), (New-Rule hebrew $Once 'once')
+        foreach ($date in '2027-08-23', '2027-10-11') { (Get-ScheduleFolder $config ([datetime]$date)).Dir | Should -Be 'once' }   # both ends
+        foreach ($date in '2026-08-10', '2026-09-21', '2028-08-20') { (Get-ScheduleFolder $config ([datetime]$date)).Dir | Should -Be 'always' }
+    }
+
     It 'shows the next picture on each date of the rule with fromStart' {
         $names = 1..7 | ForEach-Object { "$_.jpg" }
         $rule = New-Rule hebrew '* * * שבת' -Rotation 'fromStart'
