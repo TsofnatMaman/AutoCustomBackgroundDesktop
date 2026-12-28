@@ -9,7 +9,7 @@ $root = Split-Path $PSScriptRoot
 $build = Join-Path ([IO.Path]::GetTempPath()) "wallpaper_countdown_build_$([guid]::NewGuid())"
 New-Item -ItemType Directory -Force -Path $build, $OutDir | Out-Null
 # An earlier build must not pass for this one.
-Remove-Item "$OutDir/install.exe", "$OutDir/uninstall.exe" -Force -ErrorAction Ignore
+Get-Item "$OutDir/install.exe", "$OutDir/uninstall.exe" -ErrorAction Ignore | Remove-Item -Force
 
 $loader = '. "$PSScriptRoot\SetupWindow.ps1"'
 $windowCode = Get-Content "$root/Src/SetupWindow.ps1" -Raw -Encoding UTF8
