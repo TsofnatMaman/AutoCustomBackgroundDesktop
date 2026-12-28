@@ -42,6 +42,7 @@ Describe 'ConvertTo-When' {
         @{ Text = '* * שבת תשפ״ז'; Calendar = 'hebrew'; Weekdays = 6; Years = 5787 }
         @{ Text = '* * * 5787-5789,5795'; Calendar = 'hebrew'; Years = 5787, 5788, 5789, 5795 }
         @{ Text = '* * * *'; Calendar = 'gregorian' }
+        @{ Text = '1-3,10-12,30 ניסן-סיוון,אלול א-ג,ה-ו,ש 5787-5789,5795'; Calendar = 'hebrew'; Days = 1, 2, 3, 10, 11, 12, 30; Months = 8, 9, 10, 13; Weekdays = 0, 1, 2, 4, 5, 6; Years = 5787, 5788, 5789, 5795 }
         @{ Text = '20 Av - 10 Tishrei'; Calendar = 'hebrew'; From = 1220; To = 110 }
         @{ Text = 'כ אב - י תשרי תשפ״ו'; Calendar = 'hebrew'; From = 1220; To = 110; Years = 5786 }
         @{ Text = '25 כסלו +8'; Calendar = 'hebrew'; From = 325; Count = 8 }

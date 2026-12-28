@@ -2,9 +2,12 @@
 # Hebrew or Gregorian dates to a folder. A rule's dates are its "when", an expression in
 # the manner of cron:
 #
-#   day month weekday [year]     "1,30 * *", "* אלול שבת", "10 Tishrei * 5787"
-#   day month - day month [year] "20 Av - 10 Tishrei"   (a period, both ends included)
-#   day month +days [year]       "25 Kislev +8"         (that many days from the date)
+#   DD MM WD [YYYY]        "1,30 * *", "* אלול שבת", "1-3,10-12 Nisan-Sivan,Elul * 5787-5789"
+#   DD MM - DD MM [YYYY]   "20 Av - 10 Tishrei"   (a period, both ends included)
+#   DD MM +N [YYYY]        "25 Kislev +8"         (N days from the date)
+#
+# In the first form, and in the year, a part is "*", a value, a range X-Y, or a list of
+# values and ranges with commas. Months and weekdays are names.
 #
 # The most specific rule that holds today wins, the one with the fewest days a year; with
 # none, the caller uses github.imageDir.

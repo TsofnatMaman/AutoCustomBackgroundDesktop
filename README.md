@@ -83,24 +83,49 @@ Every rule has all of these fields, with `null` where one is not needed (a missi
 | `includeSubfolders` | `true` or `false` (never `null`): whether the pictures of the subfolders of `dir` are used too. |
 | `rotation` | `fromStart`: the rule's first date in the year shows the first picture, and each of its dates the next one. `global` or `null`: as everywhere else, by the day since 2000-01-01. |
 
-`when` is an expression in the manner of cron, with spaces between its parts, in English or Hebrew. It has three forms:
+`when` is an expression in the manner of cron, in English or Hebrew, in one of three forms:
 
-| Form | Example | Dates |
+```
+DD-DD,DD-DD,DD   MM-MM,MM-MM,MM   WD-WD,WD-WD,WD   YYYY-YYYY,YYYY
+DD MM - DD MM                                      YYYY-YYYY,YYYY
+DD MM +N                                           YYYY-YYYY,YYYY
+```
+
+1. **Days by a pattern:** days of the month, months, weekdays. All the parts must match.
+2. **A period:** from one date to another, both included. It may go through the new year.
+3. **A number of days:** `N` days in a row, starting on the date.
+
+| Part | What it is | Values |
 |---|---|---|
-| `day month weekday` | `* * Shabbat` or `* * שבת` | Every Shabbat |
-| | `1,30 * *` | Every Rosh Chodesh (the 1st, and the 30th when there is one) |
-| | `10 Tishrei *` | Yom Kippur |
-| | `* Elul Shabbat` | Every Shabbat of Elul |
-| | `* * Sunday-Thursday` | Sunday to Thursday |
-| | `1-10 Nisan-Sivan * 5787-5789` | A range in each part: the 1st to the 10th of each of Nisan, Iyar and Sivan, in the years 5787 to 5789 |
-| | `13 * Friday` | Friday the 13th (with `"calendar": "gregorian"`) |
-| `day month - day month` | `20 Av - 10 Tishrei` | A period, both ends included. It may go through the new year. |
-| `day month +days` | `25 Kislev +8` | That many days from the date: Chanukah, whether Kislev has 29 or 30 days |
+| `DD` | Day of the month | `1` to `31`, or Hebrew letters: `א`, `טו`, `ל` |
+| `MM` | Month, always a name | `Tishrei` / `תשרי`, `Dec`. A name of two words has `_` for the space: `Adar_I`. `Adar` is Adar II in a leap year |
+| `WD` | Weekday | `Sunday` to `Shabbat`, `ראשון` to `שבת`, `א` to `ש` |
+| `YYYY` | Year, optional | `5787`, `תשפ״ז`, `2027`. Without it the rule repeats every year. A period belongs to the year it starts in |
+| `N` | Number of days | `1` to `366` |
 
-- In the first form each part is `*` (all), a value, a range with `-`, or a list with commas, and all the parts must match. A range of days applies to each month separately: `1-10 Av-Elul *` is 1 to 10 Av and 1 to 10 Elul. For the whole period from 1 Av to 10 Elul write `1 Av - 10 Elul`.
-- Any form may end with a year, a range or a list of them: `10 Tishrei * 5787`, `25 Kislev +8 5787-5789`. Without it the rule repeats every year. A period belongs to the year it starts in.
-- Days and Hebrew years are numbers or Hebrew letters (`15` or `טו`, `5787` or `תשפ״ז`). Months and weekdays are names (weekdays also as `א` to `ש`).
-- A name of two words has `_` for the space: `Adar_I`, `אדר_א`. `Adar` is Adar II in a leap year.
+The parts are separated by spaces. In the first form, and for the year in all of them, each part is one of these:
+
+| Written | Meaning | Example for `DD` |
+|---|---|---|
+| `*` | All | `*` |
+| `X` | One value | `15` |
+| `X-Y` | A range | `1-10` |
+| `X,Y-Z,...` | A list of values and ranges | `1-3,10-12,30` |
+
+Examples:
+
+| `when` | Dates |
+|---|---|
+| `* * Shabbat` or `* * שבת` | Every Shabbat |
+| `1,30 * *` | Every Rosh Chodesh (the 1st, and the 30th when there is one) |
+| `10 Tishrei *` | Yom Kippur |
+| `* Elul Shabbat` | Every Shabbat of Elul |
+| `* * Sunday-Thursday` | Sunday to Thursday |
+| `13 * Friday` | Friday the 13th (with `"calendar": "gregorian"`) |
+| `1-3,10-12 Nisan-Sivan,Elul * 5787-5789` | The 1st to the 3rd and the 10th to the 12th of each of Nisan, Iyar, Sivan and Elul, in the years 5787 to 5789 |
+| `1-10 Av-Elul *` | 1 to 10 Av, and also 1 to 10 Elul |
+| `1 Av - 10 Elul` | Every day from 1 Av to 10 Elul |
+| `25 Kislev +8` | Chanukah, whether Kislev has 29 or 30 days |
 
 `schedule.enabled` set to `false` turns off every rule. When rules overlap, the most specific wins: the one with the fewest dates a year (if equal, one with a year, then the first one listed). For example, Shabbat (about 50) gives way to Rosh Chodesh (about 20), both to Chanukah (8), and all of them to Yom Kippur (1). Elul (29) also wins over Shabbat, unless you add a rule for `* Elul Shabbat`. With no rule for today, or when the rule's folder is missing or has no pictures, `github.imageDir` is used. A rule that is invalid is skipped, and the log says why. The day changes at midnight, not at sunset.
 
