@@ -36,6 +36,8 @@ Describe 'uninstall.ps1' {
     AfterEach {
         $env:APPDATA = $originalEnvironment.APPDATA
         $env:TEMP = $originalEnvironment.TEMP
+        # The one that uninstall.ps1 loaded from the app.
+        Get-Module Wallpaper | Where-Object Path -Like "$root*" | Remove-Module
     }
 
     It 'removes the app, its task and its pictures' {

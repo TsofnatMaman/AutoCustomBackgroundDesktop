@@ -11,8 +11,8 @@ BeforeAll {
     try { $bitmap.Save($picture, [Drawing.Imaging.ImageFormat]::Png) } finally { $bitmap.Dispose() }
 }
 
-Describe 'Set-DesktopWallpaper' -Skip:(-not $onRunner) {
-    It 'shows the picture, and removes it' {
+Describe 'Set-DesktopWallpaper' {
+    It 'shows the picture, and removes it' -Skip:(-not $onRunner) {
         Set-DesktopWallpaper $picture
         (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper | Should -Be $picture
         Set-DesktopWallpaper ''
@@ -20,7 +20,8 @@ Describe 'Set-DesktopWallpaper' -Skip:(-not $onRunner) {
     }
 
     It 'fails when Windows rejects it' {
-        { Set-DesktopWallpaper (Join-Path $TestDrive 'missing.png') } | Should -Throw '*rejected the desktop wallpaper*'
+        Mock Send-DesktopWallpaper { $false } -ModuleName Wallpaper
+        { Set-DesktopWallpaper $picture } | Should -Throw '*rejected the desktop wallpaper*'
     }
 }
 

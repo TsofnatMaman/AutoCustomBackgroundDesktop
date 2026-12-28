@@ -61,13 +61,14 @@ function Get-ScheduleFolder($Config, [datetime]$Date) {
     # The most specific rule wins: the fewest dates a year, then one for certain years only,
     # then the first one listed.
     $best = $matching | Sort-Object Count, EveryYear, Number | Select-Object -First 1
-    return [pscustomobject]@{
-        Dir        = $best.Rule.Dir
-        Subfolders = [bool]$best.Rule.Subfolders
-        Place      = if ($best.Rule.FromStart) { $best.Place }
-        RuleName   = if ($best.Rule.Name) { $best.Rule.Name } elseif ($best) { "rule $($best.Number)" }
-        Notes      = $notes.ToArray()
+    $plan = [pscustomobject]@{ Dir = $null; Subfolders = $false; Place = $null; RuleName = $null; Notes = $notes.ToArray() }
+    if ($best) {
+        $plan.Dir = $best.Rule.Dir
+        $plan.Subfolders = $best.Rule.Subfolders
+        $plan.RuleName = if ($best.Rule.Name) { $best.Rule.Name } else { "rule $($best.Number)" }
+        if ($best.Rule.FromStart) { $plan.Place = $best.Place }
     }
+    return $plan
 }
 
 Export-ModuleMember -Function ConvertTo-Rule, Get-ScheduleFolder

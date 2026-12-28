@@ -6,11 +6,16 @@ public static class WallpaperNative {
 }
 '@
 
-function Set-DesktopWallpaper([string]$Path) {
-    # An empty path removes the wallpaper.
+function Send-DesktopWallpaper([string]$Path) {
+    # Returns whether Windows took it.
     $SPI_SETDESKWALLPAPER = 0x14
     $SAVE_AND_NOTIFY = 0x3
-    if (-not [WallpaperNative]::SystemParametersInfo($SPI_SETDESKWALLPAPER, 0, $Path, $SAVE_AND_NOTIFY)) {
+    return [WallpaperNative]::SystemParametersInfo($SPI_SETDESKWALLPAPER, 0, $Path, $SAVE_AND_NOTIFY)
+}
+
+function Set-DesktopWallpaper([string]$Path) {
+    # An empty path removes the wallpaper.
+    if (-not (Send-DesktopWallpaper $Path)) {
         throw "Windows rejected the desktop wallpaper (error $([Runtime.InteropServices.Marshal]::GetLastWin32Error()))."
     }
 }

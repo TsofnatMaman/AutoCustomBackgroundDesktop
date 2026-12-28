@@ -164,6 +164,7 @@ Describe 'install.ps1' {
 
             $steps = 'הבא', 'הקודם', 'הבא', {
                 param($form)
+                if (-not (Find-Control $form 'הקודם')) { return }   # the page is not ready yet
                 $box = Find-TextBox $form
                 $box.Text | Should -Be '04:15'
                 $box.Text = '99'
@@ -210,7 +211,7 @@ Describe 'install.ps1' {
             Set-Repository $files
 
             $steps = 'הבא', 'הבא', 'הקודם', 'הבא',
-                { param($form) (Find-TextBox $form).Text = 'wrong'; $true }, 'התקנה',
+                { param($form) if (Find-Control $form 'הקודם') { (Find-TextBox $form).Text = 'wrong'; $true } }, 'התקנה',
                 { param($form) [bool](Find-Control $form 'הקוד שגוי, נסו שוב.') },
                 { param($form) (Find-TextBox $form).Text = $key; $true }, 'התקנה', 'סיום'
             Invoke-WithWindow { Invoke-Install } $steps | Should -Be 0
