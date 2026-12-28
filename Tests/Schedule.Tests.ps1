@@ -21,70 +21,83 @@
 }
 
 Describe 'ConvertTo-When' {
-    It 'reads the fields of <Text> (<Calendar>)' -TestCases @(
-        @{ Text = '* * *'; Calendar = 'hebrew' }
-        @{ Text = '1,30 * *'; Calendar = 'hebrew'; Days = 1, 30 }
-        @{ Text = 'א,ל * *'; Calendar = 'hebrew'; Days = 1, 30 }
-        @{ Text = '* * שבת'; Calendar = 'hebrew'; Weekdays = 6 }
-        @{ Text = '  *  *  Shabbat '; Calendar = 'gregorian'; Weekdays = 6 }
-        @{ Text = '* * א'; Calendar = 'hebrew'; Weekdays = 0 }
-        @{ Text = 'ט״ו שבט *'; Calendar = 'hebrew'; Days = 15; Months = 5 }
-        @{ Text = "כ-כה כסלו,טבת א'-ג'"; Calendar = 'hebrew'; Days = 20..25; Months = 3, 4; Weekdays = 0..2 }
-        @{ Text = "14 אדר_א' *"; Calendar = 'hebrew'; Days = 14; Months = 6 }
-        @{ Text = '14 Adar_I *'; Calendar = 'hebrew'; Days = 14; Months = 6 }
-        @{ Text = '14 Adar *'; Calendar = 'hebrew'; Days = 14; Months = 7 }
-        @{ Text = '1-3,5 Elul-Tishrei fri-sun'; Calendar = 'hebrew'; Days = 1, 2, 3, 5; Months = 1, 13; Weekdays = 0, 5, 6 }
-        @{ Text = ('* * ' + [char]0x2018 + 'sun' + [char]0x2019 + [char]0x5BE + 'mon'); Calendar = 'hebrew'; Weekdays = 0, 1 }
-        @{ Text = '13 * Friday'; Calendar = 'gregorian'; Days = 13; Weekdays = 5 }
-        @{ Text = '31 Jan-Apr *'; Calendar = 'gregorian'; Days = 31; Months = 1..4 }
-        @{ Text = '29 feb *'; Calendar = 'gregorian'; Days = 29; Months = 2 }
-        @{ Text = '* * שבת 5787'; Calendar = 'hebrew'; Weekdays = 6; Years = 5787 }
-        @{ Text = '* * שבת תשפ״ז'; Calendar = 'hebrew'; Weekdays = 6; Years = 5787 }
-        @{ Text = '* * * 5787-5789,5795'; Calendar = 'hebrew'; Years = 5787, 5788, 5789, 5795 }
+    It 'reads the date <Text> (<Calendar>)' -TestCases @(
+        @{ Text = '*'; Calendar = 'hebrew' }
         @{ Text = '* * * *'; Calendar = 'gregorian' }
-        @{ Text = '1-3,10-12,30 ניסן-סיוון,אלול א-ג,ה-ו,ש 5787-5789,5795'; Calendar = 'hebrew'; Days = 1, 2, 3, 10, 11, 12, 30; Months = 8, 9, 10, 13; Weekdays = 0, 1, 2, 4, 5, 6; Years = 5787, 5788, 5789, 5795 }
-        @{ Text = '20 Av - 10 Tishrei'; Calendar = 'hebrew'; From = 1220; To = 110 }
-        @{ Text = 'כ אב - י תשרי תשפ״ו'; Calendar = 'hebrew'; From = 1220; To = 110; Years = 5786 }
-        @{ Text = '25 כסלו +8'; Calendar = 'hebrew'; From = 325; Count = 8 }
-        @{ Text = '4 Dec +2 2026'; Calendar = 'gregorian'; From = 1204; Count = 2; Years = 2026 }
+        @{ Text = '1,30'; Calendar = 'hebrew'; Days = 1, 30 }
+        @{ Text = 'א,ל'; Calendar = 'hebrew'; Days = 1, 30 }
+        @{ Text = '10 Tishrei'; Calendar = 'hebrew'; Days = 10; Months = 1 }
+        @{ Text = 'ט״ו שבט'; Calendar = 'hebrew'; Days = 15; Months = 5 }
+        @{ Text = "14 אדר_א'"; Calendar = 'hebrew'; Days = 14; Months = 6 }
+        @{ Text = '14 Adar_I'; Calendar = 'hebrew'; Days = 14; Months = 6 }
+        @{ Text = '14 Adar'; Calendar = 'hebrew'; Days = 14; Months = 7 }
+        @{ Text = 'א-י,טו,טז,יז,כט'; Calendar = 'hebrew'; Days = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 29 }
+        @{ Text = '* * תש״צ,ת״ת'; Calendar = 'hebrew'; Years = 5790, 5800 }
+        @{ Text = '31 Jan-Apr'; Calendar = 'gregorian'; Days = 31; Months = 1..4 }
+        @{ Text = '29 feb'; Calendar = 'gregorian'; Days = 29; Months = 2 }
+        @{ Text = '10 Tishrei 5787'; Calendar = 'hebrew'; Days = 10; Months = 1; Years = 5787 }
+        @{ Text = 'י תשרי תשפ״ז'; Calendar = 'hebrew'; Days = 10; Months = 1; Years = 5787 }
+        @{ Text = '* * 5787-5789,5795'; Calendar = 'hebrew'; Years = 5787, 5788, 5789, 5795 }
+        @{ Text = '* * * שבת'; Calendar = 'hebrew'; Weekdays = 6 }
+        @{ Text = '* * * א'; Calendar = 'hebrew'; Weekdays = 0 }
+        @{ Text = '  *  *  2027 Shabbat '; Calendar = 'gregorian'; Years = 2027; Weekdays = 6 }
+        @{ Text = '1-3,5 Elul-Tishrei * fri-sun'; Calendar = 'hebrew'; Days = 1, 2, 3, 5; Months = 1, 13; Weekdays = 0, 5, 6 }
+        @{ Text = ('* * * ' + [char]0x2018 + 'sun' + [char]0x2019 + [char]0x5BE + 'mon'); Calendar = 'hebrew'; Weekdays = 0, 1 }
+        @{ Text = '1-3,10-12,30 ניסן-סיוון,אלול 5787-5789,5795 א-ג,ה-ו,ש'; Calendar = 'hebrew'; Days = 1, 2, 3, 10, 11, 12, 30; Months = 8, 9, 10, 13; Weekdays = 0, 1, 2, 4, 5, 6; Years = 5787, 5788, 5789, 5795 }
     ) {
         $expected = $_
-        $when = ConvertTo-When $Text $Calendar
-        $when | Should -Not -BeNullOrEmpty
-        foreach ($field in 'Days', 'Months', 'Weekdays', 'Years', 'From', 'To', 'Count') {
-            $when.$field | Should -Be $expected[$field] -Because $field
+        foreach ($form in $Text, "$Text +5", "$Text - $Text") {
+            $when = ConvertTo-When $form $Calendar
+            foreach ($field in 'Days', 'Months', 'Years', 'Weekdays') {
+                $when.Start.$field | Should -Be $expected[$field] -Because "$field of $form"
+                if ($when.End) { $when.End.$field | Should -Be $expected[$field] -Because "$field of the end of $form" }
+            }
+            $when.Length | Should -Be $(if ($form -like '*+5') { 5 } else { 1 })
+            [bool]$when.End | Should -Be ($form -like '* - *')
         }
     }
 
     It 'rejects <Text> (<Calendar>)' -TestCases @(
         @{ Text = ''; Calendar = 'hebrew' }
         @{ Text = 'every Shabbat'; Calendar = 'hebrew' }
-        @{ Text = '10 Tishrei'; Calendar = 'hebrew' }
-        @{ Text = '0 * *'; Calendar = 'hebrew' }
-        @{ Text = '31 * *'; Calendar = 'hebrew' }
-        @{ Text = '5-3 * *'; Calendar = 'hebrew' }
-        @{ Text = '1-2-3 * *'; Calendar = 'hebrew' }
-        @{ Text = '1, * *'; Calendar = 'hebrew' }
-        @{ Text = '1,x * *'; Calendar = 'hebrew' }
-        @{ Text = '-1 * *'; Calendar = 'hebrew' }
-        @{ Text = '30 Elul *'; Calendar = 'hebrew' }
-        @{ Text = '31 Apr *'; Calendar = 'gregorian' }
-        @{ Text = '1 Dec *'; Calendar = 'hebrew' }
-        @{ Text = '1 Tishrei *'; Calendar = 'gregorian' }
-        @{ Text = 'טו Dec *'; Calendar = 'gregorian' }
-        @{ Text = '1 1 *'; Calendar = 'gregorian' }
-        @{ Text = '* * 7'; Calendar = 'hebrew' }
-        @{ Text = '* * * soon'; Calendar = 'hebrew' }
-        @{ Text = '* * * 5789-5787'; Calendar = 'hebrew' }
-        @{ Text = '* * * 5787 *'; Calendar = 'hebrew' }
+        @{ Text = '0'; Calendar = 'hebrew' }
+        @{ Text = '31'; Calendar = 'hebrew' }
+        @{ Text = '5-3'; Calendar = 'hebrew' }
+        @{ Text = '1-2-3'; Calendar = 'hebrew' }
+        @{ Text = '1,'; Calendar = 'hebrew' }
+        @{ Text = '1,x'; Calendar = 'hebrew' }
+        @{ Text = '-1'; Calendar = 'hebrew' }
+        @{ Text = '30 Elul'; Calendar = 'hebrew' }
+        @{ Text = '31 Apr'; Calendar = 'gregorian' }
+        @{ Text = '1 Dec'; Calendar = 'hebrew' }
+        @{ Text = '1 Tishrei'; Calendar = 'gregorian' }
+        @{ Text = 'טו Dec'; Calendar = 'gregorian' }
+        @{ Text = '1 1'; Calendar = 'gregorian' }
+        @{ Text = '* * שבת'; Calendar = 'hebrew' }
+        @{ Text = '* * ש'; Calendar = 'hebrew' }
+        @{ Text = '* * א'; Calendar = 'hebrew' }
+        @{ Text = '* * ראשון'; Calendar = 'hebrew' }
+        @{ Text = '* * שני'; Calendar = 'hebrew' }
+        @{ Text = '* * שלישי'; Calendar = 'hebrew' }
+        @{ Text = '* * רביעי'; Calendar = 'hebrew' }
+        @{ Text = '* * חמישי'; Calendar = 'hebrew' }
+        @{ Text = '* * שישי'; Calendar = 'hebrew' }
+        @{ Text = '* * ששי'; Calendar = 'hebrew' }
+        @{ Text = 'אי'; Calendar = 'hebrew' }
+        @{ Text = '* * 2027'; Calendar = 'hebrew' }
+        @{ Text = '* * 5789-5787'; Calendar = 'hebrew' }
+        @{ Text = '* * * 7'; Calendar = 'hebrew' }
+        @{ Text = '* * * * *'; Calendar = 'hebrew' }
         @{ Text = '20 Av -'; Calendar = 'hebrew' }
-        @{ Text = '20 Av - 10'; Calendar = 'hebrew' }
-        @{ Text = '20 Av - * Tishrei'; Calendar = 'hebrew' }
+        @{ Text = '- 20 Av'; Calendar = 'hebrew' }
         @{ Text = '20 Av - 30 Elul'; Calendar = 'hebrew' }
-        @{ Text = '* Kislev +8'; Calendar = 'hebrew' }
+        @{ Text = '20 Av - 1 Elul - 2 Elul'; Calendar = 'hebrew' }
+        @{ Text = '20 Av - 1 Elul +3'; Calendar = 'hebrew' }
+        @{ Text = '10 Tishrei 5788 - 20 Av 5787'; Calendar = 'hebrew' }
+        @{ Text = '+8'; Calendar = 'hebrew' }
         @{ Text = '25 Kislev +0'; Calendar = 'hebrew' }
         @{ Text = '25 Kislev +367'; Calendar = 'hebrew' }
-        @{ Text = '25 Kislev +8 5787 *'; Calendar = 'hebrew' }
+        @{ Text = '25 Kislev +8 5787'; Calendar = 'hebrew' }
     ) {
         ConvertTo-When $Text $Calendar | Should -BeNullOrEmpty
     }
@@ -95,31 +108,42 @@ Describe 'Get-WhenMatch' {
     # was on 2025-03-14 (5785, not a leap year), and on 2024-03-24 (5784) and 2027-03-23
     # (5787) in Adar II of leap years. Kislev has 30 days in 5787, and 29 in 5784 and 5790.
     It 'gives <Date> as number <Place> of <Count> in <When> (<Calendar>)' -TestCases @(
-        @{ Calendar = 'hebrew'; When = '1 Tishrei *'; Date = '2026-09-12'; Place = 0; Count = 1 }
-        @{ Calendar = 'hebrew'; When = '10 Tishrei *'; Date = '2026-09-21'; Place = 0; Count = 1 }
-        @{ Calendar = 'hebrew'; When = '14 Adar *'; Date = '2025-03-14'; Place = 0; Count = 1 }
-        @{ Calendar = 'hebrew'; When = '14-15 Adar *'; Date = '2027-03-24'; Place = 1; Count = 2 }
-        @{ Calendar = 'hebrew'; When = '14 Adar *'; Date = '2024-03-24'; Place = 0; Count = 1 }
-        @{ Calendar = 'hebrew'; When = '14 Adar_I *'; Date = '2027-02-21'; Place = 0; Count = 1 }
-        @{ Calendar = 'hebrew'; When = '* Elul *'; Date = '2026-08-14'; Place = 0; Count = 29 }
-        @{ Calendar = 'hebrew'; When = '* Elul *'; Date = '2026-09-11'; Place = 28; Count = 29 }
-        @{ Calendar = 'hebrew'; When = '* Elul *'; Date = '2026-09-11T23:59:00'; Place = 28; Count = 29 }
+        # One DATE
+        @{ Calendar = 'hebrew'; When = '1 Tishrei'; Date = '2026-09-12'; Place = 0; Count = 1 }
+        @{ Calendar = 'hebrew'; When = '10 Tishrei 5787'; Date = '2026-09-21'; Place = 0; Count = 1 }
+        @{ Calendar = 'hebrew'; When = '14 Adar'; Date = '2025-03-14'; Place = 0; Count = 1 }
+        @{ Calendar = 'hebrew'; When = '14-15 Adar'; Date = '2027-03-24'; Place = 1; Count = 2 }
+        @{ Calendar = 'hebrew'; When = '14 Adar'; Date = '2024-03-24'; Place = 0; Count = 1 }
+        @{ Calendar = 'hebrew'; When = '14 Adar_I'; Date = '2027-02-21'; Place = 0; Count = 1 }
+        @{ Calendar = 'hebrew'; When = '* Elul'; Date = '2026-08-14'; Place = 0; Count = 29 }
+        @{ Calendar = 'hebrew'; When = '* Elul'; Date = '2026-09-11T23:59:00'; Place = 28; Count = 29 }
+        @{ Calendar = 'hebrew'; When = '1-10 Av-Elul'; Date = '2026-08-14'; Place = 10; Count = 20 }
+        @{ Calendar = 'hebrew'; When = '1-10 ניסן-סיוון 5787-5789'; Date = '2027-04-08'; Place = 0; Count = 30 }
+        @{ Calendar = 'gregorian'; When = '29 Feb'; Date = '2028-02-29'; Place = 0; Count = 1 }
+        @{ Calendar = 'gregorian'; When = '13 * * Friday'; Date = '2026-03-13'; Place = 1; Count = 3 }
+        @{ Calendar = 'gregorian'; When = '*'; Date = '2026-12-31'; Place = 364; Count = 365 }
+        # DATE - DATE
+        @{ Calendar = 'hebrew'; When = '1 Av - 10 Elul'; Date = '2026-08-14'; Place = 30; Count = 40 }
         @{ Calendar = 'hebrew'; When = '1 Elul - 1 Tishrei'; Date = '2026-08-14'; Place = 0; Count = 30 }
         @{ Calendar = 'hebrew'; When = '1 Elul - 1 Tishrei'; Date = '2026-09-12'; Place = 29; Count = 30 }
-        @{ Calendar = 'hebrew'; When = '1 Elul - 1 Tishrei 5786'; Date = '2026-09-12'; Place = 29; Count = 30 }
-        @{ Calendar = 'hebrew'; When = '3 Tishrei - 9 Tishrei'; Date = '2026-09-15'; Place = 1; Count = 7 }
-        @{ Calendar = 'hebrew'; When = '1-10 Av-Elul *'; Date = '2026-08-14'; Place = 10; Count = 20 }
-        @{ Calendar = 'hebrew'; When = '1-10 ניסן-סיוון * 5787-5789'; Date = '2027-04-08'; Place = 0; Count = 30 }
-        @{ Calendar = 'hebrew'; When = '1 Av - 10 Elul'; Date = '2026-08-14'; Place = 30; Count = 40 }
+        @{ Calendar = 'hebrew'; When = '1 Elul 5786 - 1 Tishrei 5787'; Date = '2026-09-12'; Place = 29; Count = 30 }
+        @{ Calendar = 'hebrew'; When = '1 Elul 5786 - 1 Tishrei'; Date = '2026-09-12'; Place = 29; Count = 30 }
+        @{ Calendar = 'hebrew'; When = '1 Elul - 1 Tishrei 5787'; Date = '2026-09-12'; Place = 29; Count = 30 }
+        @{ Calendar = 'hebrew'; When = '15 Cheshvan - 30 Cheshvan'; Date = '2025-11-20'; Place = 14; Count = 15 }   # 29 days in 5786
+        @{ Calendar = 'gregorian'; When = '20 Dec - 5 Jan'; Date = '2026-12-20'; Place = 0; Count = 17 }
+        @{ Calendar = 'gregorian'; When = '20 Dec 2026 - 5 Jan 2027'; Date = '2027-01-05'; Place = 16; Count = 17 }
+        @{ Calendar = 'gregorian'; When = '1 Jan 2026 - 31 Dec 2028'; Date = '2028-12-31'; Place = 1095; Count = 1096 }
+        @{ Calendar = 'gregorian'; When = '1 Jan - 31 Dec'; Date = '2026-12-31'; Place = 364; Count = 365 }
+        @{ Calendar = 'gregorian'; When = '1 - 10'; Date = '2026-02-10'; Place = 19; Count = 120 }                  # of every month
+        @{ Calendar = 'gregorian'; When = '1 Jun-Aug - 10'; Date = '2026-07-01'; Place = 10; Count = 30 }
+        @{ Calendar = 'gregorian'; When = '* Dec 2026 Fri - * * * Sun'; Date = '2026-12-06'; Place = 2; Count = 12 }
+        # DATE +N
         @{ Calendar = 'hebrew'; When = '25 Kislev +8'; Date = '2026-12-05'; Place = 0; Count = 8 }
         @{ Calendar = 'hebrew'; When = '25 Kislev +8'; Date = '2026-12-12'; Place = 7; Count = 8 }
-        @{ Calendar = 'hebrew'; When = '25 Kislev +8'; Date = '2023-12-15'; Place = 7; Count = 8 }
+        @{ Calendar = 'hebrew'; When = '25 Kislev 5784 +8'; Date = '2023-12-15'; Place = 7; Count = 8 }
         @{ Calendar = 'hebrew'; When = '29 Elul +3'; Date = '2026-09-13'; Place = 2; Count = 3 }
-        @{ Calendar = 'gregorian'; When = '20 Dec - 5 Jan'; Date = '2026-12-20'; Place = 0; Count = 17 }
-        @{ Calendar = 'gregorian'; When = '20 Dec - 5 Jan 2026'; Date = '2027-01-05'; Place = 16; Count = 17 }
-        @{ Calendar = 'gregorian'; When = '29 Feb *'; Date = '2028-02-29'; Place = 0; Count = 1 }
-        @{ Calendar = 'gregorian'; When = '13 * Friday'; Date = '2026-03-13'; Place = 1; Count = 3 }
-        @{ Calendar = 'gregorian'; When = '* * *'; Date = '2026-12-31'; Place = 364; Count = 365 }
+        @{ Calendar = 'gregorian'; When = '1 * 2026 +3'; Date = '2026-02-03'; Place = 5; Count = 36 }
+        @{ Calendar = 'gregorian'; When = '1,2 Jan +3'; Date = '2026-01-04'; Place = 3; Count = 4 }                 # overlapping
     ) {
         $match = Get-Match $Calendar $When $Date
         $match.Place | Should -Be $Place
@@ -127,41 +151,46 @@ Describe 'Get-WhenMatch' {
     }
 
     It 'does not find <Date> in <When> (<Calendar>)' -TestCases @(
-        @{ Calendar = 'hebrew'; When = '* Elul *'; Date = '2026-08-13' }
-        @{ Calendar = 'hebrew'; When = '* Elul *'; Date = '2026-09-12' }
-        @{ Calendar = 'hebrew'; When = '14 Adar *'; Date = '2027-02-21' }      # 14 Adar I
-        @{ Calendar = 'hebrew'; When = '14 Adar_I *'; Date = '2025-03-14' }    # not a leap year
+        @{ Calendar = 'hebrew'; When = '* Elul'; Date = '2026-08-13' }
+        @{ Calendar = 'hebrew'; When = '* Elul'; Date = '2026-09-12' }
+        @{ Calendar = 'hebrew'; When = '14 Adar'; Date = '2027-02-21' }      # 14 Adar I
+        @{ Calendar = 'hebrew'; When = '14 Adar_I'; Date = '2025-03-14' }    # not a leap year
         @{ Calendar = 'hebrew'; When = '14 Adar_I +2'; Date = '2025-03-14' }
+        @{ Calendar = 'hebrew'; When = '1 Shevat - 10 Adar_I'; Date = '2026-02-01' }   # no Adar I in 5786
+        @{ Calendar = 'hebrew'; When = '15 Cheshvan - 30 Cheshvan'; Date = '2025-11-21' }
         @{ Calendar = 'hebrew'; When = '25 Kislev +8'; Date = '2026-12-13' }
         @{ Calendar = 'hebrew'; When = '25 Kislev +8'; Date = '2023-12-16' }
-        @{ Calendar = 'hebrew'; When = '1 Elul - 1 Tishrei 5787'; Date = '2026-09-12' }
-        @{ Calendar = 'hebrew'; When = '* * Shabbat 5786'; Date = '2026-12-26' }
-        @{ Calendar = 'hebrew'; When = '* * *'; Date = '1500-01-01' }          # before the calendar's years
+        @{ Calendar = 'hebrew'; When = '25 Kislev 5788 +8'; Date = '2026-12-05' }
+        @{ Calendar = 'hebrew'; When = '1 Elul 5787 - 1 Tishrei 5788'; Date = '2026-09-12' }
+        @{ Calendar = 'hebrew'; When = '1 Elul - 1 Tishrei 5788'; Date = '2026-09-12' }
+        @{ Calendar = 'hebrew'; When = '* * 5786 Shabbat'; Date = '2026-12-26' }
+        @{ Calendar = 'hebrew'; When = '*'; Date = '1500-01-01' }            # before the calendar's years
         @{ Calendar = 'gregorian'; When = '20 Dec - 5 Jan'; Date = '2027-01-06' }
-        @{ Calendar = 'gregorian'; When = '20 Dec - 5 Jan 2027'; Date = '2027-01-03' }
-        @{ Calendar = 'gregorian'; When = '29 Feb *'; Date = '2027-03-01' }
-        @{ Calendar = 'gregorian'; When = '13 * Friday'; Date = '2026-12-13' }
-        @{ Calendar = 'gregorian'; When = '13 * Friday'; Date = '2026-11-20' }
+        @{ Calendar = 'gregorian'; When = '20 Dec 2027 - 5 Jan 2028'; Date = '2027-01-03' }
+        @{ Calendar = 'gregorian'; When = '1 Jan 2026 - 31 Dec 2028'; Date = '2029-01-01' }
+        @{ Calendar = 'gregorian'; When = '29 Feb'; Date = '2027-03-01' }
+        @{ Calendar = 'gregorian'; When = '13 * * Friday'; Date = '2026-12-13' }
+        @{ Calendar = 'gregorian'; When = '13 * * Friday'; Date = '2026-11-20' }
     ) {
         Get-Match $Calendar $When $Date | Should -BeNullOrEmpty
     }
 
     It 'finds every Shabbat, and only it' {
-        $found = 0..13 | ForEach-Object { ([datetime]'2026-12-20').AddDays($_) } | Where-Object { Get-Match hebrew '* * שבת' $_ }
+        $found = 0..13 | ForEach-Object { ([datetime]'2026-12-20').AddDays($_) } | Where-Object { Get-Match hebrew '* * * שבת' $_ }
         $found | Should -Be ([datetime]'2026-12-26'), ([datetime]'2027-01-02')
     }
 
     It 'finds every Rosh Chodesh, of one day or two' {
         # 30 Tishrei and 1 Cheshvan 5787, then 30 Cheshvan and 1 Kislev.
-        $found = 0..35 | ForEach-Object { ([datetime]'2026-10-08').AddDays($_) } | Where-Object { Get-Match hebrew '1,30 * *' $_ }
+        $found = 0..35 | ForEach-Object { ([datetime]'2026-10-08').AddDays($_) } | Where-Object { Get-Match hebrew '1,30' $_ }
         $found | Should -Be ([datetime]'2026-10-11'), ([datetime]'2026-10-12'), ([datetime]'2026-11-10'), ([datetime]'2026-11-11')
     }
 }
 
 Describe 'Get-RuleProblem' {
     It 'accepts a complete rule' {
-        Get-RuleProblem (New-Rule hebrew '* Elul *') | Should -BeNullOrEmpty
-        Get-RuleProblem (New-Rule gregorian '1 Jan * 2027' -Enabled $false -Rotation 'fromStart' -Name 'x' -IncludeSubfolders $true) | Should -BeNullOrEmpty
+        Get-RuleProblem (New-Rule hebrew '* Elul') | Should -BeNullOrEmpty
+        Get-RuleProblem (New-Rule gregorian '1 Jan 2027' -Enabled $false -Rotation 'fromStart' -Name 'x' -IncludeSubfolders $true) | Should -BeNullOrEmpty
     }
 
     It 'rejects a rule where <Case>' -TestCases @(
@@ -170,7 +199,7 @@ Describe 'Get-RuleProblem' {
         @{ Case = 'the calendar is unknown'; Edit = { param($r) $r.calendar = 'julian' } }
         @{ Case = 'when is not an expression'; Edit = { param($r) $r.when = 'soon' } }
         @{ Case = 'when is null'; Edit = { param($r) $r.when = $null } }
-        @{ Case = 'when is a Gregorian date in a Hebrew rule'; Edit = { param($r) $r.when = '4 Dec *' } }
+        @{ Case = 'when is a Gregorian date in a Hebrew rule'; Edit = { param($r) $r.when = '4 Dec' } }
         @{ Case = 'the rotation is in Hebrew'; Edit = { param($r) $r.rotation = 'לפי סדר הימים' } }
         @{ Case = 'enabled is text'; Edit = { param($r) $r.enabled = 'yes' } }
         @{ Case = 'dir is null'; Edit = { param($r) $r.dir = $null } }
@@ -178,7 +207,7 @@ Describe 'Get-RuleProblem' {
         @{ Case = 'includeSubfolders is text'; Edit = { param($r) $r.includeSubfolders = 'yes' } }
         @{ Case = 'includeSubfolders is null'; Edit = { param($r) $r.includeSubfolders = $null } }
     ) {
-        $rule = New-Rule hebrew '* Elul *'
+        $rule = New-Rule hebrew '* Elul'
         & $Edit $rule
         Get-RuleProblem $rule | Should -Not -BeNullOrEmpty
     }
@@ -187,12 +216,12 @@ Describe 'Get-RuleProblem' {
 Describe 'Get-ScheduleProblems' {
     It 'finds nothing in no schedule, or a complete one' {
         Get-ScheduleProblems $null | Should -BeNullOrEmpty
-        Get-ScheduleProblems (New-Config (New-Rule hebrew '* Elul *')).schedule | Should -BeNullOrEmpty
+        Get-ScheduleProblems (New-Config (New-Rule hebrew '* Elul')).schedule | Should -BeNullOrEmpty
         Get-ScheduleProblems (New-Config @()).schedule | Should -BeNullOrEmpty
     }
 
     It 'names the rule that is wrong' {
-        $config = New-Config (New-Rule hebrew '* Elul *'), (New-Rule hebrew 'x' -Name 'Broken')
+        $config = New-Config (New-Rule hebrew '* Elul'), (New-Rule hebrew 'x' -Name 'Broken')
         @(Get-ScheduleProblems $config.schedule) | Should -HaveCount 1
         (Get-ScheduleProblems $config.schedule) | Should -Match '^rule 2 \(Broken\): '
     }
@@ -207,8 +236,8 @@ Describe 'Get-ScheduleProblems' {
 
 Describe 'Get-ScheduleFolder' {
     BeforeAll {
-        $script:elul = New-Rule hebrew '* Elul *' 'backgrounds/elul' -Name 'Elul'
-        $script:yomKippur = New-Rule hebrew '10 Tishrei *' 'backgrounds/yom-kipur' -Name 'Yom Kippur'
+        $script:elul = New-Rule hebrew '* Elul' 'backgrounds/elul' -Name 'Elul'
+        $script:yomKippur = New-Rule hebrew '10 Tishrei' 'backgrounds/yom-kipur' -Name 'Yom Kippur'
     }
 
     It 'gives no folder without a schedule' {
@@ -227,7 +256,7 @@ Describe 'Get-ScheduleFolder' {
     }
 
     It 'prefers the rule with the fewest dates, whatever the order' {
-        $wide = New-Rule hebrew '* Tishrei *' 'backgrounds/month' -Name 'Month'
+        $wide = New-Rule hebrew '* Tishrei' 'backgrounds/month' -Name 'Month'
         (Get-ScheduleFolder (New-Config $wide, $yomKippur) ([datetime]'2026-09-21')).Dir | Should -Be 'backgrounds/yom-kipur'
         (Get-ScheduleFolder (New-Config $yomKippur, $wide) ([datetime]'2026-09-21')).Dir | Should -Be 'backgrounds/yom-kipur'
         (Get-ScheduleFolder (New-Config $wide, $yomKippur) ([datetime]'2026-09-22')).Dir | Should -Be 'backgrounds/month'
@@ -243,12 +272,12 @@ Describe 'Get-ScheduleFolder' {
         @{ Date = '2026-12-10'; Winner = 'chanukah' }        # also 30 Kislev
     ) {
         $rules = @(
-            New-Rule hebrew '* * שבת' 'shabbat'
-            New-Rule hebrew '1,30 * *' 'rosh-chodesh'
-            New-Rule hebrew '23-29 * שבת' 'last-shabbat'
-            New-Rule hebrew '* אלול שבת' 'shabbat-elul'
-            New-Rule hebrew '* אלול *' 'elul'
-            New-Rule hebrew '1-2 תשרי *' 'rosh-hashana'
+            New-Rule hebrew '* * * שבת' 'shabbat'
+            New-Rule hebrew '1,30' 'rosh-chodesh'
+            New-Rule hebrew '23-29 * * שבת' 'last-shabbat'
+            New-Rule hebrew '* אלול * שבת' 'shabbat-elul'
+            New-Rule hebrew '* אלול' 'elul'
+            New-Rule hebrew '1-2 תשרי' 'rosh-hashana'
             New-Rule hebrew '25 כסלו +8' 'chanukah'
         )
         (Get-ScheduleFolder (New-Config $rules) ([datetime]$Date)).Dir | Should -Be $Winner
@@ -257,15 +286,15 @@ Describe 'Get-ScheduleFolder' {
     }
 
     It 'prefers a rule for one year to the same rule for every year' {
-        $always = New-Rule hebrew '* * שבת' 'always'
-        $once = New-Rule hebrew '* * שבת 5787' 'once'
+        $always = New-Rule hebrew '* * * שבת' 'always'
+        $once = New-Rule hebrew '* * 5787 שבת' 'once'
         (Get-ScheduleFolder (New-Config $always, $once) ([datetime]'2026-12-26')).Dir | Should -Be 'once'
         (Get-ScheduleFolder (New-Config $once, $always) ([datetime]'2026-12-26')).Dir | Should -Be 'once'
     }
 
     It 'shows the next picture on each date of the rule with fromStart' {
         $names = 1..7 | ForEach-Object { "$_.jpg" }
-        $rule = New-Rule hebrew '* * שבת' -Rotation 'fromStart'
+        $rule = New-Rule hebrew '* * * שבת' -Rotation 'fromStart'
         $shown = 0..8 | ForEach-Object {
             $day = ([datetime]'2026-09-12').AddDays(7 * $_)   # 1 Tishrei 5787, a Shabbat
             Select-DailyImage $names $day (Get-ScheduleFolder (New-Config $rule) $day).Place
@@ -274,30 +303,30 @@ Describe 'Get-ScheduleFolder' {
     }
 
     It 'compares rules of different calendars by their number of dates' {
-        $hebrew = New-Rule hebrew '* Elul *' 'backgrounds/elul'
-        $gregorian = New-Rule gregorian '1-2 Sep *' 'backgrounds/sept'
+        $hebrew = New-Rule hebrew '* Elul' 'backgrounds/elul'
+        $gregorian = New-Rule gregorian '1-2 Sep' 'backgrounds/sept'
         (Get-ScheduleFolder (New-Config $hebrew, $gregorian) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/sept'
     }
 
     It 'takes the first rule when they have as many dates' {
-        $first = New-Rule gregorian '1-2 Sep *' 'backgrounds/first'
-        $second = New-Rule gregorian '1-2 Sep *' 'backgrounds/second'
+        $first = New-Rule gregorian '1-2 Sep' 'backgrounds/first'
+        $second = New-Rule gregorian '1-2 Sep' 'backgrounds/second'
         (Get-ScheduleFolder (New-Config $first, $second) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/first'
     }
 
     It 'gives the place of the date among those of the rule for fromStart' {
-        $rule = New-Rule hebrew '* Elul *' 'backgrounds/elul' -Rotation 'fromStart'
+        $rule = New-Rule hebrew '* Elul' 'backgrounds/elul' -Rotation 'fromStart'
         $plan = Get-ScheduleFolder (New-Config $rule) ([datetime]'2026-09-01')
         $plan.Place | Should -Be 18
     }
 
     It 'passes on the includeSubfolders of the rule' {
-        (Get-ScheduleFolder (New-Config (New-Rule hebrew '* Elul *' -IncludeSubfolders $true)) ([datetime]'2026-09-01')).Subfolders | Should -BeTrue
-        (Get-ScheduleFolder (New-Config (New-Rule hebrew '* Elul *')) ([datetime]'2026-09-01')).Subfolders | Should -BeFalse
+        (Get-ScheduleFolder (New-Config (New-Rule hebrew '* Elul' -IncludeSubfolders $true)) ([datetime]'2026-09-01')).Subfolders | Should -BeTrue
+        (Get-ScheduleFolder (New-Config (New-Rule hebrew '* Elul')) ([datetime]'2026-09-01')).Subfolders | Should -BeFalse
     }
 
     It 'skips a disabled rule, so the next one applies' {
-        $off = New-Rule gregorian '1-2 Sep *' 'backgrounds/sept' -Enabled $false
+        $off = New-Rule gregorian '1-2 Sep' 'backgrounds/sept' -Enabled $false
         (Get-ScheduleFolder (New-Config $elul, $off) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/elul'
         (Get-ScheduleFolder (New-Config $off) ([datetime]'2026-09-01')).Dir | Should -BeNullOrEmpty
     }
@@ -326,7 +355,7 @@ Describe 'Get-ScheduleFolder' {
     }
 
     It 'uses a folder of the rule only through Get-SafeImageDir' {
-        (Get-ScheduleFolder (New-Config (New-Rule hebrew '* Elul *' 'backgrounds\elul\')) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/elul'
+        (Get-ScheduleFolder (New-Config (New-Rule hebrew '* Elul' 'backgrounds\elul\')) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/elul'
     }
 }
 

@@ -16,7 +16,7 @@
         "name": "Elul",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "* Elul *",
+        "when": "* Elul",
         "dir": "backgrounds/elul",
         "includeSubfolders": false,
         "rotation": "fromStart"
@@ -25,7 +25,7 @@
         "name": "Rosh Hashana",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "1-2 Tishrei *",
+        "when": "1-2 Tishrei",
         "dir": "backgrounds/rosh-hashana",
         "includeSubfolders": false,
         "rotation": "fromStart"
@@ -34,7 +34,7 @@
         "name": "Fast of Gedalia",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "3 Tishrei *",
+        "when": "3 Tishrei",
         "dir": "backgrounds/zom-gedalia",
         "includeSubfolders": false,
         "rotation": null
@@ -43,7 +43,7 @@
         "name": "Ten days of repentance",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "4-9 Tishrei *",
+        "when": "4-9 Tishrei",
         "dir": "backgrounds/aseret-yemei-teshuva",
         "includeSubfolders": false,
         "rotation": "fromStart"
@@ -52,7 +52,7 @@
         "name": "Yom Kippur",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "10 Tishrei *",
+        "when": "10 Tishrei",
         "dir": "backgrounds/yom-kipur",
         "includeSubfolders": false,
         "rotation": null
@@ -61,7 +61,7 @@
         "name": "Sukkot",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "15-21 Tishrei *",
+        "when": "15-21 Tishrei",
         "dir": "backgrounds/sukkot",
         "includeSubfolders": false,
         "rotation": "fromStart"
@@ -70,7 +70,7 @@
         "name": "Shemini Atzeret and Simchat Torah (Israel)",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "22 Tishrei *",
+        "when": "22 Tishrei",
         "dir": "backgrounds/simchat-torah",
         "includeSubfolders": false,
         "rotation": null
@@ -79,7 +79,7 @@
         "name": "Tal u-Matar in the Diaspora (4 or 5 December)",
         "enabled": true,
         "calendar": "gregorian",
-        "when": "4-5 Dec *",
+        "when": "4-5 Dec",
         "dir": "backgrounds/veten-tal-diaspora",
         "includeSubfolders": false,
         "rotation": "fromStart"
@@ -88,7 +88,7 @@
         "name": "Tal u-Matar in Israel",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "7-9 Cheshvan *",
+        "when": "7-9 Cheshvan",
         "dir": "backgrounds/veten-tal",
         "includeSubfolders": false,
         "rotation": "fromStart"
@@ -106,7 +106,7 @@
         "name": "Tu BiShvat",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "15 Shevat *",
+        "when": "15 Shevat",
         "dir": "backgrounds/tu-bishvat",
         "includeSubfolders": false,
         "rotation": null
@@ -115,7 +115,7 @@
         "name": "Purim (Adar II in a leap year)",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "14-15 Adar *",
+        "when": "14-15 Adar",
         "dir": "backgrounds/purim",
         "includeSubfolders": false,
         "rotation": "fromStart"
@@ -124,7 +124,7 @@
         "name": "Pesach",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "15-21 Nisan *",
+        "when": "15-21 Nisan",
         "dir": "backgrounds/pesach",
         "includeSubfolders": false,
         "rotation": "fromStart"
@@ -133,7 +133,7 @@
         "name": "Lag BaOmer",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "18 Iyar *",
+        "when": "18 Iyar",
         "dir": "backgrounds/lag-baomer",
         "includeSubfolders": false,
         "rotation": null
@@ -142,7 +142,7 @@
         "name": "Shavuot",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "6 Sivan *",
+        "when": "6 Sivan",
         "dir": "backgrounds/shavuot",
         "includeSubfolders": false,
         "rotation": null
@@ -151,7 +151,7 @@
         "name": "Tisha B'Av",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "9 Av *",
+        "when": "9 Av",
         "dir": "backgrounds/tisha-beav",
         "includeSubfolders": false,
         "rotation": null
