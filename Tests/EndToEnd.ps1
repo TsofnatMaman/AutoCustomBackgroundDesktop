@@ -64,7 +64,7 @@ function New-Package([switch]$Encrypted) {
     $config.github.username = 'e2e-no-such-user-0'
     if ($Encrypted) {
         # The only picture is encrypted, as docs/index.html does.
-        $imageDir = ($config.github.imageDir -replace '/', '\')
+        $imageDir = (($config.schedule.rules | Where-Object when -EQ '* * * *').dir -replace '/', '\')
         $file = Get-ChildItem "$folder\$imageDir" -File | Sort-Object Name | Select-Object -First 1
         $picture = [IO.File]::ReadAllBytes($file.FullName)
         Get-ChildItem "$folder\backgrounds" -Force | Remove-Item -Recurse -Force

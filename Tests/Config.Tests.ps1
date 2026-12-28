@@ -4,7 +4,7 @@
     function New-TestConfig {
         '{
             "system": { "taskName": "Task" },
-            "github": { "username": "user", "repository": "repo", "branch": "feat/x", "imageDir": "backgrounds" },
+            "github": { "username": "user", "repository": "repo", "branch": "feat/x" },
             "wallpaper": { "time": "00:30" }
         }' | ConvertFrom-Json
     }
@@ -124,10 +124,9 @@ Describe 'Select-DailyImage' {
         Select-DailyImage '4.jpg.enc', '4.jpg' ([datetime]'2000-01-01') | Should -Be '4.jpg'
     }
 
-    It 'counts the days from the start of a period when it is given' {
+    It 'goes by the place of the date when it is given' {
         $names = '1.jpg', '2.jpg', '3.jpg'
-        $start = [datetime]'2026-09-01'
-        0..5 | ForEach-Object { Select-DailyImage $names $start.AddDays($_) $start } |
+        0..5 | ForEach-Object { Select-DailyImage $names ([datetime]'2026-09-01') $_ } |
             Should -Be '1.jpg', '2.jpg', '3.jpg', '1.jpg', '2.jpg', '3.jpg'
     }
 
@@ -142,23 +141,13 @@ Describe 'Test-Config' {
         Test-Config (New-TestConfig) (New-TestConfig) | Should -BeTrue
     }
 
-    It 'accepts a config with a schedule, even one with a faulty rule (that rule is skipped later)' {
-        $config = New-TestConfig
-        $config | Add-Member schedule ([pscustomobject]@{ enabled = $true; rules = @([pscustomobject]@{ name = 'x' }) })
-        Test-Config $config (New-TestConfig) | Should -BeTrue
-    }
-
     It 'rejects a config where <Change>' -TestCases @(
         @{ Change = 'the user changed'; Edit = { param($c) $c.github.username = 'attacker' } }
         @{ Change = 'the repository changed'; Edit = { param($c) $c.github.repository = 'other' } }
         @{ Change = 'the branch changed'; Edit = { param($c) $c.github.branch = 'main' } }
         @{ Change = 'the task name changed'; Edit = { param($c) $c.system.taskName = 'Other' } }
-        @{ Change = 'the image folder leaves the app folder'; Edit = { param($c) $c.github.imageDir = '..\..\x' } }
         @{ Change = 'the branch contains ..'; Edit = { param($c) $c.github.branch = 'a/../b' } }
-        @{ Change = 'includeSubfolders is not true or false'; Edit = { param($c) $c.github | Add-Member includeSubfolders 'yes' } }
         @{ Change = 'the time is invalid'; Edit = { param($c) $c.wallpaper.time = 'noon' } }
-        @{ Change = 'the schedule is not an object'; Edit = { param($c) $c | Add-Member schedule 'daily' } }
-        @{ Change = 'the schedule has no list of rules'; Edit = { param($c) $c | Add-Member schedule ([pscustomobject]@{ enabled = $true }) } }
     ) {
         $config = New-TestConfig
         & $Edit $config

@@ -1,16 +1,17 @@
-"""Draws the sample pictures of the event folders in backgrounds/ (see docs/schedule.example.json).
+"""Draws the sample pictures of the event folders in backgrounds/ (see "schedule" in Src/config.json).
 
 Flat illustrations with a Hebrew caption, 1920x1080, with no people in them. They give the
 schedule real folders to choose from: several pictures, one, none (aseret-yemei-teshuva
-holds only a README) or no folder at all (the other rules of the example).
+holds only a README) or no folder at all (the other rules).
 
-    python3 scripts/generate_event_images.py            # needs Pillow (with raqm) and numpy
+    python3 scripts/generate_event_images.py [folder]   # needs Pillow (with raqm) and numpy
 
 The drawing is done at twice the size and reduced, so the edges are smooth.
 """
 
 import math
 import random
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -19,7 +20,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 W, H, SS = 1920, 1080, 2
 FONT_BOLD = "/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf"
 FONT_PLAIN = "/usr/share/fonts/truetype/freefont/FreeSerif.ttf"
-OUT = Path(__file__).resolve().parent.parent / "backgrounds"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "backgrounds"
 
 
 def rgb(value):
@@ -83,11 +84,10 @@ class Canvas:
         self.image.paste(Image.new("RGB", self.image.size, rgb(color)), (0, 0), mask)
         self.draw = ImageDraw.Draw(self.image, "RGBA")
 
-    def text(self, x, y, text, size, fill="#ffffff", bold=True, shadow=True, anchor="ms"):
+    def text(self, x, y, text, size, fill="#ffffff", bold=True, anchor="ms"):
         font = ImageFont.truetype(FONT_BOLD if bold else FONT_PLAIN, size * SS)
         kwargs = dict(font=font, anchor=anchor, direction="rtl", language="he")
-        if shadow:
-            self.draw.text((x * SS + 3 * SS, y * SS + 3 * SS), text, fill=(0, 0, 0, 110), **kwargs)
+        self.draw.text((x * SS + 3 * SS, y * SS + 3 * SS), text, fill=(0, 0, 0, 110), **kwargs)
         self.draw.text((x * SS, y * SS), text, fill=rgb(fill), **kwargs)
 
     def stars(self, count, seed, area=(0, 0, W, H * 0.6)):
@@ -376,8 +376,8 @@ PICTURES = {
 }
 
 README_EMPTY = """This folder has no pictures on purpose: the schedule rule "Ten days of repentance" points
-here, and a folder without pictures makes the app use github.imageDir instead. Put pictures
-in it (jpg, jpeg, png or bmp) to use them from 4 to 9 Tishrei.
+here, and a folder without pictures makes the app use the next rule that matches the day.
+Put pictures in it (jpg, jpeg, png or bmp) to use them from 4 to 9 Tishrei.
 """
 
 

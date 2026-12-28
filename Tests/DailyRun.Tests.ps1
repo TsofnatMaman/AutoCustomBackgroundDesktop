@@ -1,10 +1,9 @@
-﻿# Runs the real daily_run.ps1 in a separate Windows PowerShell process, inside a fake user
-# profile (and TEMP folder). The network, the wallpaper calls and the key window are
-# replaced by stand-ins that read from and write to test folders.
+﻿# Runs daily_run.ps1 for an app in a fake user profile (and TEMP folder). The network, the
+# wallpaper calls and the key window are replaced by stand-ins that read from and write to
+# test folders. Tests/EndToEnd.ps1 runs it the way the scheduled task does.
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../Src/Modules/Crypto.psm1" -Force
-    Import-Module "$PSScriptRoot/../Src/Modules/Config.psm1" -Force
+    foreach ($module in 'Crypto', 'Config', 'Remote', 'KeyPrompt', 'Wallpaper') { Import-Module "$PSScriptRoot/../Src/Modules/$module.psm1" -Force }
     Add-Type -AssemblyName System.Drawing
 
     $red = '255,0,0'
@@ -26,13 +25,15 @@ BeforeAll {
     }
 
     function New-ConfigJson([string]$Username = 'user', [string]$ImageDir = 'backgrounds',
-        [string]$Time = '00:30', [bool]$LockScreen = $false, [bool]$IncludeSubfolders = $false, $Schedule = $null) {
+        [string]$Time = '00:30', [bool]$LockScreen = $false, [bool]$IncludeSubfolders = $false, $Rules = @()) {
+        # A rule for every day, and the given ones.
+        $general = [ordered]@{ name = 'general'; enabled = $null; calendar = 'gregorian'; when = '* * * *'; dir = $ImageDir; includeSubfolders = $IncludeSubfolders; rotation = $null }
         $config = @{
             system    = @{ taskName = 'Test' }
-            github    = @{ username = $Username; repository = 'repo'; branch = 'main'; imageDir = $ImageDir; includeSubfolders = $IncludeSubfolders }
+            github    = @{ username = $Username; repository = 'repo'; branch = 'main' }
+            schedule  = @{ rules = @($general) + $Rules }
             wallpaper = @{ time = $Time; targets = @{ desktop = $true; lockScreen = $LockScreen } }
         }
-        if ($null -ne $Schedule) { $config.schedule = $Schedule }
         $config | ConvertTo-Json -Depth 6
     }
 
@@ -40,11 +41,7 @@ BeforeAll {
         # A schedule rule that covers today only, with all its fields.
         $today = Get-Date
         $day = '{0} {1}' -f $today.Day, $today.ToString('MMM', [cultureinfo]::InvariantCulture)
-        [ordered]@{ name = 'today'; enabled = $Enabled; calendar = 'gregorian'; from = $day; to = $day; year = $null; dir = $Dir; includeSubfolders = $false; rotation = $Rotation }
-    }
-
-    function New-Schedule($Rules, $Enabled = $null) {
-        [ordered]@{ enabled = $Enabled; rules = @($Rules) }
+        [ordered]@{ name = 'today'; enabled = $Enabled; calendar = 'gregorian'; when = $day; dir = $Dir; includeSubfolders = $false; rotation = $Rotation }
     }
 
     function Set-File([string]$Path, $Content) {
@@ -54,7 +51,10 @@ BeforeAll {
     }
 
     function Invoke-DailyRun {
-        (Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$appDir\Src\daily_run.ps1`"" -Wait -PassThru).ExitCode
+        # Its exit code: 0 unless it ends with "exit".
+        $global:LASTEXITCODE = 0
+        & "$PSScriptRoot/../Src/daily_run.ps1" -AppDir $appDir | Out-Null
+        $LASTEXITCODE
     }
 
     function Get-WallpaperColor {
@@ -87,33 +87,25 @@ Describe 'daily_run.ps1' {
         $env:TEST_TYPED_KEY = ''
         $appDir = Join-Path $env:APPDATA '.wallpaper_rotation'
         New-Item -ItemType Directory -Force -Path "$appDir\Src", $env:TEST_REMOTE, $env:TEST_OUT | Out-Null
-        Copy-Item "$PSScriptRoot\..\Src\daily_run.ps1", "$PSScriptRoot\..\Src\Modules" -Destination "$appDir\Src" -Recurse
 
-        Set-File "$appDir\Src\Modules\Remote.psm1" @'
-function Get-RawUrl($Config, [string]$File) { $File }
-function Get-RemoteFileNames($Config, [string]$Folder, [switch]$Recurse) {
-    $path = Join-Path $env:TEST_REMOTE $Folder
-    if (-not (Test-Path -LiteralPath $path)) { throw "404: $Folder" }
-    $root = (Resolve-Path -LiteralPath $path).ProviderPath.TrimEnd('\') + '\'
-    return @(Get-ChildItem -LiteralPath $path -File -Recurse:$Recurse | ForEach-Object { $_.FullName.Substring($root.Length).Replace('\', '/') })
-}
-function Get-RemoteBytes([string]$Url, [long]$MaxBytes) {
-    $path = Join-Path $env:TEST_REMOTE $Url
-    if (-not (Test-Path -LiteralPath $path)) { throw "404: $Url" }
-    return , [IO.File]::ReadAllBytes($path)
-}
-'@
-        Set-File "$appDir\Src\Modules\Wallpaper.psm1" @'
-function Set-DesktopWallpaper([string]$Path) { Set-Content (Join-Path $env:TEST_OUT 'desktop.txt') $Path }
-function Set-LockScreenImage([string]$Path) { Set-Content (Join-Path $env:TEST_OUT 'lockscreen.txt') $Path }
-'@
-        Set-File "$appDir\Src\Modules\KeyPrompt.psm1" @'
-function Read-KeyFromUser([switch]$WrongKey) {
-    Add-Content (Join-Path $env:TEST_OUT 'prompts.txt') 'asked'
-    if ($env:TEST_TYPED_KEY) { return $env:TEST_TYPED_KEY }
-    return $null
-}
-'@
+        # GitHub, with the files of $env:TEST_REMOTE.
+        Mock Invoke-WebRequest -ModuleName Remote {
+            $path = [uri]::UnescapeDataString(([uri]"$Uri").AbsolutePath) -replace '^/user/repo/main/|^/repos/user/repo/contents/'
+            $item = Get-Item -LiteralPath (Join-Path $env:TEST_REMOTE $path) -ErrorAction SilentlyContinue
+            if (-not $item) { throw "404: $path" }
+            $bytes = if ($item.PSIsContainer) {
+                $entries = @(Get-ChildItem -LiteralPath $item.FullName | ForEach-Object { @{ name = $_.Name; type = if ($_.PSIsContainer) { 'dir' } else { 'file' } } })
+                [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $entries))
+            }
+            else { [IO.File]::ReadAllBytes($item.FullName) }
+            [pscustomobject]@{ RawContentStream = [IO.MemoryStream]::new([byte[]]$bytes) }
+        }
+        Mock Set-DesktopWallpaper { Set-Content (Join-Path $env:TEST_OUT 'desktop.txt') $Path }
+        Mock Set-LockScreenImage { Set-Content (Join-Path $env:TEST_OUT 'lockscreen.txt') $Path }
+        Mock Read-KeyFromUser {
+            Add-Content (Join-Path $env:TEST_OUT 'prompts.txt') 'asked'
+            if ($env:TEST_TYPED_KEY) { $env:TEST_TYPED_KEY }
+        }
         Set-File "$appDir\Src\config.json" (New-ConfigJson)
         Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson)
     }
@@ -136,7 +128,7 @@ function Read-KeyFromUser([switch]$WrongKey) {
 
         It 'keeps the local config when the repository copy <Case>' -TestCases @(
             @{ Case = 'names another repository'; Remote = { New-ConfigJson -Username 'attacker' } }
-            @{ Case = 'has an unsafe image folder'; Remote = { New-ConfigJson -ImageDir '../../x' } }
+            @{ Case = 'has no rule that can be used'; Remote = { New-ConfigJson -ImageDir '../../x' } }
             @{ Case = 'is not JSON'; Remote = { 'not json' } }
         ) {
             Set-File "$env:TEST_REMOTE\Src\config.json" (& $Remote)
@@ -200,10 +192,17 @@ function Read-KeyFromUser([switch]$WrongKey) {
             Get-ChildItem $env:APPDATA -Force | ForEach-Object Name | Should -Be '.wallpaper_rotation'
             # No picture in the app folder: they are in TEMP.
             Get-ChildItem $appDir -Recurse -File | Where-Object Extension -In '.png', '.jpg', '.enc' | Should -BeNullOrEmpty
-            # Windows PowerShell keeps its own caches in %LOCALAPPDATA%\Microsoft.
-            $files = Get-ChildItem $env:LOCALAPPDATA -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object FullName
-            Write-Host ($files -join "`n")
-            $files | Where-Object { $_ -notlike "$env:LOCALAPPDATA\Microsoft\*" } | Should -BeNullOrEmpty
+            Test-Path $env:LOCALAPPDATA | Should -BeFalse
+        }
+
+        It 'keeps the logs of the last 30 runs' {
+            foreach ($day in 10..45) { Set-File "$appDir\logs\daily_run_2020-01-$day.log" 'old' }
+            Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
+
+            Invoke-DailyRun | Should -Be 0
+            $logs = Get-ChildItem "$appDir\logs" | ForEach-Object Name | Sort-Object
+            $logs | Should -HaveCount 31
+            $logs[0] | Should -Be 'daily_run_2020-01-16.log'
         }
 
         It 'ignores a downloaded file that is not an image' {
@@ -342,8 +341,7 @@ function Read-KeyFromUser([switch]$WrongKey) {
         }
 
         It 'takes the image from the folder of the rule that covers today' {
-            $schedule = New-Schedule (New-TodayRule 'backgrounds/event' 'fromStart')
-            Set-File "$appDir\Src\config.json" (New-ConfigJson -Schedule $schedule)
+            Set-File "$appDir\Src\config.json" (New-ConfigJson -Rules (New-TodayRule 'backgrounds/event' 'fromStart'))
             Remove-Item "$env:TEST_REMOTE\Src\config.json"
 
             Invoke-DailyRun | Should -Be 0
@@ -352,45 +350,57 @@ function Read-KeyFromUser([switch]$WrongKey) {
         }
 
         It 'uses a schedule that comes with a new config.json from the repository' {
-            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -Schedule (New-Schedule (New-TodayRule 'backgrounds/event' 'fromStart')))
+            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -Rules (New-TodayRule 'backgrounds/event' 'fromStart'))
 
             Invoke-DailyRun | Should -Be 0
             Get-WallpaperColor | Should -Be $green
         }
 
-        It 'uses github.imageDir when <Case>' -TestCases @(
-            @{ Case = 'the rule''s folder does not exist'; Schedule = { New-Schedule (New-TodayRule 'backgrounds/missing') } }
-            @{ Case = 'the rule is off'; Schedule = { New-Schedule (New-TodayRule 'backgrounds/event' -Enabled $false) } }
-            @{ Case = 'the whole schedule is off'; Schedule = { New-Schedule (New-TodayRule 'backgrounds/event') -Enabled $false } }
-            @{ Case = 'there are no rules'; Schedule = { New-Schedule @() } }
+        It 'uses the rule for every day when <Case>' -TestCases @(
+            @{ Case = 'the folder of today''s rule does not exist'; Rule = { New-TodayRule 'backgrounds/missing' } }
+            @{ Case = 'today''s rule is off'; Rule = { New-TodayRule 'backgrounds/event' -Enabled $false } }
         ) {
-            Set-File "$appDir\Src\config.json" (New-ConfigJson -Schedule (& $Schedule))
+            Set-File "$appDir\Src\config.json" (New-ConfigJson -Rules (& $Rule))
             Remove-Item "$env:TEST_REMOTE\Src\config.json"
 
             Invoke-DailyRun | Should -Be 0
             Get-WallpaperColor | Should -Be $red
         }
 
-        It 'uses github.imageDir when the rule''s folder has no image' {
+        It 'takes the image of the next rule that covers today when the folder of the first one <Case>' -TestCases @(
+            @{ Case = 'does not exist'; Files = @() }
+            @{ Case = 'has no image'; Files = @('notes.txt') }
+        ) {
+            foreach ($file in $Files) { Set-File "$env:TEST_REMOTE\backgrounds\specific\$file" 'no pictures here' }
+            $month = New-TodayRule 'backgrounds/event' 'fromStart'
+            $month.when = '* {0}' -f (Get-Date).ToString('MMM', [cultureinfo]::InvariantCulture)
+            Remove-Item "$env:TEST_REMOTE\backgrounds\event\2.png"
+            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -Rules @($month, (New-TodayRule 'backgrounds/specific')))
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be $green
+        }
+
+        It 'uses the rule for every day when the folder of today''s rule has no image' {
             Remove-Item "$env:TEST_REMOTE\backgrounds\event\*"
             Set-File "$env:TEST_REMOTE\backgrounds\event\notes.txt" 'no pictures here'
-            Set-File "$appDir\Src\config.json" (New-ConfigJson -Schedule (New-Schedule (New-TodayRule 'backgrounds/event')))
+            Set-File "$appDir\Src\config.json" (New-ConfigJson -Rules (New-TodayRule 'backgrounds/event'))
             Remove-Item "$env:TEST_REMOTE\Src\config.json"
 
             Invoke-DailyRun | Should -Be 0
             Get-WallpaperColor | Should -Be $red
-            Get-Content (Get-ChildItem "$appDir\logs" -Filter 'daily_run_*.log').FullName -Raw | Should -Match 'has no images'
+            Get-Content (Get-ChildItem "$appDir\logs" -Filter 'daily_run_*.log').FullName -Raw | Should -Match 'No images .* in backgrounds/event \(schedule rule "today"\)'
         }
 
         It 'skips a rule with a missing field and says so in the log' {
             $rule = New-TodayRule 'backgrounds/event'
             $rule.Remove('rotation')
-            Set-File "$appDir\Src\config.json" (New-ConfigJson -Schedule (New-Schedule $rule))
+            Set-File "$appDir\Src\config.json" (New-ConfigJson -Rules $rule)
             Remove-Item "$env:TEST_REMOTE\Src\config.json"
 
             Invoke-DailyRun | Should -Be 0
             Get-WallpaperColor | Should -Be $red
-            Get-Content (Get-ChildItem "$appDir\logs" -Filter 'daily_run_*.log').FullName -Raw | Should -Match 'rule 1 is skipped'
+            Get-Content (Get-ChildItem "$appDir\logs" -Filter 'daily_run_*.log').FullName -Raw | Should -Match 'rule 2 is skipped'
         }
     }
 
@@ -467,6 +477,14 @@ function Read-KeyFromUser([switch]$WrongKey) {
 
             Invoke-DailyRun | Should -Be 1
             Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeFalse
+        }
+
+        It 'fails when neither the folder nor its subfolders have an image' {
+            Remove-Item "$env:TEST_REMOTE\backgrounds\*.png"
+            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -IncludeSubfolders $true)
+
+            Invoke-DailyRun | Should -Be 1
+            Get-Content (Get-ChildItem "$appDir\logs").FullName -Raw | Should -Match 'No images .* in backgrounds and its subfolders'
         }
     }
 }

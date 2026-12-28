@@ -9,7 +9,7 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
 ## Setting up
 
 1. Fork this repository and create a branch for the event (or use this one).
-2. Put the pictures in a folder of the repository (`backgrounds/default` by default). You can keep several folders, e.g. one per event, and choose one in step 3.
+2. Put the pictures in a folder of the repository (`backgrounds/default` by default). You can keep several folders, e.g. one per event, and choose in step 3 when each is used.
    - Any names, as `jpg`, `jpeg`, `png` or `bmp` files: letters (Hebrew too), digits, spaces, `-`, `_` and `.`. Other files are ignored.
    - The order is the order of the names, with numbers compared as numbers: `1.jpg`, `2.png`, `10.jpg`, then `a.jpg`, `B.png`. To choose the order, start the names with numbers: `01-beach.jpg`, `02-city.jpg`.
 3. Optionally edit `Src/config.json`:
@@ -20,9 +20,15 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
      "github": {
        "username": "YourGitHubUser",
        "repository": "AutoCustomBackgroundDesktop",
-       "branch": "main",
-       "imageDir": "backgrounds/default",
-       "includeSubfolders": false
+       "branch": "main"
+     },
+     "schedule": {
+       "rules": [
+         {
+           "name": "General", "enabled": true, "calendar": "hebrew", "when": "* * * *",
+           "dir": "backgrounds/default", "includeSubfolders": false, "rotation": "global"
+         }
+       ]
      },
      "wallpaper": {
        "time": "00:30",
@@ -35,9 +41,7 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
    |---|---|
    | `system.taskName` | Name of the Windows scheduled task (the user's SID is appended). |
    | `github.*` | Where the app downloads updates from. Filled in automatically on push. |
-   | `github.imageDir` | The folder the pictures are taken from, relative to the repository root. It can be any folder or subfolder, e.g. `backgrounds/summer`. Only this folder is used. |
-   | `github.includeSubfolders` | `true` to take the pictures of the subfolders too (`false` by default). They are ordered by their path, e.g. `a.jpg`, `summer/1.jpg`. |
-   | `schedule` | Optional: a different picture folder for some dates, Hebrew or Gregorian. See [A folder for some dates](#a-folder-for-some-dates). Off (`"enabled": false`) and empty by default. |
+   | `schedule.rules` | The folders the pictures are taken from, and when. For one folder all year, keep just the `General` rule, whose `* * * *` is every day, and set its `dir`. See [Which folder is used](#which-folder-is-used). |
    | `wallpaper.time` | The suggested daily update time (`HH:mm`). It also updates at every logon. |
    | `wallpaper.targets` | The suggested places: the desktop, the lock screen or both. |
 
@@ -55,17 +59,20 @@ The pictures are sorted by name in natural order (`2` before `10`, case ignored)
 - adding or deleting a picture needs nothing else: the app lists the folder on GitHub on every run, so the rotation continues over the files that exist (the day's picture can shift, since the count changed);
 - only the picture of the day is downloaded, and it is the only one kept on the computer, in `%TEMP%\wallpaper_rotation_images` (the rest of the repository is not copied). If GitHub cannot be reached, or a download fails, the last picture stays.
 
-## A folder for some dates
+## Which folder is used
 
-Add rules to `schedule` in `Src/config.json` to take the pictures from another folder on some dates, such as a folder for Elul or for a holiday. The Hebrew calendar is built into Windows PowerShell, so nothing else is installed. A ready example for Israel is in [`docs/schedule.example.json`](docs/schedule.example.json). The general pictures are in `backgrounds/default` and sample folders for some of its rules are next to it in `backgrounds/` (made by `scripts/generate_event_images.py`): several pictures (`elul`, `chanukah`, `purim`, `rosh-hashana`), one (`yom-kipur`, `zom-gedalia`, `tu-bishvat`), none (`aseret-yemei-teshuva`, which holds only a README), and the rest have no folder at all.
+Each rule of `schedule` in `Src/config.json` gives a picture folder for some dates. The `General` rule is for every day (`* * * *`), and gives way to any other, such as one for Elul or for a holiday. The Hebrew calendar is built into Windows PowerShell, so nothing else is installed. The file already has rules for Elul and the holidays, as in Israel. The general pictures are in `backgrounds/default` and sample folders for some of its rules are next to it in `backgrounds/` (made by `scripts/generate_event_images.py`): several pictures (`elul`, `chanukah`, `purim`, `rosh-hashana`), one (`yom-kipur`, `zom-gedalia`, `tu-bishvat`), none (`aseret-yemei-teshuva`, which holds only a README), and the rest have no folder at all.
 
 ```json
 "schedule": {
-  "enabled": true,
   "rules": [
     {
-      "name": "Elul", "enabled": true, "calendar": "hebrew", "from": "1 Elul", "to": "29 Elul",
-      "year": null, "dir": "backgrounds/elul", "includeSubfolders": false, "rotation": "fromStart"
+      "name": "General", "enabled": true, "calendar": "hebrew", "when": "* * * *",
+      "dir": "backgrounds/default", "includeSubfolders": false, "rotation": "global"
+    },
+    {
+      "name": "Elul", "enabled": true, "calendar": "hebrew", "when": "* Elul",
+      "dir": "backgrounds/elul", "includeSubfolders": false, "rotation": "fromStart"
     }
   ]
 }
@@ -77,14 +84,78 @@ Every rule has all of these fields, with `null` where one is not needed (a missi
 |---|---|
 | `name` | A name for the log. May be `null`. |
 | `enabled` | `false` turns this rule off without deleting it. `null` means on. |
-| `calendar` | `hebrew` or `gregorian`. |
-| `from`, `to` | `"day month"`, both days included: `"10 Tishrei"`, `"4 Dec"` (Hebrew months can also be written in Hebrew). If `from` is later in the year than `to`, the period goes through the new year, as in `"1 Elul"` to `"1 Tishrei"`. `"Adar"` is Adar II in a leap year; write `"Adar I"` for the first one. |
-| `year` | A Hebrew (5787) or Gregorian (2027) year, to use the rule only in that year (the year the period starts in). `null` repeats it every year. |
-| `dir` | The picture folder for the period. |
-| `includeSubfolders` | `true` or `false` (never `null`): whether the pictures of the subfolders of `dir` are used too. |
-| `rotation` | `fromStart`: the first day of the period shows the first picture. `global` or `null`: as everywhere else, by the day since 2000-01-01. |
+| `calendar` | `hebrew` or `gregorian`: the calendar that `when` is read in. |
+| `when` | The dates, as an expression. See below. |
+| `dir` | The picture folder for these dates, relative to the repository root, e.g. `backgrounds/summer`. |
+| `includeSubfolders` | `true` or `false` (never `null`): whether the pictures of the subfolders of `dir` are used too. They are ordered by their path, e.g. `a.jpg`, `summer/1.jpg`. |
+| `rotation` | `fromStart`: the rule's first date in the year shows the first picture, and each of its dates the next one. `global` or `null`: by the day since 2000-01-01, as in [Which picture is shown](#which-picture-is-shown). |
 
-`schedule.enabled` set to `false` turns off every rule. When rules overlap, the one with the shortest period wins (the first one listed if they are equal). With no rule for today, or when the rule's folder is missing or has no pictures, `github.imageDir` is used. A rule that is invalid is skipped, and the log says why. The day changes at midnight, not at sunset.
+`when` is an expression in the manner of cron, in English or Hebrew. It is made of one of three forms:
+
+```
+DATE
+DATE - DATE
+DATE +N
+```
+
+1. **`DATE`:** all the days that match the date.
+2. **`DATE - DATE`:** a period, from the start date to the next end date, both included.
+3. **`DATE +N`:** `N` days in a row, starting on the date (up to 385).
+
+Any number of them can be joined with `@`, and then a date has to match **all** of them, in any order:
+
+```
+... @ ... @ ...
+```
+
+`DATE` is always written in the same order, with spaces between its parts:
+
+```
+DD MM YYYY WD
+```
+
+| Part | What it is | Values |
+|---|---|---|
+| `DD` | Day of the month | `1` to `31`, or Hebrew letters: `א`, `טו`, `ל` |
+| `MM` | Month, always a name | `Tishrei` / `תשרי`, `Dec`. A name of two words has `_` for the space: `Adar_I`. `Adar` is Adar II in a leap year |
+| `YYYY` | Year | `5787`, `תשפ״ז`, `2027` |
+| `WD` | Weekday | `Sunday` to `Shabbat`, `ראשון` to `שבת`, `א` to `ש` |
+
+Each part can be:
+
+| Written | Meaning | Example for `DD` |
+|---|---|---|
+| `*` | All | `*` |
+| `X` | One value | `15` |
+| `X-Y` | A range | `1-10` |
+| `X,Y-Z,...` | A list of values and ranges | `1-3,10-12,30` |
+
+Parts that are not needed can be left out from the end, which is the same as `*`: `10 Tishrei` is `10 Tishrei * *`, in every year and on any weekday.
+
+| `when` | Dates |
+|---|---|
+| `10 Tishrei` | Yom Kippur, every year |
+| `10 Tishrei 5787` | Yom Kippur of 5787 only |
+| `* Elul` | The whole month of Elul |
+| `1,30` | Every Rosh Chodesh (the 1st, and the 30th when there is one) |
+| `* * * Shabbat` or `* * * שבת` | Every Shabbat |
+| `* Elul * Shabbat` | Every Shabbat of Elul |
+| `13 * * Friday` | Friday the 13th (with `"calendar": "gregorian"`) |
+| `1-3,10-12 Nisan-Sivan,Elul 5787-5789` | The 1st to the 3rd and the 10th to the 12th of each of Nisan, Iyar, Sivan and Elul, in the years 5787 to 5789 |
+| `20 Av - 10 Tishrei` | From 20 Av to Yom Kippur, every year |
+| `20 Av 5787 - 10 Tishrei 5788` | The same period, once |
+| `20 Av - 10 Tishrei 5788` or `20 Av 5787 - 10 Tishrei` | The same as the line above: a year at one end is enough |
+| `1 - 10` | The 1st to the 10th of every month |
+| `25 Kislev +8` | Chanukah, whether Kislev has 29 or 30 days |
+| `25 Kislev 5787 +8` | Chanukah of 5787 only |
+| `* * * Friday +2` | Every Friday and Shabbat |
+| `* * * Shabbat @ 20 Av - 10 Tishrei` | Every Shabbat of the period |
+| `1 @ 1 Elul 5787 - 30 Nisan 5788` | The 1st of every month, from Elul 5787 to Nisan 5788 |
+| `* * * Shabbat @ 1,30 @ 1 Cheshvan - 30 Nisan` | A Shabbat that is also Rosh Chodesh, from Cheshvan to Nisan |
+
+A period ends on the first day that matches its end date, so write a day there: `1 Av - 29 Elul`, not `* Av - * Elul`. A period longer than a year needs a year at both ends. If the month does not have the end day that year (such as 30 Cheshvan in a short one), the period ends on the last day of the month.
+
+When rules overlap, the most specific wins: the one with the fewest dates a year (if equal, one with a year, then the first one listed). For example, Shabbat (about 50) gives way to Rosh Chodesh (about 20), both to Chanukah (8), all of them to Yom Kippur (1), and the general rule to every other. Elul (29) also wins over Shabbat, unless you add a rule for `* Elul * Shabbat`. When the winning rule's folder is missing or has no pictures, the next rule that matches today is used, so the general pictures come last. If no rule has a picture, the last picture stays. A rule that is invalid is skipped, and the log says why. The day changes at midnight, not at sunset.
 
 ## Keeping the pictures private (optional)
 
@@ -113,31 +184,41 @@ Run `release/uninstall.exe` as the same Windows user. After one confirmation it 
 | `Src/uninstall.ps1` | Built into `uninstall.exe`. |
 | `Src/SetupWindow.ps1` | The window of the installer and the uninstaller, and the step runner they share. |
 | `Src/Modules/Config.psm1` | Validates downloaded config files and chooses the day's picture. |
-| `Src/Modules/Schedule.psm1` | Chooses the picture folder of a date from the schedule rules (Hebrew and Gregorian calendars). |
+| `Src/Modules/Schedule.psm1` | Chooses the picture folder of a date from the schedule rules. |
+| `Src/Modules/When.psm1` | Reads the `when` expressions and finds their dates. |
+| `Src/Modules/Calendar.psm1` | The calendars, Hebrew and Gregorian, with the names of their months and weekdays. |
 | `Src/Modules/Remote.psm1` | Downloads files and lists the picture folder from the repository. |
 | `Src/Modules/Crypto.psm1` | Decrypts `.enc` pictures and stores the key. |
 | `Src/Modules/KeyPrompt.psm1` | The window that asks for the key. |
 | `Src/Modules/Image.psm1` | Checks a picture and saves it as PNG. |
 | `Src/Modules/Wallpaper.psm1` | Sets the desktop wallpaper and the lock screen. |
 
-Downloaded files are not trusted blindly: a new `config.json` must keep the installed repository and task name, `imageDir` must stay inside the repository, and sizes are limited. If a download fails, the last good picture is used.
+Downloaded files are not trusted blindly: a new `config.json` must keep the installed repository and task name, at least one of its rules must be valid, the folder of a rule must stay inside the repository, and sizes are limited. If a download fails, the last good picture is used.
 
 The daily run logs to `%APPDATA%\.wallpaper_rotation\logs` (its last 30 runs); the installer and uninstaller log to `%TEMP%\wallpaper_rotation_install.log` and `wallpaper_rotation_uninstall.log`. The picture of the day is kept in `%TEMP%\wallpaper_rotation_images`. Nothing stays behind after uninstalling except these two log files in `%TEMP%`, which Windows cleans up.
 
 ## Development
 
-Run the tests on Windows with [Pester](https://pester.dev/) 5:
+The tests run all of the code, and the CI fails when a line or a branch has none. On Windows, with [Pester](https://pester.dev/) 5.7 (the tests that change the wallpaper run only in the CI, so on your own computer it lists their code as not run):
 
 ```powershell
-Invoke-Pester .\Tests
+.\Tests\RunAll.ps1
 ```
 
+The Python scripts, with `coverage`, `numpy` and `pillow`:
+
 ```bash
-python3 -m unittest discover -s Tests -p 'test_*.py'
+python3 -m coverage run --branch --source=scripts -m unittest discover -s Tests -p 'test_*.py' && python3 -m coverage report -m
+```
+
+The guide page, with [Playwright](https://playwright.dev/):
+
+```bash
+node --test Tests/page.test.js
 ```
 
 GitHub Actions:
 
 - `auto-update-config.yml` points `Src/config.json` and `Src/install.ps1` at the fork and at the branch that was pushed, so each event's branch installs from itself. An installed copy keeps following its branch: it ignores a `config.json` that names another one.
 - `build-exe.yml` builds the EXE files with `scripts/build_exe.ps1` ([ps2exe](https://github.com/MScholtes/PS2EXE)) and commits them to `release/`.
-- `windows-wallpaper-tests.yml` runs the tests, then builds the EXE files and runs `Tests/EndToEnd.ps1`, which clicks through their windows on the runner and uploads screenshots of them.
+- `windows-wallpaper-tests.yml` runs the tests, builds the EXE files, and runs `Tests/EndToEnd.ps1`, which clicks through their windows on the runner and uploads screenshots of them.

@@ -6,7 +6,7 @@
 $ImageName = '^(?=[\w\-. ]+$)[\w\-].*?\.(?:jpg|jpeg|png|bmp)(?:\.enc)?$'
 
 function Get-SafeImageDir([string]$ImageDir) {
-    # Returns github.imageDir as a clean relative folder ("backgrounds"), or $null when it
+    # Returns a picture folder as a clean relative one ("backgrounds"), or $null when it
     # could point outside the app folder or change the download URL.
     $path = ($ImageDir -replace '\\', '/').Trim('/')
     if (-not $path) { return $null }
@@ -39,36 +39,32 @@ function Get-SortKey([string]$Name) {
     return $padded + [char]1 + ($Name.Length - $text.Length) + [char]1 + $Name
 }
 
-function Select-DailyImage([string[]]$Names, [datetime]$Date, $PeriodStart = $null) {
+function Select-DailyImage([string[]]$Names, [datetime]$Date, $Place = $null) {
     # Returns the file of the day: the pictures in natural order of their names, one per
     # day, going round again after the last one. It depends only on the date and the files
     # that exist, so every computer shows the same image, and adding or deleting files
-    # needs no bookkeeping. Normally the day counts from 2000-01-01; with a PeriodStart
-    # (a schedule rule's first day) it counts from that day, so the period starts with the
-    # first picture.
+    # needs no bookkeeping. Normally the day counts from 2000-01-01; a Place (the date's
+    # place among the dates of a schedule rule, from 0) is used instead when it is given, so
+    # the rule's first date shows the first picture.
     $images = [string[]]@($Names | Where-Object { Test-ImageName $_ })
     if (-not $images) { return $null }
     $keys = [string[]]@($images | ForEach-Object { Get-SortKey $_ })
     [Array]::Sort($keys, $images, [StringComparer]::Ordinal)
-    $first = if ($PeriodStart -is [datetime]) { $PeriodStart.Date } else { [datetime]'2000-01-01' }
-    $day = [math]::Max(0, [int][math]::Floor(($Date.Date - $first).TotalDays))
-    return $images[$day % $images.Count]
+    if ($null -eq $Place) { $Place = [math]::Max(0, ($Date.Date - [datetime]'2000-01-01').Days) }
+    return $images[$Place % $images.Count]
 }
 
 function Test-Config($Config, $Installed) {
     # True when a downloaded config is complete and names the same repository, branch and
     # task as the installed config, so a remote change cannot redirect the app: each event
-    # has its own branch, and an installation keeps following the one it came from. The
-    # schedule, if any, must at least be a list of rules; a faulty rule is skipped later.
+    # has its own branch, and an installation keeps following the one it came from. Its
+    # schedule is checked by Test-Schedule.
     return [bool](
         $Config.github.username -eq $Installed.github.username -and
         $Config.github.repository -eq $Installed.github.repository -and
         $Config.github.branch -ceq $Installed.github.branch -and
         $Config.system.taskName -eq $Installed.system.taskName -and
         $Config.github.branch -match '^[\w./-]+$' -and $Config.github.branch -notmatch '\.\.' -and
-        (Get-SafeImageDir $Config.github.imageDir) -and
-        ($null -eq $Config.github.includeSubfolders -or $Config.github.includeSubfolders -is [bool]) -and
-        ($null -eq $Config.schedule -or ($Config.schedule -is [pscustomobject] -and $Config.schedule.rules -is [array])) -and
         ($Config.wallpaper.time -as [datetime])
     )
 }

@@ -1,8 +1,9 @@
 # Runs every day and at logon (see install.ps1). Refreshes config.json from GitHub, picks
-# the day's image from the pictures of the repository's image folder (and, if asked, its
-# subfolders) in the order of their names, one per day and round again after the last,
-# downloads just that image and sets it as the wallpaper. The only picture kept on the
+# the day's image from the pictures of the folder that its schedule gives for the day (and, if
+# asked, its subfolders) in the order of their names, one per day and round again after the
+# last, downloads just that image and sets it as the wallpaper. The only picture kept on the
 # computer is today's, in %TEMP%.
+param([string]$AppDir = "$PSScriptRoot\..")   # the installed app: its config, key, settings and logs
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -10,10 +11,9 @@ foreach ($module in 'Config', 'Schedule', 'Remote', 'Crypto', 'KeyPrompt', 'Imag
     Import-Module "$PSScriptRoot/Modules/$module.psm1"
 }
 
-$AppDir = Split-Path $PSScriptRoot
 $CacheDir = Join-Path $AppDir 'cache'
 $ImagesDir = Join-Path $env:TEMP 'wallpaper_rotation_images'
-$ConfigPath = Join-Path $PSScriptRoot 'config.json'
+$ConfigPath = Join-Path $AppDir 'Src\config.json'
 $KeyPath = Join-Path $AppDir 'key.dat'
 $LogDir = Join-Path $AppDir 'logs'
 $LogFile = Join-Path $LogDir ('daily_run_{0:yyyy-MM-dd_HH-mm-ss}.log' -f (Get-Date))
@@ -38,6 +38,7 @@ function Update-Config {
     try {
         $remote = [Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xFEFF) | ConvertFrom-Json
         if (-not (Test-Config $remote $local)) { throw 'it is incomplete or names another repository or task' }
+        if (-not (Test-Schedule $remote)) { throw 'none of its schedule rules can be used' }
     }
     catch {
         Write-Log "Keeping the local config.json, the repository's copy is invalid: $_"
@@ -93,35 +94,25 @@ function Get-RemoteImage([string]$Url) {
 }
 
 function Get-ImagePath($Config) {
-    # The repository path of today's image, e.g. "backgrounds/3.jpg". The folder is listed
-    # on GitHub, so added and deleted files count at once. It is the folder of the schedule
-    # rule that covers today (see Schedule.psm1) or else github.imageDir; if the rule's
-    # folder is missing or empty, github.imageDir.
-    $folder = Get-SafeImageDir $Config.github.imageDir
-    if (-not $folder) { throw "Unsupported github.imageDir: $($Config.github.imageDir)" }
-    $subfolders = $Config.github.includeSubfolders -eq $true
+    # The repository path of today's image, e.g. "backgrounds/3.jpg". It comes from the first
+    # folder that has images, of the schedule rules that cover today, the most specific first
+    # (see Schedule.psm1). The folders are listed on GitHub, so added and deleted files count
+    # at once.
     $today = Get-Date
+    $schedule = Get-ScheduleFolders $Config $today
+    foreach ($note in $schedule.Notes) { Write-Log $note }
 
-    $plan = Get-ScheduleFolder $Config $today
-    foreach ($note in $plan.Notes) { Write-Log $note }
-    if ($plan.Dir) {
-        $ruleSubfolders = if ($null -ne $plan.Subfolders) { $plan.Subfolders } else { $subfolders }
-        try {
-            $names = Get-RemoteFileNames $Config $plan.Dir -Recurse:$ruleSubfolders
-            $name = Select-DailyImage $names $today $plan.PeriodStart
-            if ($name) {
-                Write-Log "Today's image, from the schedule rule ""$($plan.RuleName)"": $($plan.Dir)/$name"
-                return "$($plan.Dir)/$name"
-            }
-            Write-Log "The folder $($plan.Dir) of the schedule rule ""$($plan.RuleName)"" has no images; using $folder."
+    foreach ($folder in $schedule.Folders) {
+        $from = "$($folder.Dir)$(if ($folder.Subfolders) { ' and its subfolders' }) ($($folder.Source))"
+        try { $name = Select-DailyImage (Get-RemoteFileNames $Config $folder.Dir -Recurse:$folder.Subfolders) $today $folder.Place }
+        catch { Write-Log "Cannot list $from`: $_"; continue }
+        if ($name) {
+            Write-Log "Today's image, from $from`: $name"
+            return "$($folder.Dir)/$name"
         }
-        catch { Write-Log "The folder $($plan.Dir) of the schedule rule ""$($plan.RuleName)"" cannot be listed ($_); using $folder." }
+        Write-Log "No images (jpg, jpeg, png or bmp) in $from."
     }
-
-    $name = Select-DailyImage (Get-RemoteFileNames $Config $folder -Recurse:$subfolders) $today
-    if (-not $name) { throw "There are no images (jpg, jpeg, png or bmp) in $folder$(if ($subfolders) { ' or its subfolders' })." }
-    Write-Log "Today's image: $folder/$name"
-    return "$folder/$name"
+    throw 'no schedule rule has an image for today'
 }
 
 New-Item -ItemType Directory -Force -Path $LogDir, $CacheDir, $ImagesDir | Out-Null
