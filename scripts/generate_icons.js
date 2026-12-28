@@ -1,5 +1,6 @@
-// Draws Src/icons/install.ico and Src/icons/uninstall.ico.
-// Usage: node scripts/generate_icons.js [output folder]   (needs Playwright with Chromium)
+// Draws Src/icons/install.ico and Src/icons/uninstall.ico, and for the site docs/logo.svg and
+// docs/favicon.svg, which have no arrow.
+// Usage: node scripts/generate_icons.js   (needs Playwright with Chromium)
 //
 // The icons of the project's versions are one family: a monitor, slanted gradient strokes
 // whose bottom is cut by a mountain range, a sun cut out of them, and an install/uninstall
@@ -9,6 +10,12 @@ const fs = require("fs");
 const path = require("path");
 
 const FRAME = "#6d3fd6", ARROW = "#e11d74";
+// The site shows the logo mostly on dark purple: a lighter frame around a lit screen.
+const SITE = { frame: "#9a78f5", screen: "#fbf8ff" };
+
+// The arrow of each icon, for the large and the small drawing.
+const INSTALL = ["M216 702l74-78h-46v-52h-56v52h-46z", "M5 29l5-5H7v-2.5H3V24H0z"];
+const UNINSTALL = ["M216 572l74 78h-46v52h-56v-52h-46z", "M5 21.5l5 5H7V29H3v-2.5H0z"];
 
 // Slanted strokes, drawn on a 1024 grid: [x1, y1, x2, y2, width, center of the gradient].
 // The countdown version: "10", with the sun as the hole of the zero, on a monitor that
@@ -64,31 +71,29 @@ const cutOut = (body, holes) =>
 const wordSvg = ({ letters, place }, color, width) =>
   `<path d="${letters}" transform="${place}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
 
-function largeIcon(up, size) {
+function largeIcon({ arrow, size = 256, frame = FRAME, screen }) {
   const word = size >= 128 && MARK.word; // unreadable below that
   const frameWidth = Math.max(20, 1000 / size); // at least 1.3 pixels
-  const body = `<rect x="153" y="141" width="718" height="499" rx="36" fill="none" stroke="${FRAME}" stroke-width="${frameWidth}"/>
-    <g fill="${FRAME}">${rect(474, 640, 76, 56)}${rect(394, 690, 236, 28, 14)}</g>${markSvg(MARK, 122)}`;
-  const holes = rect(96, 548, 220, 220, 16) +
+  const body = `<rect x="153" y="141" width="718" height="499" rx="36" fill="none" stroke="${frame}" stroke-width="${frameWidth}"/>
+    <g fill="${frame}">${rect(474, 640, 76, 56)}${rect(394, 690, 236, 28, 14)}</g>${markSvg(MARK, 122)}`;
+  const holes = (arrow ? rect(96, 548, 220, 220, 16) : "") +
     MARK.rings.map(x => rect(x - 36, 66, 72, 142, 36)).join("") +
     (word ? wordSvg(word, "#000", 38) : "");
-  const arrow = up ? "M216 572l74 78h-46v52h-56v-52h-46z" : "M216 702l74-78h-46v-52h-56v52h-46z";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="126 39 772 772">${cutOut(body, holes)}
-    <g fill="${FRAME}">${MARK.rings.map(x => rect(x - 18, 84, 36, 106, 18)).join("")}</g>
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="126 39 772 772">${screen ? `<g fill="${screen}">${rect(153, 141, 718, 499, 36)}</g>` : ""}${cutOut(body, holes)}
+    <g fill="${frame}">${MARK.rings.map(x => rect(x - 18, 84, 36, 106, 18)).join("")}</g>
     ${word ? wordSvg(word, FRAME, 13) : ""}
-    <g fill="${ARROW}"><path d="${arrow}"/>${rect(142, 718, 148, 24, 6)}</g></svg>`;
+    ${arrow ? `<g fill="${ARROW}"><path d="${arrow[0]}"/>${rect(142, 718, 148, 24, 6)}</g>` : ""}</svg>`;
 }
 
 // 16 to 24 pixels: the same idea without the stand, with an arrow large enough to read.
 // Even coordinates fall on whole pixels at 16.
-function smallIcon(up) {
+function smallIcon({ arrow, frame = FRAME, screen }) {
   const mark = MARK.small;
-  const body = `<rect x="1" y="5" width="30" height="20" rx="2" fill="none" stroke="${FRAME}" stroke-width="2"/>${markSvg(mark, 6)}`;
-  const holes = rect(0, 20, 12, 12) + mark.rings.map(x => rect(x - 2, 0, 4, 9)).join("");
-  const arrow = up ? "M5 21.5l5 5H7V29H3v-2.5H0z" : "M5 29l5-5H7v-2.5H3V24H0z";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${cutOut(body, holes)}
-    <g fill="${FRAME}">${mark.rings.map(x => rect(x - 1, 2, 2, 6)).join("")}</g>
-    <g fill="${ARROW}"><path d="${arrow}"/>${rect(0, 30, 10, 2)}</g></svg>`;
+  const body = `<rect x="1" y="5" width="30" height="20" rx="2" fill="none" stroke="${frame}" stroke-width="2"/>${markSvg(mark, 6)}`;
+  const holes = (arrow ? rect(0, 20, 12, 12) : "") + mark.rings.map(x => rect(x - 2, 0, 4, 9)).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${screen ? `<g fill="${screen}">${rect(1, 5, 30, 20, 2)}</g>` : ""}${cutOut(body, holes)}
+    <g fill="${frame}">${mark.rings.map(x => rect(x - 1, 2, 2, 6)).join("")}</g>
+    ${arrow ? `<g fill="${ARROW}"><path d="${arrow[1]}"/>${rect(0, 30, 10, 2)}</g>` : ""}</svg>`;
 }
 
 // An ICO file: a directory of PNG images.
@@ -111,18 +116,20 @@ function ico(images) {
 }
 
 (async () => {
-  const outDir = process.argv[2] || path.join(__dirname, "..", "Src", "icons");
+  const root = path.join(__dirname, "..");
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  for (const [name, up] of [["install", false], ["uninstall", true]]) {
+  for (const [name, arrow] of [["install", INSTALL], ["uninstall", UNINSTALL]]) {
     const images = [];
     for (const size of [16, 20, 24, 32, 48, 64, 128, 256]) {
-      const svg = size < 32 ? smallIcon(up) : largeIcon(up, size);
+      const svg = size < 32 ? smallIcon({ arrow }) : largeIcon({ arrow, size });
       await page.setViewportSize({ width: size, height: size });
       await page.setContent(`<style>body{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${svg}`);
       images.push({ size, png: await page.screenshot({ omitBackground: true }) });
     }
-    fs.writeFileSync(path.join(outDir, `${name}.ico`), ico(images));
+    fs.writeFileSync(path.join(root, "Src", "icons", `${name}.ico`), ico(images));
   }
   await browser.close();
+  fs.writeFileSync(path.join(root, "docs", "logo.svg"), largeIcon(SITE) + "\n");
+  fs.writeFileSync(path.join(root, "docs", "favicon.svg"), smallIcon(SITE) + "\n");
 })();

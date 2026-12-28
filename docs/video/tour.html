@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <title>Tour video source</title>
 <style>
-  :root { --navy:#08193f; --blue:#1463e6; --sky:#3aa0ff; --orange:#ff6a13; --sun:#ffb81c; --purple:#7b3fe4; --pink:#ff4f8b; --green:#1f883d;
-    --sunrise: linear-gradient(100deg,#1463e6,#7b3fe4 38%,#ff4f8b 68%,#ff6a13 88%,#ffb81c); }
+  :root { --plum:#1b0b3b; --violet:#6d3fd6; --lilac:#a78bfa; --pink:#e11d74; --amber:#f9a826; --magenta:#a3229a; --coral:#f0566a; --green:#1f883d;
+    --sunrise: linear-gradient(100deg, #5b21b6, #e11d74 55%, #f9a826); }
   * { box-sizing: border-box; }
-  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #06143a; font: 18px/1.5 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; color: #0e1a3b; }
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #17082f; font: 18px/1.5 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; color: #21123f; }
   #stage { position: relative; width: 1280px; height: 720px; overflow: hidden;
-    background: radial-gradient(60rem 28rem at 80% 10%, rgba(123,63,228,.55), transparent 62%), radial-gradient(46rem 26rem at 0% 100%, rgba(255,106,19,.45), transparent 60%), linear-gradient(160deg,#06143a,#0b2a6b 70%,#12388a); }
+    background: radial-gradient(60rem 28rem at 80% 10%, rgba(163,34,154,.55), transparent 62%), radial-gradient(46rem 26rem at 0% 100%, rgba(225,29,116,.45), transparent 60%), linear-gradient(160deg,#17082f,#34137a 70%,#4c1d95); }
   .scene { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; }
   .scene.on { opacity: 1; visibility: visible; }
 
@@ -21,85 +21,85 @@
   #cap small { display: block; font-size: 22px; font-weight: 500; opacity: .85; margin-top: 2px; }
   #cap code, .card code { white-space: nowrap; font-family: ui-monospace, Consolas, monospace; direction: ltr; unicode-bidi: isolate; background: rgba(255,255,255,.16); padding: 0 .35em; border-radius: 6px; font-size: .9em; }
   #cursor { position: absolute; z-index: 60; left: 0; top: 0; width: 30px; height: 30px; transform: translate(640px, 360px); transition: transform .9s cubic-bezier(.45,.05,.2,1); pointer-events: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
-  .ripple { position: absolute; z-index: 59; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 3px solid #ffb81c; animation: rip .6s ease-out forwards; pointer-events: none; }
+  .ripple { position: absolute; z-index: 59; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 3px solid #f9a826; animation: rip .6s ease-out forwards; pointer-events: none; }
   @keyframes rip { to { transform: scale(4); opacity: 0; } }
 
   /* ---- generic title / outro ---- */
   .center { display: grid; place-items: center; text-align: center; color: #fff; }
   .center img { width: 250px; filter: drop-shadow(0 20px 30px rgba(0,0,0,.5)); }
   .center h1 { font-size: 60px; line-height: 1.1; margin: 10px 0 8px; letter-spacing: -.02em; }
-  .center h1 em { font-style: normal; background: linear-gradient(100deg,#ffb81c,#ff6a13 55%,#ff4f8b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .center h1 em { font-style: normal; background: linear-gradient(100deg, #f9a826, #f0566a 60%, #f0429a); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .center p { font-size: 28px; margin: 0; opacity: .92; }
-  .center .url { margin-top: 18px; display: inline-block; font-size: 26px; font-weight: 800; padding: 8px 24px; border-radius: 99px; background: linear-gradient(135deg,#ff8a2b,#ff6a13 45%,#ff4f8b 130%); }
+  .center .url { color: #fff; margin-top: 18px; display: inline-block; font-size: 26px; font-weight: 800; padding: 8px 24px; border-radius: 99px; background: linear-gradient(135deg, #e11d74, #ee4f52 75%, #f9a826 150%); }
 
   /* ---- browser window (Windows style: tabs, caption buttons on the right) ---- */
   .browser { position: absolute; left: 64px; top: 40px; width: 1152px; height: 540px; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 30px 70px rgba(0,0,0,.55); direction: ltr; font-family: "Segoe UI", system-ui, sans-serif; }
   .bar { background: #dfe5f1; }
   .tabs-row { height: 36px; display: flex; align-items: flex-end; padding-left: 10px; gap: 6px; }
   .tab { background: #f7f9fd; border-radius: 9px 9px 0 0; height: 30px; width: 230px; padding: 0 12px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #222; }
-  .tab .fav { width: 14px; height: 14px; border-radius: 3px; background: linear-gradient(135deg,#1463e6,#ff6a13); flex: none; } .tab .tt { flex: 1; white-space: nowrap; overflow: hidden; } .tab .x { font-size: 12px; opacity: .7; }
+  .tab .fav { width: 14px; height: 14px; border-radius: 3px; background: linear-gradient(135deg,#6d3fd6,#e11d74); flex: none; } .tab .tt { flex: 1; white-space: nowrap; overflow: hidden; } .tab .x { font-size: 12px; opacity: .7; }
   .plus { padding: 0 8px 7px; font-size: 18px; color: #3a4668; }
   .wc { margin-left: auto; display: flex; align-self: flex-start; height: 34px; }
   .wc b { width: 46px; display: grid; place-items: center; font-weight: 400; font-size: 13px; color: #222; font-family: "Segoe UI Symbol", system-ui, sans-serif; }
   .wc .sq::before { content: ""; width: 10px; height: 10px; border: 1.3px solid #222; display: block; }
   .wc .cl { background: #e81123; color: #fff; }
-  .addr { height: 40px; background: #f7f9fd; display: flex; align-items: center; gap: 16px; padding: 0 14px; color: #55627f; font-size: 16px; border-bottom: 1px solid #d6dcea; }
+  .addr { height: 40px; background: #f7f9fd; display: flex; align-items: center; gap: 16px; padding: 0 14px; color: #655a7d; font-size: 16px; border-bottom: 1px solid #d6dcea; }
   .url { flex: 1; background: #eaeff8; border-radius: 99px; padding: 3px 16px; font-size: 14px; color: #3a4668; font-family: ui-monospace, Consolas, monospace; white-space: nowrap; overflow: hidden; }
   .page { position: relative; height: 464px; background: #fff; overflow: hidden; font-size: 17px; }
   .head { background: #f3f5fa; border-bottom: 1px solid #d6dcea; padding: 14px 26px 0; }
   .crumb { font-size: 22px; display: flex; align-items: center; gap: 10px; }
-  .crumb b { color: #1463e6; } .crumb .pub { font-size: 12px; border: 1px solid #aab4ca; border-radius: 99px; padding: 0 9px; color: #55627f; }
-  .crumb .forked { font-size: 14px; color: #55627f; margin-left: 6px; }
+  .crumb b { color: #6d3fd6; } .crumb .pub { font-size: 12px; border: 1px solid #aab4ca; border-radius: 99px; padding: 0 9px; color: #655a7d; }
+  .crumb .forked { font-size: 14px; color: #655a7d; margin-left: 6px; }
   .tabs { display: flex; gap: 22px; margin-top: 10px; font-size: 16px; color: #3a4668; }
-  .tabs span { padding: 6px 2px 9px; } .tabs .act { border-bottom: 3px solid #ff6a13; font-weight: 700; color: #0e1a3b; }
+  .tabs span { padding: 6px 2px 9px; } .tabs .act { border-bottom: 3px solid #e11d74; font-weight: 700; color: #21123f; }
   .row { display: flex; align-items: center; gap: 10px; padding: 9px 26px; border-bottom: 1px solid #e6eaf4; }
   .row .m { margin-left: auto; color: #6b7794; font-size: 14px; }
   .toolbar { display: flex; align-items: center; gap: 10px; padding: 12px 26px; }
   .gbtn { border: 1px solid #c4ccdf; background: #f6f8fc; border-radius: 8px; padding: 5px 14px; font-weight: 700; font-size: 15px; color: #26324f; transition: box-shadow .2s, background .2s; }
   .gbtn.green { background: var(--green); color: #fff; border-color: #1a7f37; }
-  .gbtn.press { box-shadow: 0 0 0 5px rgba(255,106,19,.45); }
+  .gbtn.press { box-shadow: 0 0 0 5px rgba(225,29,116,.45); }
   .push { margin-left: auto; display: flex; gap: 10px; }
 
-  .overlay { position: absolute; inset: 0; background: rgba(20,30,60,.45); display: grid; place-items: center; opacity: 0; visibility: hidden; transition: opacity .25s; }
+  .overlay { position: absolute; inset: 0; background: rgba(33,18,63,.45); display: grid; place-items: center; opacity: 0; visibility: hidden; transition: opacity .25s; }
   .overlay.on { opacity: 1; visibility: visible; }
   .modal { width: 560px; background: #fff; border-radius: 14px; padding: 22px 26px; box-shadow: 0 20px 50px rgba(0,0,0,.4); }
   .modal h3 { margin: 0 0 12px; font-size: 22px; }
   .fld { display: flex; gap: 12px; margin-bottom: 12px; align-items: center; } .fld label { width: 150px; font-weight: 700; font-size: 15px; }
   .inp { flex: 1; border: 1px solid #b7c0d6; border-radius: 8px; padding: 6px 12px; font-size: 16px; background: #fff; min-height: 34px; font-family: ui-monospace, Consolas, monospace; }
-  .inp.act { border-color: #1463e6; box-shadow: 0 0 0 3px rgba(20,99,230,.25); }
+  .inp.act { border-color: #6d3fd6; box-shadow: 0 0 0 3px rgba(109,63,214,.25); }
   .dd { position: absolute; background: #fff; border: 1px solid #c4ccdf; border-radius: 10px; box-shadow: 0 14px 30px rgba(0,0,0,.25); padding: 10px; width: 300px; opacity: 0; visibility: hidden; transition: opacity .2s; z-index: 5; }
   .dd.on { opacity: 1; visibility: visible; }
   .dd .it { padding: 6px 10px; border-radius: 6px; font-size: 15px; } .dd .it.hi { background: #e6efff; }
 
-  .drop { margin: 10px 26px; height: 150px; border: 3px dashed #9db4e6; border-radius: 14px; display: grid; place-items: center; color: #55627f; font-size: 19px; background: #f6f9ff; }
+  .drop { margin: 10px 26px; height: 150px; border: 3px dashed #9db4e6; border-radius: 14px; display: grid; place-items: center; color: #655a7d; font-size: 19px; background: #f6f9ff; }
   .thumb { width: 64px; height: 40px; border-radius: 6px; overflow: hidden; display: inline-block; vertical-align: middle; }
   .thumb svg { width: 100%; height: 100%; display: block; }
   .flyfile { position: absolute; display: flex; gap: 10px; align-items: center; background: #fff; border: 1px solid #c4ccdf; border-radius: 10px; padding: 6px 12px; box-shadow: 0 10px 24px rgba(0,0,0,.25); font-weight: 700; z-index: 6; transition: transform .9s cubic-bezier(.45,.05,.2,1), opacity .3s; }
 
   /* config editor */
   .editor { display: grid; grid-template-columns: 1fr 420px; height: 464px; }
-  .code { background: #0d1530; color: #dbe6ff; font: 14px/1.46 ui-monospace, Consolas, monospace; padding: 12px 0; overflow: hidden; }
+  .code { background: #0d1530; color: #e9e0ff; font: 14px/1.46 ui-monospace, Consolas, monospace; padding: 12px 0; overflow: hidden; }
   .ln { padding: 0 16px 0 52px; position: relative; white-space: pre; transition: background .25s; }
   .ln::before { content: attr(data-n); position: absolute; left: 12px; color: #5f719f; width: 26px; text-align: right; }
-  .ln.hl { background: rgba(255,184,28,.2); box-shadow: inset 4px 0 0 #ffb81c; }
-  .ln .k { color: #ffc27a; } .ln .s { color: #8ee0a7; } .ln .b { color: #79b8ff; } .ln.edit .s, .ln.edit .b { color: #fff; background: rgba(20,99,230,.5); border-radius: 4px; }
+  .ln.hl { background: rgba(249,168,38,.2); box-shadow: inset 4px 0 0 #f9a826; }
+  .ln .k { color: #ffc27a; } .ln .s { color: #8ee0a7; } .ln .b { color: #79b8ff; } .ln.edit .s, .ln.edit .b { color: #fff; background: rgba(109,63,214,.5); border-radius: 4px; }
   .side { background: #f3f5fa; padding: 22px 24px; direction: rtl; border-left: 1px solid #d6dcea; display: flex; flex-direction: column; gap: 12px; }
-  .card { background: #fff; border: 1px solid #d6dcea; border-radius: 16px; padding: 16px 18px; box-shadow: 0 8px 22px rgba(20,60,140,.12); opacity: 0; transform: translateY(10px); transition: all .35s; }
+  .card { background: #fff; border: 1px solid #d6dcea; border-radius: 16px; padding: 16px 18px; box-shadow: 0 8px 22px rgba(76,29,149,.12); opacity: 0; transform: translateY(10px); transition: all .35s; }
   .card.on { opacity: 1; transform: none; }
-  .card .key { direction: ltr; text-align: left; font: 800 20px ui-monospace, Consolas, monospace; color: #0b2a6b; word-break: break-all; }
+  .card .key { direction: ltr; text-align: left; font: 800 20px ui-monospace, Consolas, monospace; color: #34137a; word-break: break-all; }
   .card p { margin: 6px 0 8px; font-size: 20px; line-height: 1.45; }
   .tag { display: inline-block; font-size: 15px; font-weight: 800; padding: 1px 12px; border-radius: 99px; color: #fff; }
-  .tag.chg { background: var(--orange); } .tag.auto { background: #1463e6; } .tag.keep { background: #6b7794; }
+  .tag.chg { background: var(--pink); } .tag.auto { background: #6d3fd6; } .tag.keep { background: #6b7794; }
   .editor-note { font-size: 15px; color: #6b7794; text-align: center; }
 
   /* actions */
   .banner { margin: 12px 26px; border: 1px solid #e3c25a; background: #fff8dd; border-radius: 10px; padding: 12px 16px; display: flex; align-items: center; gap: 14px; font-size: 16px; }
   .run { display: flex; align-items: center; gap: 14px; padding: 14px 26px; border-bottom: 1px solid #e6eaf4; font-size: 19px; }
-  .st { width: 24px; height: 24px; border-radius: 50%; border: 4px solid #cfd8ee; border-top-color: #1463e6; animation: spin .9s linear infinite; flex: none; }
+  .st { width: 24px; height: 24px; border-radius: 50%; border: 4px solid #cfd8ee; border-top-color: #6d3fd6; animation: spin .9s linear infinite; flex: none; }
   .st.ok { animation: none; background: var(--green); border-color: var(--green); position: relative; } .st.ok::after { content: "✓"; position: absolute; inset: -4px 0 0; color: #fff; font-size: 16px; text-align: center; font-weight: 900; line-height: 24px; }
   .st.q { animation: none; border-color: #cfd8ee; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .toast { position: absolute; top: 14px; right: 20px; background: #0e1a3b; color: #fff; padding: 10px 18px; border-radius: 12px; font-weight: 700; opacity: 0; transform: translateY(-10px); transition: all .3s; z-index: 9; }
+  .toast { position: absolute; top: 14px; right: 20px; background: #21123f; color: #fff; padding: 10px 18px; border-radius: 12px; font-weight: 700; opacity: 0; transform: translateY(-10px); transition: all .3s; z-index: 9; }
   .toast.on { opacity: 1; transform: none; }
 
   /* desktop */
@@ -109,9 +109,9 @@
   .wp.on { opacity: 1; }
   .wptxt { position: absolute; left: 0; right: 0; bottom: 20%; text-align: center; }
   .wptxt span { display: inline-block; background: rgba(0,0,0,.42); padding: 6px 28px; border-radius: 14px; color: #fff; font-weight: 800; font-size: 46px; text-shadow: 0 3px 8px rgba(0,0,0,.6); direction: rtl; }
-  .wptxt b { color: var(--sun); }
+  .wptxt b { color: var(--amber); }
   .dicons { position: absolute; left: 14px; top: 14px; display: grid; gap: 14px; z-index: 2; }
-  .taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: rgba(20,26,48,.82); backdrop-filter: blur(10px); display: flex; justify-content: center; align-items: center; gap: 12px; z-index: 3; }
+  .taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: rgba(27,15,56,.82); backdrop-filter: blur(10px); display: flex; justify-content: center; align-items: center; gap: 12px; z-index: 3; }
   .taskbar i { width: 28px; height: 28px; border-radius: 7px; background: rgba(255,255,255,.28); }
   .taskbar .start { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 24px; height: 24px; } .taskbar .start u { background: #4cc2ff; border-radius: 1px; display: block; }
   .taskbar .tray { position: absolute; right: 14px; top: 3px; color: #fff; font-size: 12px; line-height: 1.25; text-align: right; font-family: "Segoe UI", system-ui, sans-serif; opacity: .95; }
@@ -120,13 +120,13 @@
   .instwin.on { opacity: 1; visibility: visible; transform: translate(-50%, -50%); }
   .instwin .tb { background: #f1f4fb; padding: 0 0 0 14px; font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: space-between; height: 32px; border-bottom: 1px solid #d6dcea; font-family: "Segoe UI", system-ui, sans-serif; } .instwin .tb .wc { height: 32px; } .instwin .tb .wc b { width: 44px; } .instwin .bd { padding: 18px 22px; }
   .pb { height: 12px; background: #dbe3f5; border-radius: 9px; overflow: hidden; margin: 12px 0; } .pb i { display: block; height: 100%; width: 0; background: var(--sunrise); transition: width 3.4s linear; }
-  .stp { font-size: 16px; color: #55627f; padding: 2px 0; display: flex; gap: 8px; } .stp.ok { color: #12783b; font-weight: 700; } .stp .d { width: 18px; text-align: center; }
-  .dl { position: absolute; top: 12px; right: 12px; background: #fff; color: #0e1a3b; border-radius: 12px; padding: 10px 16px; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.4); opacity: 0; transition: opacity .3s; z-index: 6; }
+  .stp { font-size: 16px; color: #655a7d; padding: 2px 0; display: flex; gap: 8px; } .stp.ok { color: #12783b; font-weight: 700; } .stp .d { width: 18px; text-align: center; }
+  .dl { position: absolute; top: 12px; right: 12px; background: #fff; color: #21123f; border-radius: 12px; padding: 10px 16px; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.4); opacity: 0; transition: opacity .3s; z-index: 6; }
   .dl.on { opacity: 1; }
   .dfile { position: absolute; left: 14px; top: 170px; width: 74px; text-align: center; color: #fff; font-size: 14px; opacity: 0; transition: opacity .4s; z-index: 2; }
-  .dfile .ic { width: 54px; height: 54px; border-radius: 10px; margin: 0 auto 4px; background: linear-gradient(135deg,#1463e6,#7b3fe4); display: grid; place-items: center; font-weight: 900; font-size: 13px; }
+  .dfile img { display: block; width: 60px; margin: 0 auto 4px; border-radius: 10px; }
   .dfile.on { opacity: 1; }
-  .dfile.sel .ic { box-shadow: 0 0 0 4px rgba(255,184,28,.8); }
+  .dfile.sel img { box-shadow: 0 0 0 4px rgba(249,168,38,.8); }
   .hue2 svg { filter: hue-rotate(115deg) saturate(1.1); }
   .encbox { margin: 10px 26px; display: grid; gap: 12px; }
   .keyrow { display: flex; gap: 10px; align-items: center; }
@@ -137,15 +137,14 @@
 <div id="stage">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
-      <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b6bff"/><stop offset=".45" stop-color="#ff7aa8"/><stop offset="1" stop-color="#ff9a3c"/></linearGradient>
-      <linearGradient id="m1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b3fe4"/><stop offset="1" stop-color="#ff4f8b"/></linearGradient>
-      <linearGradient id="m2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3aa0ff"/><stop offset="1" stop-color="#0b2a6b"/></linearGradient>
-      <radialGradient id="sunG"><stop offset="0" stop-color="#ffd24a"/><stop offset="1" stop-color="#ff9a1c"/></radialGradient>
+      <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4c1d95"/><stop offset=".45" stop-color="#e11d74"/><stop offset="1" stop-color="#f9a826"/></linearGradient>
+      <linearGradient id="m1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a3229a"/><stop offset="1" stop-color="#f0566a"/></linearGradient>
+      <linearGradient id="m2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#34137a"/></linearGradient>
+      <radialGradient id="sunG"><stop offset="0" stop-color="#ffd76a"/><stop offset="1" stop-color="#f9a826"/></radialGradient>
       <symbol id="scene" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice">
         <rect width="160" height="100" fill="url(#sky)"/><circle cx="104" cy="34" r="16" fill="url(#sunG)"/>
         <polygon points="70,100 112,42 160,100" fill="url(#m1)"/><polygon points="0,100 0,64 44,32 96,100" fill="url(#m2)"/>
-        <polygon points="0,100 0,82 36,70 70,100" fill="#1463e6" opacity=".85"/>
-        <g fill="#1463e6" stroke="#0b2a6b" stroke-width=".4"><rect x="14" y="10" width="14" height="14" rx="2"/><rect x="30" y="10" width="14" height="14" rx="2"/><rect x="14" y="26" width="14" height="14" rx="2"/><rect x="30" y="26" width="14" height="14" rx="2"/></g>
+        <polygon points="0,100 0,82 36,70 70,100" fill="#6d3fd6" opacity=".85"/>
       </symbol>
     </defs>
   </svg>
@@ -153,7 +152,7 @@
   <div id="chap"></div>
 
   <!-- 0 title -->
-  <section class="scene center" id="s-title"><div><img src="../logo.webp" alt=""><h1>ספירה לאחור <em>על הרקע</em></h1><p>מדריך מלא: מההתקנה ועד החלפת תמונה</p></div></section>
+  <section class="scene center" id="s-title"><div><img src="../logo.svg" alt=""><h1>ספירה לאחור <em>על הרקע</em></h1><p>מדריך מלא: מההתקנה ועד החלפת תמונה</p></div></section>
 
   <!-- 1 what you get -->
   <section class="scene" id="s-demo">
@@ -247,7 +246,7 @@
       <div class="page">
         <div class="head"><div class="crumb"><span>your-name</span> / <b>AutoCustomBackgroundDesktop</b> / <span>release</span></div><div class="tabs"><span class="act">Code</span><span>Actions</span><span>Settings</span></div></div>
         <div id="dl-list"><div class="row">📦 <b id="dl-install">install.exe</b><span class="m">updated by Build EXE</span></div><div class="row">📦 uninstall.exe</div></div>
-        <div id="dl-file" style="display:none"><div class="toolbar"><b style="font-size:20px">install.exe</b><div class="push"><div class="gbtn">Raw</div><div class="gbtn green" id="dl-btn">⬇ Download</div></div></div><div style="padding:22px 26px;color:#55627f">Binary file (not shown)</div></div>
+        <div id="dl-file" style="display:none"><div class="toolbar"><b style="font-size:20px">install.exe</b><div class="push"><div class="gbtn">Raw</div><div class="gbtn green" id="dl-btn">⬇ Download</div></div></div><div style="padding:22px 26px;color:#655a7d">Binary file (not shown)</div></div>
         <div class="toast" id="dl-toast">⬇ install.exe downloaded</div>
       </div></div>
   </section>
@@ -258,7 +257,7 @@
       <div class="wp" id="wp1"><svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><use href="#scene"/></svg><div class="wptxt"><span>...עוד <b>10</b> ימים</span></div></div>
       <div class="wp hue2" id="wp2"><svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><use href="#scene"/></svg><div class="wptxt"><span>...עוד <b>9</b> ימים</span></div></div>
       <div class="dicons"><div class="ic2"><i></i>Recycle Bin</div><div class="ic2"><i></i>This PC</div></div>
-      <div class="dfile" id="dfile"><div class="ic">EXE</div>install.exe</div>
+      <div class="dfile" id="dfile"><img src="../logo.svg" alt="">install.exe</div>
       <div class="instwin" id="inst"><div class="tb"><span>install.exe</span><div class="wc"><b>&#8212;</b><b class="cl">&#10005;</b></div></div><div class="bd"><b style="font-size:19px" id="inst-t">Installing…</b><div class="pb"><i id="inst-bar"></i></div>
         <div class="stp" id="is1"><span class="d">○</span>Download the repository ZIP</div><div class="stp" id="is2"><span class="d">○</span>Extract to %APPDATA%\.wallpaper_countdown</div><div class="stp" id="is3"><span class="d">○</span>Register the scheduled task</div><div class="stp" id="is4"><span class="d">○</span>Run the first update</div></div></div>
       <div class="taskbar"><span class="start"><u></u><u></u><u></u><u></u></span><i></i><i></i><i></i><i></i><div class="tray">ENG<br>00:30</div></div>
@@ -284,7 +283,7 @@
   <section class="scene" id="s-enc">
     <div class="browser"><div class="bar"><div class="tabs-row"><div class="tab"><span class="fav"></span><span class="tt">Countdown Wallpaper</span><span class="x">&#10005;</span></div><span class="plus">+</span><div class="wc"><b>&#8212;</b><b class="sq"></b><b class="cl">&#10005;</b></div></div><div class="addr"><span>&#8592;</span><span>&#8594;</span><span>&#10227;</span><div class="url">tsofnatmaman.github.io/AutoCustomBackgroundDesktop/#encrypt</div></div></div>
       <div class="page" style="background:#f3f6fc">
-        <div class="head" style="background:linear-gradient(135deg,#0b2a6b,#1463e6);color:#fff;border:0;padding-bottom:16px"><div class="crumb" style="font-size:26px">🔒 הצפנת תמונות לרקע</div><div style="opacity:.9;margin-top:4px;direction:rtl">הכול קורה בדפדפן שלכם. אף תמונה ואף קוד לא נשלחים לשום מקום.</div></div>
+        <div class="head" style="background:linear-gradient(135deg,#34137a,#6d3fd6);color:#fff;border:0;padding-bottom:16px"><div class="crumb" style="font-size:26px">🔒 הצפנת תמונות לרקע</div><div style="opacity:.9;margin-top:4px;direction:rtl">הכול קורה בדפדפן שלכם. אף תמונה ואף קוד לא נשלחים לשום מקום.</div></div>
         <div class="encbox" style="direction:rtl">
           <div class="keyrow"><b style="font-size:19px">1 · קוד גישה</b><div class="inp" id="en-key" style="direction:ltr;flex:1;min-height:38px"></div><div class="gbtn" id="en-gen">צור קוד</div></div>
           <div class="drop" id="en-drop" style="margin:0;height:110px">2 · גררו את התמונות לכאן</div>
@@ -294,7 +293,7 @@
   </section>
 
   <!-- 10 outro -->
-  <section class="scene center" id="s-outro"><div><img src="../logo.webp" alt="" style="width:200px"><h1>מוכנים? <em>מתחילים</em></h1><p>הורידו את install.exe והרקע שלכם יתחיל לספור</p><div class="url">tsofnatmaman.github.io/AutoCustomBackgroundDesktop</div></div></section>
+  <section class="scene center" id="s-outro"><div><img src="../logo.svg" alt="" style="width:200px"><h1>מוכנים? <em>מתחילים</em></h1><p>הורידו את install.exe והרקע שלכם יתחיל לספור</p><div class="url">tsofnatmaman.github.io/AutoCustomBackgroundDesktop</div></div></section>
 
   <div id="cap"></div>
   <svg id="cursor" viewBox="0 0 24 24"><path d="M3 2l17 8-7 2-3 7z" fill="#fff" stroke="#0b1636" stroke-width="1.5" stroke-linejoin="round"/></svg>
