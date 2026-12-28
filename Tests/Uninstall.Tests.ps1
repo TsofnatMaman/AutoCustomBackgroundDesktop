@@ -2,7 +2,6 @@
 
 BeforeAll {
     Import-Module "$PSScriptRoot/WindowDriver.psm1"
-    Import-Module "$PSScriptRoot/../Src/Modules/Wallpaper.psm1" -Force
 
     function Invoke-Uninstall([switch]$Silent) {
         & "$PSScriptRoot/../Src/uninstall.ps1" -Silent:$Silent | Out-Null
@@ -27,6 +26,7 @@ Describe 'uninstall.ps1' {
         $env:APPDATA = Join-Path $root 'Roaming'
         $env:TEMP = Join-Path $root 'Temp'
         New-Item -ItemType Directory -Force -Path $env:APPDATA, $env:TEMP | Out-Null
+        Import-Module "$PSScriptRoot/../Src/Modules/Wallpaper.psm1" -Force
         Mock Set-ItemProperty { }
         Mock Set-DesktopWallpaper { }
         Mock Set-LockScreenImage { }

@@ -3,7 +3,7 @@
 # subfolders) in the order of their names, one per day and round again after the last,
 # downloads just that image and sets it as the wallpaper. The only picture kept on the
 # computer is today's, in %TEMP%.
-param([string]$AppDir = (Split-Path $PSScriptRoot))   # the installed app: its config, key, settings and logs
+param([string]$AppDir = "$PSScriptRoot\..")   # the installed app: its config, key, settings and logs
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
