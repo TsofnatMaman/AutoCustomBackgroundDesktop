@@ -1,5 +1,5 @@
-// Draws Src/icons/install.ico and Src/icons/uninstall.ico, and for the site docs/logo.svg and
-// docs/favicon.svg, which have no arrow.
+// Draws Src/icons/install.ico and Src/icons/uninstall.ico, and for the site docs/logo.svg, which
+// has no arrow.
 // Usage: node scripts/generate_icons.js   (needs Playwright with Chromium)
 //
 // The icons of the project's versions are one family: a monitor, slanted gradient strokes
@@ -26,7 +26,7 @@ const MARK = {
     [415, 235, 326, 292, 96, [370, 385]],
     [650, 276, 594, 482, 200, [622, 380]],
   ],
-  mountains: "M150 690L336 492 434 607 484 494 590 594 880 690Z",
+  mountains: "M150 690L336 492 434 607 484 494 590 586 700 494 880 690Z",
   sun: [622, 379, 50],
   // "DAYS" climbs the slope between the digits. The letters are drawn 50 high, from their
   // baseline up, so no font is needed.
@@ -42,7 +42,7 @@ const MARK = {
       [13, 10, 10, 12, 3, [12, 14]],
       [21, 11.5, 19.8, 16.5, 7.4, [20.5, 14]],
     ],
-    mountains: "M4 24L11 18 14 21.5 16 18 19.5 21.5 24 24Z",
+    mountains: "M4 24L11 18 14 21.5 16 17.4 19.8 20.6 23.8 17.2 28 24Z",
     sun: [20.4, 14, 1.8],
     rings: [7, 25],
   },
@@ -87,13 +87,13 @@ function largeIcon({ arrow, size = 256, frame = FRAME, screen }) {
 
 // 16 to 24 pixels: the same idea without the stand, with an arrow large enough to read.
 // Even coordinates fall on whole pixels at 16.
-function smallIcon({ arrow, frame = FRAME, screen }) {
+function smallIcon({ arrow }) {
   const mark = MARK.small;
-  const body = `<rect x="1" y="5" width="30" height="20" rx="2" fill="none" stroke="${frame}" stroke-width="2"/>${markSvg(mark, 6)}`;
-  const holes = (arrow ? rect(0, 20, 12, 12) : "") + mark.rings.map(x => rect(x - 2, 0, 4, 9)).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${screen ? `<g fill="${screen}">${rect(1, 5, 30, 20, 2)}</g>` : ""}${cutOut(body, holes)}
-    <g fill="${frame}">${mark.rings.map(x => rect(x - 1, 2, 2, 6)).join("")}</g>
-    ${arrow ? `<g fill="${ARROW}"><path d="${arrow[1]}"/>${rect(0, 30, 10, 2)}</g>` : ""}</svg>`;
+  const body = `<rect x="1" y="5" width="30" height="20" rx="2" fill="none" stroke="${FRAME}" stroke-width="2"/>${markSvg(mark, 6)}`;
+  const holes = rect(0, 20, 12, 12) + mark.rings.map(x => rect(x - 2, 0, 4, 7)).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${cutOut(body, holes)}
+    <g fill="${FRAME}">${mark.rings.map(x => rect(x - 1, 2, 2, 6)).join("")}</g>
+    <g fill="${ARROW}"><path d="${arrow[1]}"/>${rect(0, 30, 10, 2)}</g></svg>`;
 }
 
 // An ICO file: a directory of PNG images.
@@ -131,5 +131,4 @@ function ico(images) {
   }
   await browser.close();
   fs.writeFileSync(path.join(root, "docs", "logo.svg"), largeIcon(SITE) + "\n");
-  fs.writeFileSync(path.join(root, "docs", "favicon.svg"), smallIcon(SITE) + "\n");
 })();
