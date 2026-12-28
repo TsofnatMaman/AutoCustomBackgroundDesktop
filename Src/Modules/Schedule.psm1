@@ -41,12 +41,11 @@ function ConvertTo-Rule($Rule) {
     }
 }
 
-function Get-ScheduleFolder($Config, [datetime]$Date) {
-    # The folder the schedule picks for the date: @{ Dir; Subfolders; Place; RuleName; Notes }.
-    # Dir is $null when the schedule is absent or off, or no rule applies: use
-    # github.imageDir then. Place is the date's place among the rule's dates for the
-    # "fromStart" rotation, else $null. Notes are lines to log: rules that were skipped
-    # because they are invalid.
+function Get-ScheduleFolders($Config, [datetime]$Date) {
+    # The folders of the rules that apply on the date, the most specific rule first, and lines
+    # to log about rules that were skipped because they are invalid: @{ Folders; Notes }. Each
+    # folder is @{ Dir; Subfolders; Place; Source }. Place is the date's place among the rule's
+    # dates for the "fromStart" rotation, else $null. Source says which rule it is.
     $notes = [Collections.Generic.List[string]]::new()
     $number = 0
     $matching = foreach ($entry in $Config.schedule.rules) {
@@ -58,17 +57,14 @@ function Get-ScheduleFolder($Config, [datetime]$Date) {
         if ($match) { [pscustomobject]@{ Rule = $rule; Number = $number; Place = $match.Place; Count = $match.Count; EveryYear = -not $rule.When.HasYear } }
     }
 
-    # The most specific rule wins: the fewest dates a year, then one for certain years only,
-    # then the first one listed.
-    $best = $matching | Sort-Object Count, EveryYear, Number | Select-Object -First 1
-    $plan = [pscustomobject]@{ Dir = $null; Subfolders = $false; Place = $null; RuleName = $null; Notes = $notes.ToArray() }
-    if ($best) {
-        $plan.Dir = $best.Rule.Dir
-        $plan.Subfolders = $best.Rule.Subfolders
-        $plan.RuleName = if ($best.Rule.Name) { $best.Rule.Name } else { "rule $($best.Number)" }
-        if ($best.Rule.FromStart) { $plan.Place = $best.Place }
+    # The most specific rule: the fewest dates a year, then one for certain years only, then
+    # the first one listed.
+    $folders = foreach ($match in $matching | Sort-Object Count, EveryYear, Number) {
+        $place = if ($match.Rule.FromStart) { $match.Place } else { $null }
+        $name = if ($match.Rule.Name) { """$($match.Rule.Name)""" } else { $match.Number }
+        [pscustomobject]@{ Dir = $match.Rule.Dir; Subfolders = $match.Rule.Subfolders; Place = $place; Source = "schedule rule $name" }
     }
-    return $plan
+    return [pscustomobject]@{ Folders = @($folders); Notes = $notes.ToArray() }
 }
 
-Export-ModuleMember -Function ConvertTo-Rule, Get-ScheduleFolder
+Export-ModuleMember -Function ConvertTo-Rule, Get-ScheduleFolders

@@ -372,6 +372,20 @@ Describe 'daily_run.ps1' {
             Get-WallpaperColor | Should -Be $red
         }
 
+        It 'takes the image of the next rule that covers today when the folder of the first one <Case>' -TestCases @(
+            @{ Case = 'does not exist'; Files = @() }
+            @{ Case = 'has no image'; Files = @('notes.txt') }
+        ) {
+            foreach ($file in $Files) { Set-File "$env:TEST_REMOTE\backgrounds\specific\$file" 'no pictures here' }
+            $month = New-TodayRule 'backgrounds/event' 'fromStart'
+            $month.when = '* {0}' -f (Get-Date).ToString('MMM', [cultureinfo]::InvariantCulture)
+            Remove-Item "$env:TEST_REMOTE\backgrounds\event\2.png"
+            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -Schedule (New-Schedule @($month, (New-TodayRule 'backgrounds/specific'))))
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be $green
+        }
+
         It 'uses github.imageDir when the rule''s folder has no image' {
             Remove-Item "$env:TEST_REMOTE\backgrounds\event\*"
             Set-File "$env:TEST_REMOTE\backgrounds\event\notes.txt" 'no pictures here'
@@ -380,7 +394,7 @@ Describe 'daily_run.ps1' {
 
             Invoke-DailyRun | Should -Be 0
             Get-WallpaperColor | Should -Be $red
-            Get-Content (Get-ChildItem "$appDir\logs" -Filter 'daily_run_*.log').FullName -Raw | Should -Match 'has no images'
+            Get-Content (Get-ChildItem "$appDir\logs" -Filter 'daily_run_*.log').FullName -Raw | Should -Match 'No images .* in backgrounds/event \(schedule rule "today"\)'
         }
 
         It 'skips a rule with a missing field and says so in the log' {
@@ -475,7 +489,7 @@ Describe 'daily_run.ps1' {
             Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -IncludeSubfolders $true)
 
             Invoke-DailyRun | Should -Be 1
-            Get-Content (Get-ChildItem "$appDir\logs").FullName -Raw | Should -Match 'or its subfolders'
+            Get-Content (Get-ChildItem "$appDir\logs").FullName -Raw | Should -Match 'No images .* in backgrounds and its subfolders'
         }
     }
 }

@@ -14,6 +14,10 @@
     function New-Config($Rules, $Enabled = $null) {
         [pscustomobject]@{ schedule = ([pscustomobject]@{ enabled = $Enabled; rules = @($Rules) } | ConvertTo-Json -Depth 5 | ConvertFrom-Json) }
     }
+
+    function Get-FirstFolder($Config, [datetime]$Date) {
+        (Get-ScheduleFolders $Config $Date).Folders | Select-Object -First 1
+    }
 }
 
 Describe 'ConvertTo-Rule' {
@@ -50,32 +54,48 @@ Describe 'ConvertTo-Rule' {
     }
 }
 
-Describe 'Get-ScheduleFolder' {
+Describe 'Get-ScheduleFolders' {
     BeforeAll {
         $script:elul = New-Rule hebrew '* Elul' 'backgrounds/elul' -Name 'Elul'
         $script:yomKippur = New-Rule hebrew '10 Tishrei' 'backgrounds/yom-kipur' -Name 'Yom Kippur'
     }
 
     It 'gives no folder without a schedule' {
-        (Get-ScheduleFolder ([pscustomobject]@{}) ([datetime]'2026-09-01')).Dir | Should -BeNullOrEmpty
+        (Get-FirstFolder ([pscustomobject]@{}) ([datetime]'2026-09-01')).Dir | Should -BeNullOrEmpty
     }
 
     It 'gives the folder of the rule that covers the date' {
-        $plan = Get-ScheduleFolder (New-Config $elul, $yomKippur) ([datetime]'2026-09-01')
+        $plan = Get-FirstFolder (New-Config $elul, $yomKippur) ([datetime]'2026-09-01')
         $plan.Dir | Should -Be 'backgrounds/elul'
-        $plan.RuleName | Should -Be 'Elul'
+        $plan.Source | Should -Be 'schedule rule "Elul"'
         $plan.Place | Should -BeNullOrEmpty
     }
 
     It 'gives no folder when no rule covers the date' {
-        (Get-ScheduleFolder (New-Config $elul, $yomKippur) ([datetime]'2026-10-15')).Dir | Should -BeNullOrEmpty
+        (Get-FirstFolder (New-Config $elul, $yomKippur) ([datetime]'2026-10-15')).Dir | Should -BeNullOrEmpty
+    }
+
+    It 'gives the folders of all the rules that cover the date, the most specific first' {
+        $rules = @(
+            New-Rule hebrew '* * * שבת' 'shabbat'
+            New-Rule hebrew '* אלול' 'elul'
+            New-Rule hebrew '10 תשרי' 'yom-kipur'
+            New-Rule hebrew '1,30' 'rosh-chodesh' -Rotation 'fromStart'
+        )
+        $folders = (Get-ScheduleFolders (New-Config $rules) ([datetime]'2025-08-24')).Folders   # 30 Av 5785, a Sunday
+        $folders.Dir | Should -Be 'rosh-chodesh'
+        $folders = (Get-ScheduleFolders (New-Config $rules) ([datetime]'2025-08-25')).Folders   # 1 Elul
+        $folders.Dir | Should -Be 'rosh-chodesh', 'elul'
+        $folders[0].Place | Should -Not -BeNullOrEmpty
+        $folders[1].Place | Should -BeNullOrEmpty
+        $folders[1].Source | Should -Be 'schedule rule 2'
     }
 
     It 'prefers the rule with the fewest dates, whatever the order' {
         $wide = New-Rule hebrew '* Tishrei' 'backgrounds/month' -Name 'Month'
-        (Get-ScheduleFolder (New-Config $wide, $yomKippur) ([datetime]'2026-09-21')).Dir | Should -Be 'backgrounds/yom-kipur'
-        (Get-ScheduleFolder (New-Config $yomKippur, $wide) ([datetime]'2026-09-21')).Dir | Should -Be 'backgrounds/yom-kipur'
-        (Get-ScheduleFolder (New-Config $wide, $yomKippur) ([datetime]'2026-09-22')).Dir | Should -Be 'backgrounds/month'
+        (Get-FirstFolder (New-Config $wide, $yomKippur) ([datetime]'2026-09-21')).Dir | Should -Be 'backgrounds/yom-kipur'
+        (Get-FirstFolder (New-Config $yomKippur, $wide) ([datetime]'2026-09-21')).Dir | Should -Be 'backgrounds/yom-kipur'
+        (Get-FirstFolder (New-Config $wide, $yomKippur) ([datetime]'2026-09-22')).Dir | Should -Be 'backgrounds/month'
     }
 
     It 'prefers the most specific rule, whatever the order: <Winner> on <Date>' -TestCases @(
@@ -96,16 +116,16 @@ Describe 'Get-ScheduleFolder' {
             New-Rule hebrew '1-2 תשרי' 'rosh-hashana'
             New-Rule hebrew '25 כסלו +8' 'chanukah'
         )
-        (Get-ScheduleFolder (New-Config $rules) ([datetime]$Date)).Dir | Should -Be $Winner
+        (Get-FirstFolder (New-Config $rules) ([datetime]$Date)).Dir | Should -Be $Winner
         [array]::Reverse($rules)
-        (Get-ScheduleFolder (New-Config $rules) ([datetime]$Date)).Dir | Should -Be $Winner
+        (Get-FirstFolder (New-Config $rules) ([datetime]$Date)).Dir | Should -Be $Winner
     }
 
     It 'prefers a rule for one year to the same rule for every year' {
         $always = New-Rule hebrew '* * * שבת' 'always'
         $once = New-Rule hebrew '* * 5787 שבת' 'once'
-        (Get-ScheduleFolder (New-Config $always, $once) ([datetime]'2026-12-26')).Dir | Should -Be 'once'
-        (Get-ScheduleFolder (New-Config $once, $always) ([datetime]'2026-12-26')).Dir | Should -Be 'once'
+        (Get-FirstFolder (New-Config $always, $once) ([datetime]'2026-12-26')).Dir | Should -Be 'once'
+        (Get-FirstFolder (New-Config $once, $always) ([datetime]'2026-12-26')).Dir | Should -Be 'once'
     }
 
     It 'prefers <Once> to the same period for every year' -TestCases @(
@@ -114,8 +134,8 @@ Describe 'Get-ScheduleFolder' {
         @{ Once = '20 Av - 10 Tishrei 5788' }
     ) {
         $config = New-Config (New-Rule hebrew '20 Av - 10 Tishrei' 'always'), (New-Rule hebrew $Once 'once')
-        foreach ($date in '2027-08-23', '2027-10-11') { (Get-ScheduleFolder $config ([datetime]$date)).Dir | Should -Be 'once' }   # both ends
-        foreach ($date in '2026-08-10', '2026-09-21', '2028-08-20') { (Get-ScheduleFolder $config ([datetime]$date)).Dir | Should -Be 'always' }
+        foreach ($date in '2027-08-23', '2027-10-11') { (Get-FirstFolder $config ([datetime]$date)).Dir | Should -Be 'once' }   # both ends
+        foreach ($date in '2026-08-10', '2026-09-21', '2028-08-20') { (Get-FirstFolder $config ([datetime]$date)).Dir | Should -Be 'always' }
     }
 
     It 'shows the next picture on each date of the rule with fromStart' {
@@ -123,7 +143,7 @@ Describe 'Get-ScheduleFolder' {
         $rule = New-Rule hebrew '* * * שבת' -Rotation 'fromStart'
         $shown = 0..8 | ForEach-Object {
             $day = ([datetime]'2026-09-12').AddDays(7 * $_)   # 1 Tishrei 5787, a Shabbat
-            Select-DailyImage $names $day (Get-ScheduleFolder (New-Config $rule) $day).Place
+            Select-DailyImage $names $day (Get-FirstFolder (New-Config $rule) $day).Place
         }
         $shown | Should -Be '1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg', '6.jpg', '7.jpg', '1.jpg', '2.jpg'
     }
@@ -131,57 +151,57 @@ Describe 'Get-ScheduleFolder' {
     It 'compares rules of different calendars by their number of dates' {
         $hebrew = New-Rule hebrew '* Elul' 'backgrounds/elul'
         $gregorian = New-Rule gregorian '1-2 Sep' 'backgrounds/sept'
-        (Get-ScheduleFolder (New-Config $hebrew, $gregorian) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/sept'
+        (Get-FirstFolder (New-Config $hebrew, $gregorian) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/sept'
     }
 
     It 'takes the first rule when they have as many dates' {
         $first = New-Rule gregorian '1-2 Sep' 'backgrounds/first'
         $second = New-Rule gregorian '1-2 Sep' 'backgrounds/second'
-        (Get-ScheduleFolder (New-Config $first, $second) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/first'
+        (Get-FirstFolder (New-Config $first, $second) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/first'
     }
 
     It 'gives the place of the date among those of the rule for fromStart' {
         $rule = New-Rule hebrew '* Elul' 'backgrounds/elul' -Rotation 'fromStart'
-        $plan = Get-ScheduleFolder (New-Config $rule) ([datetime]'2026-09-01')
+        $plan = Get-FirstFolder (New-Config $rule) ([datetime]'2026-09-01')
         $plan.Place | Should -Be 18
     }
 
     It 'passes on the includeSubfolders of the rule' {
-        (Get-ScheduleFolder (New-Config (New-Rule hebrew '* Elul' -IncludeSubfolders $true)) ([datetime]'2026-09-01')).Subfolders | Should -BeTrue
-        (Get-ScheduleFolder (New-Config (New-Rule hebrew '* Elul')) ([datetime]'2026-09-01')).Subfolders | Should -BeFalse
+        (Get-FirstFolder (New-Config (New-Rule hebrew '* Elul' -IncludeSubfolders $true)) ([datetime]'2026-09-01')).Subfolders | Should -BeTrue
+        (Get-FirstFolder (New-Config (New-Rule hebrew '* Elul')) ([datetime]'2026-09-01')).Subfolders | Should -BeFalse
     }
 
     It 'skips a disabled rule, so the next one applies' {
         $off = New-Rule gregorian '1-2 Sep' 'backgrounds/sept' -Enabled $false
-        (Get-ScheduleFolder (New-Config $elul, $off) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/elul'
-        (Get-ScheduleFolder (New-Config $off) ([datetime]'2026-09-01')).Dir | Should -BeNullOrEmpty
+        (Get-FirstFolder (New-Config $elul, $off) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/elul'
+        (Get-FirstFolder (New-Config $off) ([datetime]'2026-09-01')).Dir | Should -BeNullOrEmpty
     }
 
     It 'treats enabled null as on' {
-        (Get-ScheduleFolder (New-Config $elul) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/elul'
+        (Get-FirstFolder (New-Config $elul) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/elul'
     }
 
     It 'gives no folder when the whole schedule is off' {
-        (Get-ScheduleFolder (New-Config $elul -Enabled $false) ([datetime]'2026-09-01')).Dir | Should -BeNullOrEmpty
-        (Get-ScheduleFolder (New-Config $elul -Enabled $true) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/elul'
+        (Get-FirstFolder (New-Config $elul -Enabled $false) ([datetime]'2026-09-01')).Dir | Should -BeNullOrEmpty
+        (Get-FirstFolder (New-Config $elul -Enabled $true) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/elul'
     }
 
     It 'skips a faulty rule and says so, the others still apply' {
         $broken = New-Rule hebrew 'x' 'backgrounds/broken'
-        $plan = Get-ScheduleFolder (New-Config $broken, $elul) ([datetime]'2026-09-01')
-        $plan.Dir | Should -Be 'backgrounds/elul'
+        $plan = Get-ScheduleFolders (New-Config $broken, $elul) ([datetime]'2026-09-01')
+        $plan.Folders.Dir | Should -Be 'backgrounds/elul'
         $plan.Notes | Should -HaveCount 1
         $plan.Notes | Should -Match 'rule 1 is skipped'
     }
 
     It 'ignores a schedule that is not a list of rules, and says so' {
-        $plan = Get-ScheduleFolder ([pscustomobject]@{ schedule = [pscustomobject]@{ enabled = $true; rules = 'x' } }) ([datetime]'2026-09-01')
-        $plan.Dir | Should -BeNullOrEmpty
+        $plan = Get-ScheduleFolders ([pscustomobject]@{ schedule = [pscustomobject]@{ enabled = $true; rules = 'x' } }) ([datetime]'2026-09-01')
+        $plan.Folders | Should -BeNullOrEmpty
         $plan.Notes | Should -HaveCount 1
     }
 
     It 'uses a folder of the rule only through Get-SafeImageDir' {
-        (Get-ScheduleFolder (New-Config (New-Rule hebrew '* Elul' 'backgrounds\elul\')) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/elul'
+        (Get-FirstFolder (New-Config (New-Rule hebrew '* Elul' 'backgrounds\elul\')) ([datetime]'2026-09-01')).Dir | Should -Be 'backgrounds/elul'
     }
 }
 
@@ -219,7 +239,7 @@ Describe 'the sample event folders' {
         $start = [datetime]'2026-12-05'   # 25 Kislev 5787
         $rule = New-Rule hebrew '25 Kislev +8' 'backgrounds/chanukah' -Rotation 'fromStart'
         $shown = 0..7 | ForEach-Object {
-            $plan = Get-ScheduleFolder (New-Config $rule) $start.AddDays($_)
+            $plan = Get-FirstFolder (New-Config $rule) $start.AddDays($_)
             Select-DailyImage $names $start.AddDays($_) $plan.Place
         }
         $shown | Should -Be (1..8 | ForEach-Object { "$_.png" })

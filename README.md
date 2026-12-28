@@ -148,7 +148,7 @@ Parts that are not needed can be left out from the end, which is the same as `*`
 
 A period ends on the first day that matches its end date, so write a day there: `1 Av - 29 Elul`, not `* Av - * Elul`. A period longer than a year needs a year at both ends. If the month does not have the end day that year (such as 30 Cheshvan in a short one), the period ends on the last day of the month.
 
-`schedule.enabled` set to `false` turns off every rule. When rules overlap, the most specific wins: the one with the fewest dates a year (if equal, one with a year, then the first one listed). For example, Shabbat (about 50) gives way to Rosh Chodesh (about 20), both to Chanukah (8), and all of them to Yom Kippur (1). Elul (29) also wins over Shabbat, unless you add a rule for `* Elul * Shabbat`. With no rule for today, or when the rule's folder is missing or has no pictures, `github.imageDir` is used. A rule that is invalid is skipped, and the log says why. The day changes at midnight, not at sunset.
+`schedule.enabled` set to `false` turns off every rule. When rules overlap, the most specific wins: the one with the fewest dates a year (if equal, one with a year, then the first one listed). For example, Shabbat (about 50) gives way to Rosh Chodesh (about 20), both to Chanukah (8), and all of them to Yom Kippur (1). Elul (29) also wins over Shabbat, unless you add a rule for `* Elul * Shabbat`. When the winning rule's folder is missing or has no pictures, the next rule that matches today is used, and after the last one, or with no rule for today, `github.imageDir`. A rule that is invalid is skipped, and the log says why. The day changes at midnight, not at sunset.
 
 ## Keeping the pictures private (optional)
 

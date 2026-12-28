@@ -93,34 +93,28 @@ function Get-RemoteImage([string]$Url) {
 }
 
 function Get-ImagePath($Config) {
-    # The repository path of today's image, e.g. "backgrounds/3.jpg". The folder is listed
-    # on GitHub, so added and deleted files count at once. It is the folder of the schedule
-    # rule that covers today (see Schedule.psm1) or else github.imageDir; if the rule's
-    # folder is missing or empty, github.imageDir.
-    $folder = Get-SafeImageDir $Config.github.imageDir
-    if (-not $folder) { throw "Unsupported github.imageDir: $($Config.github.imageDir)" }
-    $subfolders = $Config.github.includeSubfolders -eq $true
+    # The repository path of today's image, e.g. "backgrounds/3.jpg". It comes from the first
+    # folder that has images: those of the schedule rules that cover today, the most specific
+    # first (see Schedule.psm1), and then github.imageDir. The folders are listed on GitHub,
+    # so added and deleted files count at once.
+    $imageDir = Get-SafeImageDir $Config.github.imageDir
+    if (-not $imageDir) { throw "Unsupported github.imageDir: $($Config.github.imageDir)" }
     $today = Get-Date
+    $schedule = Get-ScheduleFolders $Config $today
+    foreach ($note in $schedule.Notes) { Write-Log $note }
 
-    $plan = Get-ScheduleFolder $Config $today
-    foreach ($note in $plan.Notes) { Write-Log $note }
-    if ($plan.Dir) {
-        try {
-            $names = Get-RemoteFileNames $Config $plan.Dir -Recurse:$plan.Subfolders
-            $name = Select-DailyImage $names $today $plan.Place
-            if ($name) {
-                Write-Log "Today's image, from the schedule rule ""$($plan.RuleName)"": $($plan.Dir)/$name"
-                return "$($plan.Dir)/$name"
-            }
-            Write-Log "The folder $($plan.Dir) of the schedule rule ""$($plan.RuleName)"" has no images; using $folder."
+    $general = [pscustomobject]@{ Dir = $imageDir; Subfolders = $Config.github.includeSubfolders -eq $true; Place = $null; Source = 'github.imageDir' }
+    foreach ($folder in @($schedule.Folders) + $general) {
+        $from = "$($folder.Dir)$(if ($folder.Subfolders) { ' and its subfolders' }) ($($folder.Source))"
+        try { $name = Select-DailyImage (Get-RemoteFileNames $Config $folder.Dir -Recurse:$folder.Subfolders) $today $folder.Place }
+        catch { Write-Log "Cannot list $from`: $_"; continue }
+        if ($name) {
+            Write-Log "Today's image, from $from`: $name"
+            return "$($folder.Dir)/$name"
         }
-        catch { Write-Log "The folder $($plan.Dir) of the schedule rule ""$($plan.RuleName)"" cannot be listed ($_); using $folder." }
+        Write-Log "No images (jpg, jpeg, png or bmp) in $from."
     }
-
-    $name = Select-DailyImage (Get-RemoteFileNames $Config $folder -Recurse:$subfolders) $today
-    if (-not $name) { throw "There are no images (jpg, jpeg, png or bmp) in $folder$(if ($subfolders) { ' or its subfolders' })." }
-    Write-Log "Today's image: $folder/$name"
-    return "$folder/$name"
+    throw 'no folder has an image for today'
 }
 
 New-Item -ItemType Directory -Force -Path $LogDir, $CacheDir, $ImagesDir | Out-Null
