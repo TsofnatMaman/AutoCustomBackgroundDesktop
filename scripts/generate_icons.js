@@ -15,12 +15,18 @@ const FRAME = "#6d3fd6", ARROW = "#e11d74";
 // hangs from two rings like a calendar page.
 const MARK = {
   strokes: [
-    [415, 235, 332, 540, 118, [370, 385]],
-    [415, 235, 326, 292, 96, [370, 385]],
-    [650, 276, 594, 482, 200, [622, 380]],
+    [389, 235, 306, 540, 118, [344, 385]],
+    [389, 235, 300, 292, 96, [344, 385]],
+    [676, 276, 620, 482, 200, [648, 380]],
   ],
-  mountains: "M150 690L336 492 434 607 484 494 590 594 880 690Z",
-  sun: [622, 379, 50],
+  mountains: "M150 690L310 492 400 602 510 494 616 594 880 690Z",
+  sun: [648, 379, 50],
+  // "DAYS" climbs the slope between the digits. The letters are drawn 50 high, from their
+  // baseline up, so no font is needed.
+  word: {
+    letters: "M0 0V-50H12C46-50 46 0 12 0ZM52 0L74-50 96 0M61-17H87M102-50L122-24 142-50M122-24V0M186-43C174-54 152-52 153-38 154-22 188-30 187-12 186 3 162 3 151-7",
+    place: "translate(408 604) rotate(-42)",
+  },
   rings: [232, 792],
   // The same mark on the 32 grid of the small sizes.
   small: {
@@ -55,15 +61,21 @@ const rect = (x, y, w, h, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height
 const cutOut = (body, holes) =>
   `<mask id="clear" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><path d="M0 0h1024v1024H0z" fill="#fff"/>${holes}</mask><g mask="url(#clear)">${body}</g>`;
 
+const wordSvg = ({ letters, place }, color, width) =>
+  `<path d="${letters}" transform="${place}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+
 function largeIcon(up, size) {
+  const word = size >= 128 && MARK.word; // unreadable below that
   const frameWidth = Math.max(20, 1000 / size); // at least 1.3 pixels
   const body = `<rect x="153" y="141" width="718" height="499" rx="36" fill="none" stroke="${FRAME}" stroke-width="${frameWidth}"/>
     <g fill="${FRAME}">${rect(474, 640, 76, 56)}${rect(394, 690, 236, 28, 14)}</g>${markSvg(MARK, 122)}`;
   const holes = rect(96, 548, 220, 220, 16) +
-    MARK.rings.map(x => rect(x - 36, 66, 72, 142, 36)).join("");
+    MARK.rings.map(x => rect(x - 36, 66, 72, 142, 36)).join("") +
+    (word ? wordSvg(word, "#000", 38) : "");
   const arrow = up ? "M216 572l74 78h-46v52h-56v-52h-46z" : "M216 702l74-78h-46v-52h-56v52h-46z";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="126 39 772 772">${cutOut(body, holes)}
     <g fill="${FRAME}">${MARK.rings.map(x => rect(x - 18, 84, 36, 106, 18)).join("")}</g>
+    ${word ? wordSvg(word, FRAME, 13) : ""}
     <g fill="${ARROW}"><path d="${arrow}"/>${rect(142, 718, 148, 24, 6)}</g></svg>`;
 }
 
