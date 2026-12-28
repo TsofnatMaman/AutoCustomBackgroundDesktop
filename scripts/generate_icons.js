@@ -15,17 +15,17 @@ const FRAME = "#6d3fd6", ARROW = "#e11d74";
 // hangs from two rings like a calendar page.
 const MARK = {
   strokes: [
-    [389, 235, 306, 540, 118, [344, 385]],
-    [389, 235, 300, 292, 96, [344, 385]],
-    [676, 276, 620, 482, 200, [648, 380]],
+    [415, 235, 332, 540, 118, [370, 385]],
+    [415, 235, 326, 292, 96, [370, 385]],
+    [650, 276, 594, 482, 200, [622, 380]],
   ],
-  mountains: "M150 690L310 492 400 602 510 494 616 594 880 690Z",
-  sun: [648, 379, 50],
+  mountains: "M150 690L336 492 434 607 484 494 590 594 880 690Z",
+  sun: [622, 379, 50],
   // "DAYS" climbs the slope between the digits. The letters are drawn 50 high, from their
   // baseline up, so no font is needed.
   word: {
     letters: "M0 0V-50H12C46-50 46 0 12 0ZM52 0L74-50 96 0M61-17H87M102-50L122-24 142-50M122-24V0M186-43C174-54 152-52 153-38 154-22 188-30 187-12 186 3 162 3 151-7",
-    place: "translate(408 604) rotate(-42)",
+    place: "translate(406 568) rotate(-36) scale(.74)",
   },
   rings: [232, 792],
   // The same mark on the 32 grid of the small sizes.
