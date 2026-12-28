@@ -28,6 +28,22 @@ jobs:
           $result = Invoke-Pester -Path ./Tests -Output Detailed -PassThru
           if ($result.FailedCount -gt 0 -or $result.PassedCount -eq 0) { exit 1 }
 
+  # The website, docs/index.html, in a real browser.
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Playwright
+        run: |
+          npm install --prefix "$RUNNER_TEMP/node" playwright@1.63.0
+          "$RUNNER_TEMP/node/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Test the website
+        env:
+          NODE_PATH: ${{ runner.temp }}/node/node_modules
+        run: node --test --test-timeout=60000 Tests/page.test.js
+
   # Builds install.exe and uninstall.exe, then installs, runs and uninstalls the app for
   # real on the (disposable) runner, clicking through the windows.
   end-to-end:
