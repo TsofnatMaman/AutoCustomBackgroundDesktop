@@ -391,6 +391,37 @@ Test-That 'uninstall.exe -Silent exited with 0' { $exitCode -eq 0 }
 Test-NothingLeft
 
 # ---------------------------------------------------------------------------------------
+Write-Host "`n== 9. Uninstalling keeps the user's own wallpaper, and the files while the task remains"
+Reset-Machine
+$exitCode = Wait-Exit (Start-Exe install "-Silent -Source $package")
+Test-That 'install.exe -Silent exited with 0' { $exitCode -eq 0 }
+$ownPicture = Get-ChildItem "$env:WINDIR\Web\Wallpaper" -Filter *.jpg -Recurse | Select-Object -First 1 -ExpandProperty FullName
+Import-Module "$RepoRoot\Src\Modules\Wallpaper.psm1"
+Set-DesktopWallpaper $ownPicture
+
+# Read-only for the user, so the uninstaller, which has no administrator rights, sees the
+# task but cannot remove it.
+$service = New-Object -ComObject Schedule.Service
+$service.Connect()
+$task = $service.GetFolder('\').GetTask($TaskName)
+$permissions = $task.GetSecurityDescriptor(4)
+$task.SetSecurityDescriptor("D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FR;;;$Sid)", 0)
+$exitCode = Wait-Exit (Start-Exe uninstall '-Silent')
+Show-Log $UninstallLog
+Test-That 'uninstall.exe reported the failure' { $exitCode -eq 1 }
+Test-That 'the task and the app folder are still there' { (Get-ScheduledTask -TaskName $TaskName) -and (Test-Path "$AppDir\Src\run_hidden.vbs") }
+
+$task.SetSecurityDescriptor($permissions, 0)
+# Without config.json too: the task is found by what it runs.
+Remove-Item "$AppDir\Src\config.json"
+$exitCode = Wait-Exit (Start-Exe uninstall '-Silent')
+Show-Log $UninstallLog
+Test-That 'uninstalling again exited with 0' { $exitCode -eq 0 }
+Test-That "the user's own wallpaper is kept" { (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -eq $ownPicture }
+Set-DesktopWallpaper ''
+Test-NothingLeft
+
+# ---------------------------------------------------------------------------------------
 Write-Host "`n== 7. The key window is visible when the daily run is started hidden"
 # The scheduled task starts daily_run.ps1 through run_hidden.vbs, with a hidden window. The
 # key window is shown from that process, and must not be hidden with it.
