@@ -231,6 +231,17 @@ Describe 'the repository config.json' {
         }
         Get-ChildItem "$PSScriptRoot/../backgrounds/default" -File | Should -Not -BeNullOrEmpty
     }
+
+    It 'shows Tisha B''Av on <Date>: <Shown>' -TestCases @(
+        @{ Date = '2027-08-12'; Shown = $true }    # Thursday, 9 Av
+        @{ Date = '2027-08-13'; Shown = $false }
+        @{ Date = '2029-07-21'; Shown = $false }   # Shabbat, 9 Av
+        @{ Date = '2029-07-22'; Shown = $true }    # Sunday, 10 Av
+        @{ Date = '2029-07-23'; Shown = $false }
+    ) {
+        $config = Get-Content "$PSScriptRoot/../Src/config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+        (Get-FirstFolder $config ([datetime]$Date)).Dir -eq 'backgrounds/tisha-beav' | Should -Be $Shown
+    }
 }
 
 Describe 'the sample event folders' {
