@@ -100,6 +100,12 @@ Invoke-Pester .\Tests
 python3 -m unittest discover -s Tests -p 'test_*.py'
 ```
 
+The website, with [Playwright](https://playwright.dev/):
+
+```bash
+node --test Tests/page.test.js
+```
+
 GitHub Actions:
 
 - `auto-update-config.yml` points `Src/config.json` and `Src/install.ps1` at the fork and at the branch that was pushed, so each event's branch installs from itself, without being merged into `main`. An installed copy keeps following its branch: it ignores a `config.json` that names another one.
