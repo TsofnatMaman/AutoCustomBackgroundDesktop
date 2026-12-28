@@ -169,7 +169,7 @@
         "name": "Rosh Chodesh",
         "enabled": true,
         "calendar": "hebrew",
-        "when": "1,30",
+        "when": "א',ל'",
         "dir": "backgrounds/rosh-chodesh",
         "includeSubfolders": false,
         "rotation": "fromStart"
