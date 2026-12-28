@@ -64,56 +64,44 @@ Add rules to `schedule` in `Src/config.json` to take the pictures from another f
   "enabled": true,
   "rules": [
     {
-      "name": "Elul", "enabled": true, "calendar": "hebrew", "from": "1 Elul", "to": "29 Elul",
-      "year": null, "dir": "backgrounds/elul", "includeSubfolders": false, "rotation": "fromStart"
+      "name": "Elul", "enabled": true, "calendar": "hebrew", "when": "* Elul *",
+      "dir": "backgrounds/elul", "includeSubfolders": false, "rotation": "fromStart"
     }
   ]
 }
 ```
 
-Every rule has all of these fields (`when` takes the place of `from` and `to`), with `null` where one is not needed (a missing field makes the rule invalid):
+Every rule has all of these fields, with `null` where one is not needed (a missing field makes the rule invalid):
 
 | Field | Meaning |
 |---|---|
 | `name` | A name for the log. May be `null`. |
 | `enabled` | `false` turns this rule off without deleting it. `null` means on. |
-| `calendar` | `hebrew` or `gregorian`. |
-| `from`, `to` | `"day month"`, both days included: `"10 Tishrei"`, `"4 Dec"` (Hebrew months can also be written in Hebrew). If `from` is later in the year than `to`, the period goes through the new year, as in `"1 Elul"` to `"1 Tishrei"`. `"Adar"` is Adar II in a leap year; write `"Adar I"` for the first one. |
-| `when` | Instead of `from` and `to`, for days that come back every week or month. See [Days that repeat](#days-that-repeat). |
-| `year` | A Hebrew (5787) or Gregorian (2027) year, to use the rule only in that year (the year the period starts in). `null` repeats it every year. |
-| `dir` | The picture folder for the period. |
+| `calendar` | `hebrew` or `gregorian`: the calendar that `when` is read in. |
+| `when` | The dates, as an expression. See below. |
+| `dir` | The picture folder for these dates. |
 | `includeSubfolders` | `true` or `false` (never `null`): whether the pictures of the subfolders of `dir` are used too. |
-| `rotation` | `fromStart`: the first day of the period shows the first picture (with `when`: each of the rule's days shows the next picture, from the first one at the start of every year). `global` or `null`: as everywhere else, by the day since 2000-01-01. |
+| `rotation` | `fromStart`: the rule's first date in the year shows the first picture, and each of its dates the next one. `global` or `null`: as everywhere else, by the day since 2000-01-01. |
 
-`schedule.enabled` set to `false` turns off every rule. When rules overlap, the most specific wins: the one that covers the fewest days a year (if equal, one with a `year`, then the first one listed). With no rule for today, or when the rule's folder is missing or has no pictures, `github.imageDir` is used. A rule that is invalid is skipped, and the log says why. The day changes at midnight, not at sunset.
+`when` is an expression in the manner of cron, with spaces between its parts, in English or Hebrew. It has three forms:
 
-### Days that repeat
+| Form | Example | Dates |
+|---|---|---|
+| `day month weekday` | `* * Shabbat` or `* * שבת` | Every Shabbat |
+| | `1,30 * *` | Every Rosh Chodesh (the 1st, and the 30th when there is one) |
+| | `10 Tishrei *` | Yom Kippur |
+| | `* Elul Shabbat` | Every Shabbat of Elul |
+| | `* * Sunday-Thursday` | Sunday to Thursday |
+| | `13 * Friday` | Friday the 13th (with `"calendar": "gregorian"`) |
+| `day month - day month` | `20 Av - 10 Tishrei` | A period, both ends included. It may go through the new year. |
+| `day month +days` | `25 Kislev +8` | That many days from the date: Chanukah, whether Kislev has 29 or 30 days |
 
-Instead of `from` and `to`, a rule can have `when`: an expression in the manner of cron, with three parts separated by spaces, **day of the month, month, weekday**.
+- In the first form each part is `*` (all), a value, a range with `-`, or a list with commas, and all the parts must match.
+- Any form may end with a year, a range or a list of them: `10 Tishrei * 5787`, `25 Kislev +8 5787-5789`. Without it the rule repeats every year. A period belongs to the year it starts in.
+- Days and Hebrew years are numbers or Hebrew letters (`15` or `טו`, `5787` or `תשפ״ז`). Months and weekdays are names (weekdays also as `א` to `ש`).
+- A name of two words has `_` for the space: `Adar_I`, `אדר_א`. `Adar` is Adar II in a leap year.
 
-```json
-{
-  "name": "Shabbat", "enabled": true, "calendar": "hebrew", "when": "* * Shabbat",
-  "year": null, "dir": "backgrounds/shabbat", "includeSubfolders": false, "rotation": "fromStart"
-}
-```
-
-| `when` | Days |
-|---|---|
-| `* * Shabbat` or `* * שבת` | Every Shabbat |
-| `1,30 * *` | Every Rosh Chodesh (the 1st, and the 30th when there is one) |
-| `* Elul Shabbat` | Every Shabbat of Elul |
-| `* * Sunday-Thursday` | Sunday to Thursday |
-| `13 * Friday` | Friday the 13th (with `"calendar": "gregorian"`) |
-
-- Each part is `*` (all), a value, a range with `-`, or a list with commas. All three parts must match.
-- The day is a number or Hebrew letters (`15`, `טו`). Months and weekdays are names, in English or Hebrew (weekdays also as `א` to `ש`).
-- A name of two words has `_` for the space: `Adar_I`, `אדר_א`.
-- A period that crosses months, such as Chanukah, is written with `from` and `to`.
-
-For example, Shabbat (about 50 days a year) gives way to Rosh Chodesh (about 20), both to Chanukah (8), and all of them to Yom Kippur (1). Elul (29) also wins over Shabbat, unless you add a rule for `* Elul Shabbat`.
-
-A computer installed before `when` was added skips such rules. Run `install.exe` on it again to use them.
+`schedule.enabled` set to `false` turns off every rule. When rules overlap, the most specific wins: the one with the fewest dates a year (if equal, one with a year, then the first one listed). For example, Shabbat (about 50) gives way to Rosh Chodesh (about 20), both to Chanukah (8), and all of them to Yom Kippur (1). Elul (29) also wins over Shabbat, unless you add a rule for `* Elul Shabbat`. With no rule for today, or when the rule's folder is missing or has no pictures, `github.imageDir` is used. A rule that is invalid is skipped, and the log says why. The day changes at midnight, not at sunset.
 
 ## Keeping the pictures private (optional)
 

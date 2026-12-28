@@ -105,10 +105,9 @@ function Get-ImagePath($Config) {
     $plan = Get-ScheduleFolder $Config $today
     foreach ($note in $plan.Notes) { Write-Log $note }
     if ($plan.Dir) {
-        $ruleSubfolders = if ($null -ne $plan.Subfolders) { $plan.Subfolders } else { $subfolders }
         try {
-            $names = Get-RemoteFileNames $Config $plan.Dir -Recurse:$ruleSubfolders
-            $name = Select-DailyImage $names $today $plan.PeriodStart
+            $names = Get-RemoteFileNames $Config $plan.Dir -Recurse:$plan.Subfolders
+            $name = Select-DailyImage $names $today $plan.Place
             if ($name) {
                 Write-Log "Today's image, from the schedule rule ""$($plan.RuleName)"": $($plan.Dir)/$name"
                 return "$($plan.Dir)/$name"

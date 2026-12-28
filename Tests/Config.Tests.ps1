@@ -124,10 +124,9 @@ Describe 'Select-DailyImage' {
         Select-DailyImage '4.jpg.enc', '4.jpg' ([datetime]'2000-01-01') | Should -Be '4.jpg'
     }
 
-    It 'counts the days from the start of a period when it is given' {
+    It 'goes by the place of the date when it is given' {
         $names = '1.jpg', '2.jpg', '3.jpg'
-        $start = [datetime]'2026-09-01'
-        0..5 | ForEach-Object { Select-DailyImage $names $start.AddDays($_) $start } |
+        0..5 | ForEach-Object { Select-DailyImage $names ([datetime]'2026-09-01') $_ } |
             Should -Be '1.jpg', '2.jpg', '3.jpg', '1.jpg', '2.jpg', '3.jpg'
     }
 
