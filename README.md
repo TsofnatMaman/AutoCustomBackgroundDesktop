@@ -92,11 +92,12 @@ Every rule has all of these fields, with `null` where one is not needed (a missi
 | | `10 Tishrei *` | Yom Kippur |
 | | `* Elul Shabbat` | Every Shabbat of Elul |
 | | `* * Sunday-Thursday` | Sunday to Thursday |
+| | `1-10 Nisan-Sivan * 5787-5789` | A range in each part: the 1st to the 10th of each of Nisan, Iyar and Sivan, in the years 5787 to 5789 |
 | | `13 * Friday` | Friday the 13th (with `"calendar": "gregorian"`) |
 | `day month - day month` | `20 Av - 10 Tishrei` | A period, both ends included. It may go through the new year. |
 | `day month +days` | `25 Kislev +8` | That many days from the date: Chanukah, whether Kislev has 29 or 30 days |
 
-- In the first form each part is `*` (all), a value, a range with `-`, or a list with commas, and all the parts must match.
+- In the first form each part is `*` (all), a value, a range with `-`, or a list with commas, and all the parts must match. A range of days applies to each month separately: `1-10 Av-Elul *` is 1 to 10 Av and 1 to 10 Elul. For the whole period from 1 Av to 10 Elul write `1 Av - 10 Elul`.
 - Any form may end with a year, a range or a list of them: `10 Tishrei * 5787`, `25 Kislev +8 5787-5789`. Without it the rule repeats every year. A period belongs to the year it starts in.
 - Days and Hebrew years are numbers or Hebrew letters (`15` or `טו`, `5787` or `תשפ״ז`). Months and weekdays are names (weekdays also as `א` to `ש`).
 - A name of two words has `_` for the space: `Adar_I`, `אדר_א`. `Adar` is Adar II in a leap year.

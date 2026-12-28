@@ -107,6 +107,9 @@ Describe 'Get-WhenMatch' {
         @{ Calendar = 'hebrew'; When = '1 Elul - 1 Tishrei'; Date = '2026-09-12'; Place = 29; Count = 30 }
         @{ Calendar = 'hebrew'; When = '1 Elul - 1 Tishrei 5786'; Date = '2026-09-12'; Place = 29; Count = 30 }
         @{ Calendar = 'hebrew'; When = '3 Tishrei - 9 Tishrei'; Date = '2026-09-15'; Place = 1; Count = 7 }
+        @{ Calendar = 'hebrew'; When = '1-10 Av-Elul *'; Date = '2026-08-14'; Place = 10; Count = 20 }
+        @{ Calendar = 'hebrew'; When = '1-10 ניסן-סיוון * 5787-5789'; Date = '2027-04-08'; Place = 0; Count = 30 }
+        @{ Calendar = 'hebrew'; When = '1 Av - 10 Elul'; Date = '2026-08-14'; Place = 30; Count = 40 }
         @{ Calendar = 'hebrew'; When = '25 Kislev +8'; Date = '2026-12-05'; Place = 0; Count = 8 }
         @{ Calendar = 'hebrew'; When = '25 Kislev +8'; Date = '2026-12-12'; Place = 7; Count = 8 }
         @{ Calendar = 'hebrew'; When = '25 Kislev +8'; Date = '2023-12-15'; Place = 7; Count = 8 }
