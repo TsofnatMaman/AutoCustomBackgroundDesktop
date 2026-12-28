@@ -1,0 +1,119 @@
+// Draws Src/icons/install.ico and Src/icons/uninstall.ico.
+// Usage: node scripts/generate_icons.js [output folder]   (needs Playwright with Chromium)
+//
+// The icons of the project's versions are one family: a monitor, slanted gradient strokes
+// whose bottom is cut by a mountain range, a sun cut out of them, a Windows badge on the
+// right and an install/uninstall arrow on the left. Only MARK differs between versions.
+const { chromium } = require("playwright");
+const fs = require("fs");
+const path = require("path");
+
+const FRAME = "#6d3fd6", ARROW = "#e11d74", WINDOWS = "#0078d4";
+
+// Slanted strokes, drawn on a 1024 grid: [x1, y1, x2, y2, width, center of the gradient].
+// The countdown version: "10", with the sun as the hole of the zero, on a monitor that
+// hangs from two rings like a calendar page.
+const MARK = {
+  strokes: [
+    [388, 248, 313, 525, 124, [345, 385]],
+    [388, 248, 292, 308, 96, [345, 385]],
+    [655, 266, 592, 498, 228, [625, 385]],
+  ],
+  mountains: "M150 660L318 478 420 588 506 502 588 606 700 520 880 690Z",
+  sun: [626, 376, 58],
+  rings: [232, 792],
+  // The same mark on the 32 grid of the small sizes.
+  small: {
+    strokes: [
+      [12, 8.5, 9.8, 17, 4, [10, 13]],
+      [12, 8.5, 9, 10.5, 3, [10, 13]],
+      [20.6, 9.8, 19.2, 15.6, 8.4, [20, 13]],
+    ],
+    mountains: "M4 22L9.5 17.5 13 21 15 18.5 18.5 21.5 23 18.5 27 22Z",
+    sun: [19.9, 12.8, 2],
+    rings: [7, 25],
+  },
+};
+
+const line = ([x1, y1, x2, y2, width], stroke) =>
+  `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" fill="none"/>`;
+
+function markSvg(mark, reach) {
+  const gradients = mark.strokes.map(([, , , , , [x, y]], i) =>
+    `<linearGradient id="g${i}" gradientUnits="userSpaceOnUse" x1="${x - reach}" y1="${y - reach * 0.71}" x2="${x + reach}" y2="${y + reach * 0.71}">
+      <stop offset="0" stop-color="#5b21b6"/><stop offset=".5" stop-color="#e11d74"/><stop offset="1" stop-color="#f9a826"/></linearGradient>`);
+  const [x, y, r] = mark.sun;
+  return `<defs>${gradients.join("")}<mask id="land" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <path d="M0 0h1024v1024H0z" fill="#fff"/><path d="${mark.mountains}"/><circle cx="${x}" cy="${y}" r="${r}"/></mask></defs>
+    <g mask="url(#land)">${mark.strokes.map((s, i) => line(s, `url(#g${i})`)).join("")}</g>`;
+}
+
+const rect = (x, y, w, h, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
+
+const windows = (x, y, pane, gap, r) =>
+  `<g fill="${WINDOWS}">${[0, 1, 2, 3].map(i => rect(x + (i % 2) * (pane + gap), y + (i >> 1) * (pane + gap), pane, pane, r)).join("")}</g>`;
+
+// Everything in `holes` is cut out of `body`, so the badges and rings stand clear of it on
+// any background.
+const cutOut = (body, holes) =>
+  `<mask id="clear" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><path d="M0 0h1024v1024H0z" fill="#fff"/>${holes}</mask><g mask="url(#clear)">${body}</g>`;
+
+function largeIcon(up, size) {
+  const frameWidth = Math.max(20, 1000 / size); // at least 1.3 pixels
+  const body = `<rect x="153" y="141" width="718" height="499" rx="36" fill="none" stroke="${FRAME}" stroke-width="${frameWidth}"/>
+    <g fill="${FRAME}">${rect(474, 640, 76, 56)}${rect(394, 690, 236, 28, 14)}</g>${markSvg(MARK, 122)}`;
+  const holes = rect(708, 548, 220, 220, 16) + rect(96, 548, 220, 220, 16) +
+    MARK.rings.map(x => rect(x - 36, 66, 72, 142, 36)).join("");
+  const arrow = up ? "M216 572l74 78h-46v52h-56v-52h-46z" : "M216 702l74-78h-46v-52h-56v52h-46z";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="126 39 772 772">${cutOut(body, holes)}
+    <g fill="${FRAME}">${MARK.rings.map(x => rect(x - 18, 84, 36, 106, 18)).join("")}</g>
+    <g fill="${ARROW}"><path d="${arrow}"/>${rect(142, 718, 148, 24, 6)}</g>${windows(730, 570, 80, 12, 6)}</svg>`;
+}
+
+// 16 to 24 pixels: the same idea without the stand, with badges large enough to read.
+// Even coordinates fall on whole pixels at 16.
+function smallIcon(up) {
+  const mark = MARK.small;
+  const body = `<rect x="1" y="5" width="30" height="20" rx="2" fill="none" stroke="${FRAME}" stroke-width="2"/>${markSvg(mark, 6)}`;
+  const holes = rect(20, 20, 12, 12) + rect(0, 20, 12, 12) + mark.rings.map(x => rect(x - 2, 0, 4, 9)).join("");
+  const arrow = up ? "M5 21.5l5 5H7V29H3v-2.5H0z" : "M5 29l5-5H7v-2.5H3V24H0z";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${cutOut(body, holes)}
+    <g fill="${FRAME}">${mark.rings.map(x => rect(x - 1, 2, 2, 6)).join("")}</g>
+    <g fill="${ARROW}"><path d="${arrow}"/>${rect(0, 30, 10, 2)}</g>${windows(22, 22, 4, 2, 0)}</svg>`;
+}
+
+// An ICO file: a directory of PNG images.
+function ico(images) {
+  const header = Buffer.alloc(6 + 16 * images.length);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(images.length, 4);
+  let offset = header.length;
+  images.forEach(({ size, png }, i) => {
+    const entry = 6 + 16 * i;
+    header.writeUInt8(size % 256, entry);
+    header.writeUInt8(size % 256, entry + 1);
+    header.writeUInt16LE(1, entry + 4);
+    header.writeUInt16LE(32, entry + 6);
+    header.writeUInt32LE(png.length, entry + 8);
+    header.writeUInt32LE(offset, entry + 12);
+    offset += png.length;
+  });
+  return Buffer.concat([header, ...images.map(i => i.png)]);
+}
+
+(async () => {
+  const outDir = process.argv[2] || path.join(__dirname, "..", "Src", "icons");
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  for (const [name, up] of [["install", false], ["uninstall", true]]) {
+    const images = [];
+    for (const size of [16, 20, 24, 32, 48, 64, 128, 256]) {
+      const svg = size < 32 ? smallIcon(up) : largeIcon(up, size);
+      await page.setViewportSize({ width: size, height: size });
+      await page.setContent(`<style>body{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${svg}`);
+      images.push({ size, png: await page.screenshot({ omitBackground: true }) });
+    }
+    fs.writeFileSync(path.join(outDir, `${name}.ico`), ico(images));
+  }
+  await browser.close();
+})();
