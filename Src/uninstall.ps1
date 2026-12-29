@@ -112,7 +112,6 @@ function Show-Confirm {
     Show-Page 'הסרת זרקור של השראה' '' @(
         (New-Label "זרקור של השראה יוסר מהמחשב עבור $Account." 11)
         (New-Label 'התמונה תוסר מהרקע, העדכון היומי יבוטל וקבצי התוכנה יימחקו.' 11)
-        if (Test-Path $RegisteredFlag) { New-Label 'שם המשתמש ב-Windows יישלח למפתחת, כדי לעדכן אותה על ההסרה.' 9.5 Gray }
     )
     Set-Buttons 'הסרה' { Start-Uninstall } 'ביטול' { $Window.Form.Close() }
 }
