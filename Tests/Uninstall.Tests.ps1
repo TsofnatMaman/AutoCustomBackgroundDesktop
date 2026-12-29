@@ -38,6 +38,9 @@ Describe 'uninstall.ps1' {
         $tasks = [Collections.ArrayList]@(New-AppTask)
         Mock Get-ScheduledTask { $tasks }
         Mock Unregister-ScheduledTask { $tasks.Clear() }
+        # The app's entry in Settings.
+        Mock Test-Path { $true } -ParameterFilter { "$LiteralPath" -like 'HKCU:*' }
+        Mock Remove-Item { } -ParameterFilter { "$LiteralPath" -like 'HKCU:*' }
     }
 
     AfterEach {
@@ -57,6 +60,7 @@ Describe 'uninstall.ps1' {
         Should -Invoke Get-ScheduledTask -ParameterFilter { "$TaskName" -like '[*]-S-1-*' }
         Should -Invoke Unregister-ScheduledTask -Times 1 -Exactly
         Should -Invoke Set-LockScreenImage -Times 0
+        Should -Invoke Remove-Item -Times 1 -Exactly -ParameterFilter { "$LiteralPath" -like 'HKCU:*\Uninstall\.wallpaper_rotation' }
         Get-UninstallLog | Should -Match 'Uninstalled\.'
     }
 
@@ -74,6 +78,7 @@ Describe 'uninstall.ps1' {
         Invoke-Uninstall -Silent | Should -Be 0
         Test-Path $app | Should -BeFalse
         Should -Invoke Unregister-ScheduledTask -Times 1 -Exactly
+        Should -Invoke Remove-Item -Times 1 -Exactly -ParameterFilter { "$LiteralPath" -like 'HKCU:*\Uninstall\.wallpaper_countdown' }
     }
 
     It 'clears the desktop when it shows the picture <Case>' -TestCases @(
@@ -116,6 +121,7 @@ Describe 'uninstall.ps1' {
 
         Invoke-Uninstall -Silent | Should -Be 1
         Test-Path $app | Should -BeTrue
+        Should -Invoke Remove-Item -Times 0 -ParameterFilter { "$LiteralPath" -like 'HKCU:*' }
         Get-UninstallLog | Should -Match 'access is denied'
         Get-UninstallLog | Should -Match 'Could not uninstall completely\.'
 

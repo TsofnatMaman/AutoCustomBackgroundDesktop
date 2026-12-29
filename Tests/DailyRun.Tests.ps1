@@ -25,14 +25,14 @@ BeforeAll {
     }
 
     function New-ConfigJson([string]$Username = 'user', [string]$ImageDir = 'backgrounds',
-        [string]$Time = '00:30', [bool]$LockScreen = $false, [bool]$IncludeSubfolders = $false, $Rules = @()) {
+        [string]$Time = '00:30', [bool]$IncludeSubfolders = $false, $Rules = @()) {
         # A rule for every day, and the given ones.
         $general = [ordered]@{ name = 'general'; enabled = $null; calendar = 'gregorian'; when = '* * * *'; dir = $ImageDir; includeSubfolders = $IncludeSubfolders; rotation = $null }
         $config = @{
             system    = @{ taskName = 'Test' }
             github    = @{ username = $Username; repository = 'repo'; branch = 'main' }
             schedule  = @{ rules = @($general) + $Rules }
-            wallpaper = @{ time = $Time; targets = @{ desktop = $true; lockScreen = $LockScreen } }
+            wallpaper = @{ time = $Time; targets = @{ desktop = $true; lockScreen = $false } }
         }
         $config | ConvertTo-Json -Depth 6
     }
@@ -106,6 +106,7 @@ Describe 'daily_run.ps1' {
             Add-Content (Join-Path $env:TEST_OUT 'prompts.txt') 'asked'
             if ($env:TEST_TYPED_KEY) { $env:TEST_TYPED_KEY }
         }
+        Set-File "$appDir\settings.json" '{ "targets": { "desktop": true, "lockScreen": false } }'
         Set-File "$appDir\Src\config.json" (New-ConfigJson)
         Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson)
     }
@@ -297,7 +298,7 @@ Describe 'daily_run.ps1' {
             Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
         }
 
-        It 'sets only the desktop by default' {
+        It 'sets only the desktop when only it was chosen' {
             Invoke-DailyRun | Should -Be 0
             Get-Content "$env:TEST_OUT\desktop.txt" | Should -BeLike '*\wallpaper_rotation_images\desktop-*.png'
             Test-Path "$env:TEST_OUT\lockscreen.txt" | Should -BeFalse
@@ -315,8 +316,8 @@ Describe 'daily_run.ps1' {
             Test-Path $second | Should -BeTrue
         }
 
-        It 'sets the lock screen too when asked, and records it for uninstall.ps1' {
-            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -LockScreen $true)
+        It 'sets the lock screen too when it was chosen, and records it for uninstall.ps1' {
+            Set-File "$appDir\settings.json" '{ "targets": { "desktop": true, "lockScreen": true } }'
 
             Invoke-DailyRun | Should -Be 0
             Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeTrue

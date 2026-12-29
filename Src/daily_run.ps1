@@ -14,6 +14,7 @@ foreach ($module in 'Config', 'Schedule', 'Remote', 'Crypto', 'KeyPrompt', 'Imag
 $CacheDir = Join-Path $AppDir 'cache'
 $ImagesDir = Join-Path $env:TEMP 'wallpaper_rotation_images'
 $ConfigPath = Join-Path $AppDir 'Src\config.json'
+$SettingsPath = Join-Path $AppDir 'settings.json'
 $KeyPath = Join-Path $AppDir 'key.dat'
 $LogDir = Join-Path $AppDir 'logs'
 $LogFile = Join-Path $LogDir ('daily_run_{0:yyyy-MM-dd_HH-mm-ss}.log' -f (Get-Date))
@@ -46,13 +47,6 @@ function Update-Config {
     }
     [IO.File]::WriteAllBytes($ConfigPath, $bytes)
     return $remote
-}
-
-function Get-Targets($Config) {
-    # Where to show the wallpaper: as chosen in the installer, else as in config.json.
-    $settings = Join-Path $AppDir 'settings.json'
-    if (Test-Path $settings) { return (Get-Content -LiteralPath $settings -Raw -Encoding UTF8 | ConvertFrom-Json).targets }
-    return $Config.wallpaper.targets
 }
 
 function Request-Key([byte[]]$Encrypted) {
@@ -127,8 +121,9 @@ try {
     if ($null -ne $image) { Export-WallpaperImage $image $wallpaper }
     elseif (-not (Test-Path -LiteralPath $wallpaper)) { throw 'No image could be downloaded, and there is no earlier one.' }
 
-    $targets = Get-Targets $config
-    if ($targets.desktop -ne $false) {
+    # Where to show the wallpaper, as chosen in the installer.
+    $targets = (Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json).targets
+    if ($targets.desktop) {
         # A copy with a new name each time: for a path it already shows, Windows can keep
         # the old picture on the desktop although the file changed.
         $desktopFile = Join-Path $ImagesDir ('desktop-{0:yyyyMMddHHmmss}.png' -f (Get-Date))
@@ -138,7 +133,7 @@ try {
             Remove-Item -Force -ErrorAction SilentlyContinue
         Write-Log 'Desktop wallpaper set.'
     }
-    if ($targets.lockScreen -eq $true) {
+    if ($targets.lockScreen) {
         Set-LockScreenImage $wallpaper
         # Tells uninstall.ps1 to restore the lock screen.
         Set-Content -LiteralPath (Join-Path $CacheDir 'lockscreen-applied.flag') -Value ''

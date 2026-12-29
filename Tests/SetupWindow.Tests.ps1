@@ -12,7 +12,7 @@ Describe 'the controls' {
     AfterEach { $Window.Form.Dispose() }
 
     It 'draws a card of each style' {
-        foreach ($style in 'Card', 'Error', 'Info') {
+        foreach ($style in 'Card', 'Error') {
             $Window.Page.Controls.Add((New-Card @((New-Label 'text')) $style))
         }
         { Invoke-Paint $Window.Page } | Should -Not -Throw

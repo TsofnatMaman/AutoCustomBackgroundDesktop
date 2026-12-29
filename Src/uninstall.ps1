@@ -1,9 +1,12 @@
 ﻿# Removes the app for the current Windows user: clears the desktop wallpaper if it is
 # the app's picture, restores the lock screen if the app changed it, removes the scheduled
-# task and deletes the app folder.
+# task and deletes the app folder and the app's entry in Settings > Installed apps.
 #
 #   uninstall.exe           asks for confirmation, then shows the steps as they run.
 #   uninstall.exe -Silent   removes the app without a window.
+#
+# The installed copy of this script is what Settings runs. It can delete its own folder:
+# PowerShell has already read the file.
 param([switch]$Silent)
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +15,7 @@ $ErrorActionPreference = 'Stop'
 $AppDir = @('.wallpaper_rotation', '.wallpaper_countdown') | ForEach-Object { Join-Path $env:APPDATA $_ } |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $AppDir) { $AppDir = Join-Path $env:APPDATA '.wallpaper_rotation' }
+$AppEntry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$(Split-Path $AppDir -Leaf)"   # see install.ps1
 $LogFile = Join-Path $env:TEMP 'wallpaper_rotation_uninstall.log'
 $Account = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $ExitCode = 1
@@ -72,6 +76,8 @@ $UninstallSteps = @(
                 Remove-Item -LiteralPath (Join-Path $env:TEMP $name) -Recurse -Force -ErrorAction SilentlyContinue
             }
             Remove-Item -LiteralPath $AppDir -Recurse -Force
+            # Last, so that a failed uninstall can be retried from Settings.
+            if (Test-Path -LiteralPath $AppEntry) { Remove-Item -LiteralPath $AppEntry -Recurse }
         }
     }
 )
@@ -123,7 +129,7 @@ if ($Silent) {
     if ($installed) { Uninstall-App }
 }
 else {
-    $Window = New-SetupWindow 'הסרת החלפת הרקע'
+    $Window = New-SetupWindow 'הסרת החלפת הרקע' "$PSScriptRoot\icons\uninstall.ico"
     $Window.Form.add_Shown({ if ($installed) { Show-Confirm } else { Show-NotInstalled } })
     [Windows.Forms.Application]::Run($Window.Form)
 }

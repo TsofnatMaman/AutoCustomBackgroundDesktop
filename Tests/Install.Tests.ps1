@@ -1,5 +1,5 @@
 ﻿# Runs install.ps1 into a fake user profile, from a fake GitHub or a ZIP, with stand-ins for
-# the scheduled task. Tests/EndToEnd.ps1 installs for real.
+# the scheduled task and the app's entry in Settings. Tests/EndToEnd.ps1 installs for real.
 
 BeforeAll {
     Import-Module "$PSScriptRoot/WindowDriver.psm1"
@@ -75,6 +75,9 @@ Describe 'install.ps1' {
         # The first run of the task: it can finish, with a result, once it was started.
         $task = @{ Started = $false; Finishes = $true; Result = 0 }
         Mock Register-ScheduledTask { }
+        $entry = @{}
+        Mock New-Item { } -ParameterFilter { "$Path" -like 'HKCU:*' }
+        Mock Set-ItemProperty { $entry["$LiteralPath|$Name"] = $Value }
         Mock Start-ScheduledTask { $task.Started = $true }
         Mock Get-ScheduledTask { [pscustomobject]@{ State = 'Ready' } }
         Mock Get-ScheduledTaskInfo {
@@ -103,6 +106,10 @@ Describe 'install.ps1' {
             $targets.desktop | Should -BeTrue
             $targets.lockScreen | Should -BeFalse
             Should -Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter { "$TaskName" -eq "Test-$desktopSid" -and @($Trigger).Count -eq 2 }
+            $settings = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\.wallpaper_rotation'
+            $entry["$settings|DisplayName"] | Should -Be 'החלפת הרקע'
+            $entry["$settings|EstimatedSize"] | Should -BeGreaterThan 0
+            $entry["$settings|UninstallString"] | Should -Be "wscript.exe `"$app\Src\run_hidden.vbs`" uninstall.ps1"
             Get-InstallLog | Should -Match 'Installed\.'
             Get-ChildItem $env:TEMP -Filter '*.zip' | Should -BeNullOrEmpty
         }
