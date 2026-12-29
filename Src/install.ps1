@@ -1,9 +1,9 @@
 ﻿# Installs the app for the current Windows user: downloads the files it needs from this repository, keeps only its
-# Src folder in their %APPDATA%\.wallpaper_rotation, registers a scheduled task that runs Src/daily_run.ps1
-# daily and at logon, and runs it once.
+# Src folder in their %APPDATA%\.wallpaper_rotation, lists the app in Settings > Installed apps, registers a
+# scheduled task that runs Src/daily_run.ps1 daily and at logon, and runs it once.
 #
-# It needs no administrator rights: the files, the task and the wallpaper are all the
-# user's own.
+# It needs no administrator rights: the files, the task, the entry in Settings and
+# the wallpaper are all the user's own.
 #
 #   install.exe           a wizard: shows what will be installed, lets the user choose the
 #                         daily time and where to show the wallpaper, and installs.
@@ -50,33 +50,13 @@ function Get-InstallUser {
     return [pscustomobject]@{ Sid = $me.User.Value; Account = $me.Name }
 }
 
-function Save-Download([string]$Url, [string]$Path) {
-    # Like Invoke-WebRequest -OutFile, but shows how much was downloaded. Also takes a
-    # local path.
-    $response = [Net.WebRequest]::Create([uri]$Url).GetResponse()
-    $download = $response.GetResponseStream()
-    $file = [IO.File]::Create($Path)
-    try {
-        $buffer = New-Object byte[] 80KB
-        $total = 0
-        while (($read = $download.Read($buffer, 0, $buffer.Length)) -gt 0) {
-            $file.Write($buffer, 0, $read)
-            $total += $read
-            Set-Status ('הורדו {0:N1} MB' -f ($total / 1MB))
-        }
-    }
-    finally {
-        $file.Dispose()
-        $response.Dispose()
-    }
-}
-
 # --- The repository's files -----------------------------------------------------------
 # Only what is needed is downloaded: the repository's file list (one request), its Src
 # folder (the program, about 600 KB) and, to check the access key, one encrypted picture.
 # Not the whole repository: its pictures can be many megabytes.
 
 $PackageNames = @()   # the paths of all the repository's files, such as "Src/config.json"
+$SourceFiles = @{}    # with -Source, the bytes of each of them
 
 function Get-WebBytes([string]$Url) {
     $request = [Net.WebRequest]::Create([uri]$Url)
@@ -98,16 +78,21 @@ function Get-EscapedPath([string]$Path) {
 function Open-Package {
     # Reads the list of the repository's files. With -Source, from that ZIP instead.
     if ($Source) {
-        Save-Download $Source $Zip
+        [Net.WebClient]::new().DownloadFile($Source, $Zip)
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
         try {
-            # A single "<repository>-<branch>" folder holds everything. Some ZIP tools
-            # separate folders with \ instead of /.
-            $script:PackageNames = @($archive.Entries | Where-Object Name |
-                ForEach-Object { $_.FullName -replace '\\', '/' -replace '^[^/]+/', '' })
+            foreach ($entry in $archive.Entries | Where-Object Name) {
+                $stream = $entry.Open()
+                $copy = [IO.MemoryStream]::new()
+                try { $stream.CopyTo($copy) } finally { $stream.Dispose() }
+                # A single "<repository>-<branch>" folder holds everything. Some ZIP tools
+                # separate folders with \ instead of /.
+                $SourceFiles[($entry.FullName -replace '\\', '/' -replace '^[^/]+/', '')] = $copy.ToArray()
+            }
         }
         finally { $archive.Dispose() }
+        $script:PackageNames = @($SourceFiles.Keys)
         return
     }
     Set-Status 'מחפשים את הקבצים...'
@@ -121,19 +106,8 @@ function Get-PackageFile([string]$Path) {
     # The bytes of a file of the repository, given its path, or $null if there is none.
     $Path = $Path.Replace('\', '/').TrimStart('/')
     if ($PackageNames -cnotcontains $Path) { return $null }
-    if (-not $Source) {
-        return , (Get-WebBytes "https://raw.githubusercontent.com/$githubUsername/$githubRepoName/$githubBranchName/$(Get-EscapedPath $Path)")
-    }
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
-    try {
-        $entry = $archive.Entries | Where-Object { ($_.FullName -replace '\\', '/' -replace '^[^/]+/', '') -ceq $Path } | Select-Object -First 1
-        $stream = $entry.Open()
-        $copy = [IO.MemoryStream]::new()
-        try { $stream.CopyTo($copy); return , $copy.ToArray() }
-        finally { $stream.Dispose(); $copy.Dispose() }
-    }
-    finally { $archive.Dispose() }
+    if ($Source) { return , $SourceFiles[$Path] }
+    return , (Get-WebBytes "https://raw.githubusercontent.com/$githubUsername/$githubRepoName/$githubBranchName/$(Get-EscapedPath $Path)")
 }
 
 function Read-PackageConfig {
@@ -233,6 +207,26 @@ function Save-Settings([string]$AppDir, [bool]$Desktop, [bool]$LockScreen) {
     if ($Choices.Key) { Save-WpeKey (Join-Path $AppDir 'key.dat') $Choices.Key }
 }
 
+function Register-App([string]$AppDir) {
+    # The entry in Settings > Installed apps. Its uninstall command opens the window of the
+    # installed uninstall.ps1, which deletes the entry. It is named after the app's folder.
+    $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$(Split-Path $AppDir -Leaf)"
+    $size = (Get-ChildItem -LiteralPath $AppDir -Recurse -File | Measure-Object Length -Sum).Sum
+    New-Item -Path $key -Force | Out-Null
+    $values = @{
+        DisplayName     = 'זרקור של השראה'
+        DisplayIcon     = "$AppDir\Src\icons\install.ico"
+        Publisher       = $githubUsername
+        InstallDate     = Get-Date -Format 'yyyyMMdd'
+        InstallLocation = $AppDir
+        EstimatedSize   = [int]($size / 1KB)
+        UninstallString = "wscript.exe `"$AppDir\Src\run_hidden.vbs`" uninstall.ps1"
+        NoModify        = 1
+        NoRepair        = 1
+    }
+    foreach ($name in $values.Keys) { Set-ItemProperty -LiteralPath $key -Name $name -Value $values[$name] }
+}
+
 function Register-Task([string]$Name, [string]$AppDir, [string]$Time, [string]$Account) {
     $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$AppDir\Src\run_hidden.vbs`""
     # The logon of this user only: a task that starts at any user's logon needs
@@ -269,6 +263,7 @@ function Invoke-FirstRun([string]$TaskName) {
 $InstallSteps = @(
     @{ Name = 'העתקת הקבצים'; Action = { Install-Files $AppDir } }
     @{ Name = 'שמירת ההגדרות'; Action = { Save-Settings $AppDir $Choices.Desktop $Choices.LockScreen } }
+    @{ Name = 'הוספה לרשימת האפליקציות'; Action = { Register-App $AppDir } }
     @{ Name = 'רישום העדכון היומי'; Action = { Register-Task $TaskName $AppDir $Choices.Time $User.Account } }
     @{
         Name   = 'עדכון ראשון של הרקע'
@@ -292,7 +287,7 @@ function Install-App {
 
 # --- The wizard's pages -------------------------------------------------------------
 
-$Title = 'התקנת החלפת הרקע'
+$Title = 'התקנת זרקור של השראה'
 
 function Start-Wizard {
     $Window.Busy = $true
@@ -390,19 +385,7 @@ function Save-Choices {
 }
 
 function Show-Key {
-    $script:KeyField = New-KeyField
-    $script:KeyBox = $KeyField.Controls[0]
-    $script:KeyError = New-Label '' 9.5 Red
-    $KeyBox.add_TextChanged({ $KeyError.Text = ''; $KeyField.Tag.Valid = $true; $KeyField.Invalidate(); $Window.Primary.Enabled = [bool]$KeyBox.Text.Trim() })
-
-    Show-Page 'קוד גישה' 'התמונות מוצפנות' @(
-        (New-Card @(
-            (New-Label 'הזינו את קוד הגישה שקיבלתם' 11 -Bold)
-            (New-Label 'הקוד נשמר רק במחשב הזה, ופותח את התמונות בכל עדכון.' 9.5 Gray)
-            $KeyField
-            $KeyError
-        ))
-    )
+    Show-KeyPage
     Set-Buttons 'התקנה' { Confirm-Key } 'הקודם' { Show-Settings }
     $Window.Primary.Enabled = $false
     $KeyBox.Focus() | Out-Null
@@ -414,9 +397,7 @@ function Confirm-Key {
     $correct = try { Unprotect-WpeBytes $EncryptedImage $KeyBox.Text | Out-Null; $true } catch { $false }
     Set-Status ''
     if (-not $correct) {
-        $KeyError.Text = 'הקוד שגוי, נסו שוב.'
-        $KeyField.Tag.Valid = $false
-        $KeyField.Invalidate()
+        Show-KeyError
         $KeyBox.SelectAll()
         $KeyBox.Focus() | Out-Null
         $Window.Primary.Enabled = $true

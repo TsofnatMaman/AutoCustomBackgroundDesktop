@@ -32,10 +32,11 @@ $AccessKey = 'e2e-access-key-2468'
 $AppDir = Join-Path $env:APPDATA '.wallpaper_rotation'
 $Sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $TaskName = "ChangeWallpaperEveryDay-$Sid"
+$AppEntry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\.wallpaper_rotation'
 $InstallLog = Join-Path $env:USERPROFILE 'AppData\Local\Temp\wallpaper_rotation_install.log'
 $UninstallLog = Join-Path $env:TEMP 'wallpaper_rotation_uninstall.log'
-$InstallTitle = 'התקנת החלפת הרקע'
-$UninstallTitle = 'הסרת החלפת הרקע'
+$InstallTitle = 'התקנת זרקור של השראה'
+$UninstallTitle = 'הסרת זרקור של השראה'
 $failures = 0
 New-Item -ItemType Directory -Force -Path $ScreenshotDir | Out-Null
 
@@ -124,9 +125,12 @@ function Wait-Exit($Process, [int]$Seconds = 600) {
 # --- Driving a window -----------------------------------------------------------------
 
 function Find-Window([string]$Title, $Process) {
-    $condition = [Windows.Automation.AndCondition]::new(
-        [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $Title),
-        [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, $Process.Id))
+    # The window with this title, of $Process if it is given.
+    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $Title)
+    if ($Process) {
+        $condition = [Windows.Automation.AndCondition]::new($condition,
+            [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, $Process.Id))
+    }
     $deadline = (Get-Date).AddSeconds(60)
     do {
         $window = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', $condition)
@@ -195,6 +199,7 @@ function Test-Installed([bool]$LockScreen) {
     $logs = Get-ChildItem "$AppDir\logs" -Filter *.log -ErrorAction SilentlyContinue | Get-Content -Raw -Encoding UTF8
     Test-That 'install.ps1 logged success' { (Get-Log $InstallLog) -match 'Installed\.' }
     Test-That 'the task runs daily and at logon' { (Get-ScheduledTask -TaskName $TaskName).Triggers.Count -eq 2 }
+    Test-That 'the app is listed in Settings, with an icon' { $entry = Get-ItemProperty $AppEntry; $entry.DisplayName -and $entry.EstimatedSize -gt 0 -and (Test-Path $entry.DisplayIcon) }
     Test-That 'the first run set the desktop wallpaper' { $logs -match 'Desktop wallpaper set' }
     Test-That 'Windows uses it as the desktop wallpaper' { (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -like '*\wallpaper_rotation_images\desktop-*.png' }
     Test-That "the lock screen choice was saved ($LockScreen)" { (Get-Content "$AppDir\settings.json" -Raw | ConvertFrom-Json).targets.lockScreen -eq $LockScreen }
@@ -206,16 +211,15 @@ function Test-NothingLeft {
     Test-That 'no staging folder is left' { -not (Test-Path "$AppDir.new") }
     Test-That 'no pictures are left in TEMP' { -not (Test-Path "$env:TEMP\wallpaper_rotation_images") }
     Test-That 'the scheduled task is gone' { -not (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) }
-    Test-That 'no folder in %LOCALAPPDATA%' { -not (Test-Path "$env:LOCALAPPDATA\WallpaperRotation") }
+    Test-That 'the app is no longer listed in Settings' { -not (Test-Path $AppEntry) }
     Test-That 'no downloaded ZIP is left in TEMP' { -not (Get-ChildItem (Split-Path $InstallLog), $env:TEMP -Filter 'wallpaper_rotation_*.zip' -ErrorAction SilentlyContinue) }
-    Test-That 'no uninstaller copy is left in TEMP' { -not (Test-Path "$env:TEMP\wallpaper_rotation_uninstall") }
     Test-That 'the desktop wallpaper is cleared' { (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -eq '' }
 }
 
 function Reset-Machine {
     # Also what a failed scenario left, so the next one starts clean.
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
-    Remove-Item $AppDir, "$AppDir.new", "$env:TEMP\wallpaper_rotation_images", $InstallLog, $UninstallLog, "$env:TEMP\wallpaper_rotation_uninstall" -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $AppDir, "$AppDir.new", "$env:TEMP\wallpaper_rotation_images", $InstallLog, $UninstallLog, $AppEntry -Recurse -Force -ErrorAction SilentlyContinue
     Get-ChildItem (Split-Path $InstallLog), $env:TEMP -Filter 'wallpaper_rotation_*.zip' -ErrorAction SilentlyContinue | Remove-Item -Force
 }
 
@@ -291,7 +295,7 @@ Test-That 'every step succeeded, the lock screen included' { (Get-Log $Uninstall
 Test-NothingLeft
 
 # ---------------------------------------------------------------------------------------
-Write-Host "`n== 5. A silent install of $Repository@$Branch from GitHub"
+Write-Host "`n== 3. A silent install of $Repository@$Branch from GitHub"
 Reset-Machine
 $exitCode = Wait-Exit (Start-Exe install "-Silent -Source https://github.com/$Repository/archive/refs/heads/$Branch.zip")
 Show-Log $InstallLog
@@ -301,7 +305,7 @@ Test-That 'uninstall.exe -Silent exited with 0' { (Wait-Exit (Start-Exe uninstal
 Test-NothingLeft
 
 # ---------------------------------------------------------------------------------------
-Write-Host "`n== 6. uninstall.exe when nothing is installed"
+Write-Host "`n== 4. uninstall.exe when nothing is installed"
 Reset-Machine
 $process = Start-Exe uninstall
 $window = $null
@@ -311,12 +315,12 @@ try {
     Save-Screenshot $window '8-uninstall-not-installed'
     Invoke-Control $window 'סגירה'
 }
-catch { Close-Window $window '6-uninstall-not-installed' $_ }
+catch { Close-Window $window '4-uninstall-not-installed' $_ }
 Test-That 'uninstall.exe exited with 0' { (Wait-Exit $process 60) -eq 0 }
 Test-That 'it logged that the app is not installed' { (Get-Log $UninstallLog) -match 'Not installed' }
 
 # ---------------------------------------------------------------------------------------
-Write-Host "`n== 8. The install wizard asks for the access key when the image is encrypted"
+Write-Host "`n== 5. The install wizard asks for the access key when the image is encrypted, then Settings uninstalls"
 Reset-Machine
 $process = Start-Exe install "-Source $(New-Package -Encrypted)"
 $window = $null
@@ -338,20 +342,31 @@ try {
     Save-Screenshot $window '12-key-done'
     Invoke-Control $window 'סיום'
 }
-catch { Close-Window $window '8-install-key' $_ }
+catch { Close-Window $window '5-install-key' $_ }
 $exitCode = Wait-Exit $process 60
 Show-Log $InstallLog
 Test-That 'install.exe exited with 0' { $exitCode -eq 0 }
 Test-Installed $false
 Test-That 'the key was stored for this user' { Test-Path "$AppDir\key.dat" }
 Test-That 'the first update used it without asking' { -not ((Get-ChildItem "$AppDir\logs" -Filter *.log | Get-Content -Raw -Encoding UTF8) -match 'Saved the new image key') }
-Remove-Item "$AppDir\key.dat" -Force -ErrorAction SilentlyContinue
-$exitCode = Wait-Exit (Start-Exe uninstall '-Silent')
-Test-That 'uninstall.exe -Silent exited with 0' { $exitCode -eq 0 }
+# The command that Settings > Installed apps runs, from the entry the installer wrote.
+$window = $null
+try {
+    Start-Process cmd.exe -ArgumentList "/c $((Get-ItemProperty $AppEntry).UninstallString)" -WindowStyle Hidden
+    $window = Find-Window $UninstallTitle
+    Wait-Control $window 'הסרה' | Out-Null
+    Save-Screenshot $window '13-settings-uninstall'
+    Invoke-Control $window 'הסרה'
+    Wait-Control $window 'הוסר בהצלחה' 300 | Out-Null
+    Invoke-Control $window 'סגירה'
+}
+catch { Close-Window $window '5-settings-uninstall' $_ }
+Show-Log $UninstallLog
+Test-That 'every step succeeded' { (Get-Log $UninstallLog) -match 'Uninstalled\.' -and (Get-Log $UninstallLog) -notmatch 'Failed:' }
 Test-NothingLeft
 
 # ---------------------------------------------------------------------------------------
-Write-Host "`n== 9. Uninstalling keeps the user's own wallpaper, and the files while the task remains"
+Write-Host "`n== 6. Uninstalling keeps the user's own wallpaper, and the files while the task remains"
 Reset-Machine
 $exitCode = Wait-Exit (Start-Exe install "-Silent -Source $package")
 Test-That 'install.exe -Silent exited with 0' { $exitCode -eq 0 }
@@ -369,7 +384,7 @@ $task.SetSecurityDescriptor("D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FR;;;$Sid)", 0)
 $exitCode = Wait-Exit (Start-Exe uninstall '-Silent')
 Show-Log $UninstallLog
 Test-That 'uninstall.exe reported the failure' { $exitCode -eq 1 }
-Test-That 'the task and the app folder are still there' { (Get-ScheduledTask -TaskName $TaskName) -and (Test-Path "$AppDir\Src\run_hidden.vbs") }
+Test-That 'the task, the app folder and the entry in Settings are still there' { (Get-ScheduledTask -TaskName $TaskName) -and (Test-Path $AppEntry) -and (Test-Path "$AppDir\Src\run_hidden.vbs") }
 
 $task.SetSecurityDescriptor($permissions, 0)
 # Without config.json too: the task is found by what it runs.
@@ -399,7 +414,7 @@ Set-Content "$PSScriptRoot\result.txt" "asked, typed [$key]"
 $probe = Start-Process wscript.exe -ArgumentList "`"$probeDir\run_hidden.vbs`"" -PassThru
 $window = $null
 try {
-    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'קוד גישה - החלפת הרקע')
+    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'קוד גישה - זרקור של השראה')
     $deadline = (Get-Date).AddSeconds(40)
     do {
         $window = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', $condition)

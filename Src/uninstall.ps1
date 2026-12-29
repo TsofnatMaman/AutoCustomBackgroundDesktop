@@ -1,9 +1,12 @@
 ﻿# Removes the app for the current Windows user: clears the desktop wallpaper if it is
 # the app's picture, restores the lock screen if the app changed it, removes the scheduled
-# task and deletes the app folder.
+# task and deletes the app folder and the app's entry in Settings > Installed apps.
 #
 #   uninstall.exe           asks for confirmation, then shows the steps as they run.
 #   uninstall.exe -Silent   removes the app without a window.
+#
+# The installed copy of this script is what Settings runs. It can delete its own folder:
+# PowerShell has already read the file.
 param([switch]$Silent)
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +15,7 @@ $ErrorActionPreference = 'Stop'
 $AppDir = @('.wallpaper_rotation', '.wallpaper_countdown') | ForEach-Object { Join-Path $env:APPDATA $_ } |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $AppDir) { $AppDir = Join-Path $env:APPDATA '.wallpaper_rotation' }
+$AppEntry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$(Split-Path $AppDir -Leaf)"   # see install.ps1
 $LogFile = Join-Path $env:TEMP 'wallpaper_rotation_uninstall.log'
 $Account = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $ExitCode = 1
@@ -72,13 +76,15 @@ $UninstallSteps = @(
                 Remove-Item -LiteralPath (Join-Path $env:TEMP $name) -Recurse -Force -ErrorAction SilentlyContinue
             }
             Remove-Item -LiteralPath $AppDir -Recurse -Force
+            # Last, so that a failed uninstall can be retried from Settings.
+            if (Test-Path -LiteralPath $AppEntry) { Remove-Item -LiteralPath $AppEntry -Recurse }
         }
     }
 )
 
 function Uninstall-App {
     # Runs every step even if one fails, so as much as possible is removed.
-    if (Invoke-Steps $UninstallSteps 'מסירים את החלפת הרקע' -ContinueOnError) {
+    if (Invoke-Steps $UninstallSteps 'מסירים את זרקור של השראה' -ContinueOnError) {
         Write-Log 'Uninstalled.'
         $script:ExitCode = 0
     }
@@ -86,8 +92,8 @@ function Uninstall-App {
 }
 
 function Show-Confirm {
-    Show-Page 'הסרת החלפת הרקע' '' @(
-        (New-Label "החלפת הרקע תוסר מהמחשב עבור $Account." 11)
+    Show-Page 'הסרת זרקור של השראה' '' @(
+        (New-Label "זרקור של השראה יוסר מהמחשב עבור $Account." 11)
         (New-Label 'התמונה תוסר מהרקע, העדכון היומי יבוטל וקבצי התוכנה יימחקו.' 11)
     )
     Set-Buttons 'הסרה' { Start-Uninstall } 'ביטול' { $Window.Form.Close() }
@@ -97,7 +103,7 @@ function Start-Uninstall {
     $Window.Busy = $true
     Uninstall-App
     $Window.Busy = $false
-    if ($ExitCode -eq 0) { Set-Header 'הוסר בהצלחה' 'החלפת הרקע הוסרה מהמחשב.' }
+    if ($ExitCode -eq 0) { Set-Header 'הוסר בהצלחה' 'זרקור של השראה הוסר מהמחשב.' }
     else {
         Set-Header 'ההסרה לא הושלמה' 'חלק מהשלבים נכשלו.'
         Set-Status "פרטים ביומן: $LogFile"
@@ -106,7 +112,7 @@ function Start-Uninstall {
 }
 
 function Show-NotInstalled {
-    Show-Page 'אין מה להסיר' '' @((New-Label "החלפת הרקע אינה מותקנת עבור $Account." 11))
+    Show-Page 'אין מה להסיר' '' @((New-Label "זרקור של השראה אינו מותקן עבור $Account." 11))
     Set-Buttons 'סגירה' { $Window.Form.Close() }
 }
 
@@ -123,7 +129,7 @@ if ($Silent) {
     if ($installed) { Uninstall-App }
 }
 else {
-    $Window = New-SetupWindow 'הסרת החלפת הרקע'
+    $Window = New-SetupWindow 'הסרת זרקור של השראה' "$PSScriptRoot\icons\uninstall.ico"
     $Window.Form.add_Shown({ if ($installed) { Show-Confirm } else { Show-NotInstalled } })
     [Windows.Forms.Application]::Run($Window.Form)
 }
