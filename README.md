@@ -44,12 +44,12 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows your pi
    | `wallpaper.time` | The suggested daily update time (`HH:mm`). It also updates at every logon. |
    | `wallpaper.targets` | The suggested places: the desktop, the lock screen or both. |
 
-5. Wait for the **Auto Update Config and Install** and **Build EXE** actions to finish.
+5. Wait for the **Auto Update Config and Install** and **Build EXE** actions to finish, and then about 5 more minutes: GitHub can keep serving the previous version of a file for that long after it changes.
 6. Download `release/install.exe` and run it on the computer, from the desktop of the user whose wallpaper should change. It needs no administrator rights and installs only for that user. To install for someone else, send them just this file.
 
 The installer is a short wizard: it shows the date and a preview of the text, lets the user change the daily time and choose the desktop, the lock screen or both (starting from `wallpaper.time` and `wallpaper.targets`), then shows each install step with a progress bar and finally the new wallpaper. The choices are kept in `%APPDATA%\.wallpaper_countdown\settings.json`, so later changes to `config.json` do not override them. `install.exe -Silent` installs without a window, with the values in `config.json`.
 
-Later changes to the picture, date or text in the repository are picked up on the next run, without reinstalling.
+Later changes to the picture, date or text in the repository are picked up on the next run, without reinstalling. Wait about 5 minutes after a change before checking it on a computer: a run before that may still get the previous version from GitHub, and then the change appears on the run after it.
 
 ## Keeping the pictures private (optional)
 
