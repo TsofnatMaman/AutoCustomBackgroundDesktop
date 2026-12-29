@@ -35,6 +35,35 @@ Describe 'Get-RemoteBytes' {
     }
 }
 
+Describe 'Send-Registration' {
+    BeforeEach {
+        $config = @'
+{
+  "github": { "branch": "feat/x" },
+  "registration": {
+    "formUrl": "https://docs.google.com/forms/d/e/x/formResponse",
+    "fields": { "email": "entry.1", "branch": "entry.2", "user": "entry.3" }
+  }
+}
+'@ | ConvertFrom-Json
+        $answer = @{ Url = $config.registration.formUrl }
+        Mock Invoke-WebRequest { [pscustomobject]@{ BaseResponse = @{ ResponseUri = [uri]$answer.Url } } } -ModuleName Remote
+    }
+
+    It 'submits the answers, the branch and the user name, each in its field of the form' {
+        Send-Registration $config @{ email = 'dana@example.com' }
+        Should -Invoke Invoke-WebRequest -ModuleName Remote -Times 1 -Exactly -ParameterFilter {
+            "$Uri" -eq 'https://docs.google.com/forms/d/e/x/formResponse' -and $Method -eq 'Post' -and
+            $Body['entry.1'] -eq 'dana@example.com' -and $Body['entry.2'] -eq 'feat/x' -and $Body['entry.3'] -eq $env:USERNAME
+        }
+    }
+
+    It 'fails when the form leads to another page' {
+        $answer.Url = 'https://docs.google.com/forms/d/e/x/closedform'
+        { Send-Registration $config @{ email = 'dana@example.com' } } | Should -Throw '*did not accept it*'
+    }
+}
+
 Describe 'Get-RemoteFileNames' {
     BeforeEach {
         $listing = '[{"name":"1.jpg","type":"file"},{"name":"2.png","type":"file"},{"name":"old","type":"dir"}]'

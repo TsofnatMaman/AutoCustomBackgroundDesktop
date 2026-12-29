@@ -394,8 +394,8 @@ function New-TimeField([string]$Time) {
     return $field
 }
 
-function New-KeyField {
-    # A rounded box for a secret, shown as dots. The text is in $field.Controls[0].
+function New-TextField([switch]$Secret) {
+    # A rounded box for a line of text, a secret one shown as dots. The text is in $field.Controls[0].
     $field = New-Object Windows.Forms.Panel -Property @{
         Size = [Drawing.Size]::new(544, 46); Margin = [Windows.Forms.Padding]::new(0, 4, 0, 10)
         Tag = @{ Valid = $true; Focused = $false }
@@ -403,7 +403,7 @@ function New-KeyField {
     Set-DoubleBuffered $field
     $field.add_Paint({ param($field, $paint) Write-Field $field $paint.Graphics })
     $box = New-Object Windows.Forms.TextBox -Property @{
-        UseSystemPasswordChar = $true; BorderStyle = 'None'; Font = New-Font 13; RightToLeft = 'No'
+        UseSystemPasswordChar = [bool]$Secret; BorderStyle = 'None'; Font = New-Font 13; RightToLeft = 'No'
         BackColor = Get-Color White; ForeColor = Get-Color Text; Location = [Drawing.Point]::new(14, 10); Width = 516
     }
     $box.add_Enter({ param($box) $box.Parent.Tag.Focused = $true; $box.Parent.Invalidate() })
@@ -530,7 +530,7 @@ function Show-Page([string]$Title, [string]$Step, [object[]]$Controls) {
 
 function Show-KeyPage {
     # Asks for the access key: what is typed is in $KeyBox. The caller adds the buttons.
-    $script:KeyField = New-KeyField
+    $script:KeyField = New-TextField -Secret
     $script:KeyBox = $KeyField.Controls[0]
     $script:KeyError = New-Label '' 9.5 Red
     $KeyBox.add_TextChanged({ $KeyError.Text = ''; $KeyField.Tag.Valid = $true; $KeyField.Invalidate(); $Window.Primary.Enabled = [bool]$KeyBox.Text.Trim() })

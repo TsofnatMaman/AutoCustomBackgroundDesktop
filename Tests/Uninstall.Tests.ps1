@@ -11,7 +11,8 @@ BeforeAll {
     function New-App([string]$Folder = '.wallpaper_rotation') {
         $app = Join-Path $env:APPDATA $Folder
         New-Item -ItemType Directory -Force -Path "$app\Src\Modules", "$app\cache", "$env:TEMP\wallpaper_rotation_images" | Out-Null
-        Copy-Item "$PSScriptRoot/../Src/Modules/Wallpaper.psm1" -Destination "$app\Src\Modules"
+        Copy-Item "$PSScriptRoot/../Src/Modules/Wallpaper.psm1", "$PSScriptRoot/../Src/Modules/Remote.psm1" -Destination "$app\Src\Modules"
+        Set-Content "$app\Src\config.json" '{ "github": { "branch": "main" } }'
         $app
     }
 
@@ -30,7 +31,8 @@ Describe 'uninstall.ps1' {
         $env:APPDATA = Join-Path $root 'Roaming'
         $env:TEMP = Join-Path $root 'Temp'
         New-Item -ItemType Directory -Force -Path $env:APPDATA, $env:TEMP | Out-Null
-        Import-Module "$PSScriptRoot/../Src/Modules/Wallpaper.psm1" -Force
+        Import-Module "$PSScriptRoot/../Src/Modules/Wallpaper.psm1", "$PSScriptRoot/../Src/Modules/Remote.psm1" -Force
+        Mock Send-Registration { }
         Mock Set-ItemProperty { }
         Mock Set-DesktopWallpaper { }
         Mock Set-LockScreenImage { }
@@ -46,8 +48,8 @@ Describe 'uninstall.ps1' {
     AfterEach {
         $env:APPDATA = $originalEnvironment.APPDATA
         $env:TEMP = $originalEnvironment.TEMP
-        # The one that uninstall.ps1 loaded from the app.
-        Get-Module Wallpaper | Where-Object Path -Like "$root*" | Remove-Module
+        # The ones that uninstall.ps1 loaded from the app.
+        Get-Module Wallpaper, Remote | Where-Object Path -Like "$root*" | Remove-Module
     }
 
     It 'removes the app, its task and its pictures' {
@@ -60,6 +62,7 @@ Describe 'uninstall.ps1' {
         Should -Invoke Get-ScheduledTask -ParameterFilter { "$TaskName" -like '[*]-S-1-*' }
         Should -Invoke Unregister-ScheduledTask -Times 1 -Exactly
         Should -Invoke Set-LockScreenImage -Times 0
+        Should -Invoke Send-Registration -Times 0
         Should -Invoke Remove-Item -Times 1 -Exactly -ParameterFilter { "$LiteralPath" -like 'HKCU:*\Uninstall\.wallpaper_rotation' }
         Get-UninstallLog | Should -Match 'Uninstalled\.'
     }
@@ -69,6 +72,27 @@ Describe 'uninstall.ps1' {
 
         Invoke-Uninstall -Silent | Should -Be 0
         Should -Invoke Set-LockScreenImage -Times 1 -Exactly -ParameterFilter { $Path -like '*.jpg' }
+    }
+
+    It 'registers the removal of an installation that was registered, without an address' {
+        $app = New-App
+        Set-Content "$app\cache\registered.flag" ''
+
+        Invoke-Uninstall -Silent | Should -Be 0
+        Test-Path $app | Should -BeFalse
+        Should -Invoke Send-Registration -Times 1 -Exactly -ParameterFilter {
+            $Config.github.branch -eq 'main' -and $Answers.action -eq 'הסרה' -and $Answers.Count -eq 1
+        }
+    }
+
+    It 'removes the app also when the removal cannot be registered' {
+        $app = New-App
+        Set-Content "$app\cache\registered.flag" ''
+        Mock Send-Registration { throw 'no network' }
+
+        Invoke-Uninstall -Silent | Should -Be 0
+        Test-Path $app | Should -BeFalse
+        Get-UninstallLog | Should -Match 'not registered: no network'
     }
 
     It 'removes the countdown version too' {

@@ -20,6 +20,11 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
        "repository": "AutoCustomBackgroundDesktop",
        "branch": "main"
      },
+     "registration": {
+       "owner": "YourGitHubUser",
+       "formUrl": "https://docs.google.com/forms/d/e/FORM_ID/formResponse",
+       "fields": { "email": "entry.1", "branch": "entry.2", "user": "entry.3", "action": "entry.4" }
+     },
      "schedule": {
        "rules": [
          {
@@ -39,6 +44,7 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
    |---|---|
    | `system.taskName` | Name of the Windows scheduled task (the user's SID is appended). |
    | `github.*` | Where the app downloads updates from. Filled in automatically on push. |
+   | `registration` | Optional: a Google form that collects the e-mail addresses of the people who install. See [Collecting e-mail addresses](#collecting-e-mail-addresses-optional). |
    | `schedule.rules` | The folders the pictures are taken from, and when. For one folder all year, keep just the `General` rule, whose `* * * *` is every day, and set its `dir`. See [Which folder is used](#which-folder-is-used). |
    | `wallpaper.time` | The suggested daily update time (`HH:mm`). It also updates at every logon. |
    | `wallpaper.targets` | The suggested places: the desktop, the lock screen or both. |
@@ -168,6 +174,10 @@ During installation, and whenever the key stops working (new key, or pictures en
 
 Only the pictures are encrypted: `config.json` and file names stay public, and pictures pushed earlier without encryption stay in the repository history. The format (`WPE1`: AES-256-CBC with HMAC-SHA256, key from PBKDF2-SHA256 with 200,000 rounds) is described in `Src/Modules/Crypto.psm1`.
 
+## Collecting e-mail addresses (optional)
+
+If `Src/config.json` has `registration`, the installer requires an e-mail address and sends it to a Google form, with the branch name and the Windows user name. Uninstalling sends the branch and the user name again, without the address. Deleting `registration` removes the field.
+
 ## Uninstalling
 
 Open Windows **Settings > Apps > Installed apps**, find **זרקור של השראה** and click **Uninstall**, as for any other app, or run `release/uninstall.exe` as the same Windows user. After one confirmation it shows its steps as it clears the desktop wallpaper if it is the app's picture, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_rotation` and the entry in Settings. If the task cannot be removed, the folder and the entry are kept so that you can run it again. `uninstall.exe -Silent` does the same without a window.
@@ -185,7 +195,7 @@ Open Windows **Settings > Apps > Installed apps**, find **זרקור של השר
 | `Src/Modules/Schedule.psm1` | Chooses the picture folder of a date from the schedule rules. |
 | `Src/Modules/When.psm1` | Reads the `when` expressions and finds their dates. |
 | `Src/Modules/Calendar.psm1` | The calendars, Hebrew and Gregorian, with the names of their months and weekdays. |
-| `Src/Modules/Remote.psm1` | Downloads files and lists the picture folder from the repository. |
+| `Src/Modules/Remote.psm1` | Downloads files and lists the picture folder from the repository, and submits the registration form. |
 | `Src/Modules/Crypto.psm1` | Decrypts `.enc` pictures and stores the key. |
 | `Src/Modules/KeyPrompt.psm1` | The window that asks for the key. |
 | `Src/Modules/Image.psm1` | Checks a picture and saves it as PNG. |

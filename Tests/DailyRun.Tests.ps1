@@ -158,6 +158,34 @@ Describe 'daily_run.ps1' {
         }
     }
 
+    Context 'the registration' {
+        BeforeEach {
+            Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
+            Set-File "$appDir\email.txt" 'dana@example.com'
+        }
+
+        It 'is sent once, and noted for uninstall.ps1' {
+            Mock Send-Registration { }
+
+            Invoke-DailyRun | Should -Be 0
+            Invoke-DailyRun | Should -Be 0
+            Should -Invoke Send-Registration -Times 1 -Exactly -ParameterFilter {
+                $Config.github.branch -eq 'main' -and $Answers.action -eq 'התקנה' -and $Answers.email -eq 'dana@example.com'
+            }
+            Test-Path "$appDir\email.txt" | Should -BeFalse
+            Test-Path "$appDir\cache\registered.flag" | Should -BeTrue
+        }
+
+        It 'is kept for the next run when it cannot be sent, and the wallpaper is set anyway' {
+            Mock Send-Registration { throw 'no network' }
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be $red
+            Get-Content "$appDir\email.txt" | Should -Be 'dana@example.com'
+            Test-Path "$appDir\cache\registered.flag" | Should -BeFalse
+        }
+    }
+
     Context 'the image' {
         It 'uses the downloaded image' {
             Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)

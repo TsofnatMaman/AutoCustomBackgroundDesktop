@@ -38,6 +38,8 @@ $OtherAppDir = Join-Path $env:APPDATA '.wallpaper_countdown'
 $OtherAppEntry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\.wallpaper_countdown'
 $InstallLog = Join-Path $env:USERPROFILE 'AppData\Local\Temp\wallpaper_rotation_install.log'
 $UninstallLog = Join-Path $env:TEMP 'wallpaper_rotation_uninstall.log'
+# What the stand-in for the form got (see New-Package), a line of JSON each time.
+$SentFile = Join-Path $env:APPDATA 'e2e_sent.txt'
 $InstallTitle = 'התקנת זרקור של השראה'
 $UninstallTitle = 'הסרת זרקור של השראה'
 $failures = 0
@@ -57,7 +59,7 @@ function Show-Log([string]$Path) {
     (Get-Log $Path) -split "`r?`n" | Where-Object { $_ } | ForEach-Object { Write-Host "    | $_" }
 }
 
-function New-Package([switch]$Encrypted) {
+function New-Package([switch]$Encrypted, [switch]$WithForm) {
     # A ZIP like GitHub's of this checkout. Its repository does not exist, so the installed
     # app gets a stand-in for Remote.psm1 that serves the pictures from a folder of its own.
     $staging = Join-Path $env:TEMP "e2e_package_$([guid]::NewGuid())"
@@ -66,6 +68,8 @@ function New-Package([switch]$Encrypted) {
     Copy-Item "$RepoRoot\Src", "$RepoRoot\backgrounds" -Destination $folder -Recurse
     $config = Get-Content "$folder\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
     $config.github.username = 'e2e-no-such-user-0'
+    # The installer asks for an address only for the form's owner. The stand-in below keeps it.
+    if ($WithForm) { $config.registration.owner = $config.github.username }
     if ($Encrypted) {
         # The only picture is encrypted, as the website's encryption page does.
         $imageDir = (($config.schedule.rules | Where-Object when -EQ '* * * *').dir -replace '/', '\')
@@ -87,7 +91,8 @@ function Get-RemoteBytes([string]$Url, [long]$MaxBytes) {
 function Get-RemoteFileNames($Config, [string]$Folder, [switch]$Recurse) {
     return @(Get-ChildItem -LiteralPath (Join-Path "$PSScriptRoot\..\e2e_remote" $Folder) -File | ForEach-Object Name)
 }
-Export-ModuleMember -Function Get-RawUrl, Get-RemoteBytes, Get-RemoteFileNames
+function Send-Registration($Config, [hashtable]$Answers) { $Answers | ConvertTo-Json -Compress | Add-Content "$env:APPDATA\e2e_sent.txt" -Encoding UTF8 }
+Export-ModuleMember -Function Get-RawUrl, Get-RemoteBytes, Get-RemoteFileNames, Send-Registration
 '@
 
     $zip = "$staging.zip"
@@ -222,7 +227,7 @@ function Test-NothingLeft {
 function Reset-Machine {
     # Also what a failed scenario left, so the next one starts clean.
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
-    Remove-Item $AppDir, "$AppDir.new", $OtherAppDir, $OtherAppEntry, "$env:TEMP\wallpaper_rotation_images", $InstallLog, $UninstallLog, $AppEntry -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $AppDir, "$AppDir.new", $OtherAppDir, $OtherAppEntry, $SentFile, "$env:TEMP\wallpaper_rotation_images", $InstallLog, $UninstallLog, $AppEntry -Recurse -Force -ErrorAction SilentlyContinue
     Get-ChildItem (Split-Path $InstallLog), $env:TEMP -Filter 'wallpaper_rotation_*.zip' -ErrorAction SilentlyContinue | Remove-Item -Force
 }
 
@@ -251,10 +256,10 @@ Write-Host "The EXE files run with BUILTIN\Administrators: $($administrators.Att
 Test-That 'the EXE files run without administrator rights' { $administrators.Attributes -match 'deny only' }
 
 # ---------------------------------------------------------------------------------------
-Write-Host "`n== 1. The install wizard, with the lock screen chosen too"
+Write-Host "`n== 1. The install wizard, with an e-mail address and the lock screen chosen too"
 Reset-Machine
 $package = New-Package
-$process = Start-Exe install "-Source $package"
+$process = Start-Exe install "-Source $(New-Package -WithForm)"
 $window = $null
 try {
     $window = Find-Window $InstallTitle $process
@@ -262,8 +267,12 @@ try {
     Save-Screenshot $window '1-install-welcome'
     Invoke-Control $window 'הבא'
     Invoke-Control $window 'מסך הנעילה'
-    Wait-Control $window 'התקנה' | Out-Null
     Save-Screenshot $window '2-install-settings'
+    Invoke-Control $window 'הבא'
+    Wait-Control $window 'הזינו כתובת מייל תקינה שלכם להשלמת ההתקנה' | Out-Null
+    Enter-Text $window 'e2e@example.com'
+    Wait-Control $window 'התקנה' | Out-Null
+    Save-Screenshot $window '2-install-email'
     Invoke-Control $window 'התקנה'
     Start-Sleep -Seconds 1
     Save-Screenshot $window '3-install-progress'
@@ -276,6 +285,11 @@ $exitCode = Wait-Exit $process 60
 Show-Log $InstallLog
 Test-That 'install.exe exited with 0' { $exitCode -eq 0 }
 Test-Installed $true
+Test-That 'the first update sent the registration, and deleted the e-mail address' {
+    $sent = @(Get-Content $SentFile -Encoding UTF8)
+    $first = $sent[0] | ConvertFrom-Json
+    $sent.Count -eq 1 -and $first.action -eq 'התקנה' -and $first.email -eq 'e2e@example.com' -and -not (Test-Path "$AppDir\email.txt")
+}
 
 # ---------------------------------------------------------------------------------------
 Write-Host "`n== 2. The uninstall window"
@@ -294,6 +308,11 @@ catch { Close-Window $window '2-uninstall' $_ }
 $exitCode = Wait-Exit $process 60
 Show-Log $UninstallLog
 Test-That 'uninstall.exe exited with 0' { $exitCode -eq 0 }
+Test-That 'the removal was sent, without the e-mail address' {
+    $sent = @(Get-Content $SentFile -Encoding UTF8)
+    $last = $sent[-1] | ConvertFrom-Json
+    $sent.Count -eq 2 -and $last.action -eq 'הסרה' -and -not $last.email
+}
 Test-That 'every step succeeded, the lock screen included' { (Get-Log $UninstallLog) -match 'Uninstalled\.' -and (Get-Log $UninstallLog) -notmatch 'Failed:' }
 Test-NothingLeft
 

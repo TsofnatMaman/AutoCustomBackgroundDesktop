@@ -1,4 +1,4 @@
-# Runs every day and at logon (see install.ps1). Refreshes config.json from GitHub, picks
+﻿# Runs every day and at logon (see install.ps1). Refreshes config.json from GitHub, picks
 # the day's image from the pictures of the folder that its schedule gives for the day (and, if
 # asked, its subfolders) in the order of their names, one per day and round again after the
 # last, downloads just that image and sets it as the wallpaper. The only picture kept on the
@@ -16,6 +16,7 @@ $ImagesDir = Join-Path $env:TEMP 'wallpaper_rotation_images'
 $ConfigPath = Join-Path $AppDir 'Src\config.json'
 $SettingsPath = Join-Path $AppDir 'settings.json'
 $KeyPath = Join-Path $AppDir 'key.dat'
+$EmailPath = Join-Path $AppDir 'email.txt'
 $LogDir = Join-Path $AppDir 'logs'
 $LogFile = Join-Path $LogDir ('daily_run_{0:yyyy-MM-dd_HH-mm-ss}.log' -f (Get-Date))
 
@@ -47,6 +48,20 @@ function Update-Config {
     }
     [IO.File]::WriteAllBytes($ConfigPath, $bytes)
     return $remote
+}
+
+function Send-Installation($Config) {
+    # Registers the installation, with the address typed in the installer, once. Until that
+    # succeeds, the next runs try again.
+    if (-not (Test-Path -LiteralPath $EmailPath)) { return }
+    try {
+        Send-Registration $Config @{ action = 'התקנה'; email = (Get-Content -LiteralPath $EmailPath -Raw -Encoding UTF8).Trim() }
+        # Tells uninstall.ps1 to register the removal too.
+        Set-Content -LiteralPath (Join-Path $CacheDir 'registered.flag') -Value ''
+        Remove-Item -LiteralPath $EmailPath
+        Write-Log 'The registration was sent.'
+    }
+    catch { Write-Log "The registration was not sent: $_" }
 }
 
 function Request-Key([byte[]]$Encrypted) {
@@ -114,6 +129,7 @@ Get-ChildItem $LogDir -Filter 'daily_run_*.log' | Sort-Object Name -Descending |
 
 try {
     $config = Update-Config
+    Send-Installation $config
     # Today's image replaces the last one. If it cannot be downloaded, the last one stays.
     $wallpaper = Join-Path $ImagesDir 'wallpaper.png'
     try { $image = Get-RemoteImage (Get-RawUrl $config (Get-ImagePath $config)) }

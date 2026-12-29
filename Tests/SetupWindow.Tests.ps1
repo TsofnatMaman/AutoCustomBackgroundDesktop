@@ -107,9 +107,9 @@ Describe 'the time field' {
     }
 }
 
-Describe 'the key field' {
+Describe 'the text field' {
     It 'knows whether it is typed in' {
-        $field = New-KeyField
+        $field = New-TextField
         Send-Event $field.Controls[0] 'Enter'
         $field.Tag.Focused | Should -BeTrue
         Send-Event $field.Controls[0] 'Leave'
