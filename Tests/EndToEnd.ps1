@@ -38,6 +38,8 @@ $OtherAppDir = Join-Path $env:APPDATA '.wallpaper_countdown'
 $OtherAppEntry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\.wallpaper_countdown'
 $InstallLog = Join-Path $env:USERPROFILE 'AppData\Local\Temp\wallpaper_rotation_install.log'
 $UninstallLog = Join-Path $env:TEMP 'wallpaper_rotation_uninstall.log'
+# What the stand-in for the form got (see New-Package), a line of JSON each time.
+$SentFile = Join-Path $env:APPDATA 'e2e_sent.txt'
 $InstallTitle = 'התקנת זרקור של השראה'
 $UninstallTitle = 'הסרת זרקור של השראה'
 $failures = 0
@@ -89,7 +91,7 @@ function Get-RemoteBytes([string]$Url, [long]$MaxBytes) {
 function Get-RemoteFileNames($Config, [string]$Folder, [switch]$Recurse) {
     return @(Get-ChildItem -LiteralPath (Join-Path "$PSScriptRoot\..\e2e_remote" $Folder) -File | ForEach-Object Name)
 }
-function Send-Registration($Registration, [hashtable]$Answers) { $Answers | ConvertTo-Json | Set-Content "$PSScriptRoot\..\e2e_remote\sent.json" -Encoding UTF8 }
+function Send-Registration($Config, [hashtable]$Answers) { $Answers | ConvertTo-Json -Compress | Add-Content "$env:APPDATA\e2e_sent.txt" -Encoding UTF8 }
 Export-ModuleMember -Function Get-RawUrl, Get-RemoteBytes, Get-RemoteFileNames, Send-Registration
 '@
 
@@ -225,7 +227,7 @@ function Test-NothingLeft {
 function Reset-Machine {
     # Also what a failed scenario left, so the next one starts clean.
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
-    Remove-Item $AppDir, "$AppDir.new", $OtherAppDir, $OtherAppEntry, "$env:TEMP\wallpaper_rotation_images", $InstallLog, $UninstallLog, $AppEntry -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $AppDir, "$AppDir.new", $OtherAppDir, $OtherAppEntry, $SentFile, "$env:TEMP\wallpaper_rotation_images", $InstallLog, $UninstallLog, $AppEntry -Recurse -Force -ErrorAction SilentlyContinue
     Get-ChildItem (Split-Path $InstallLog), $env:TEMP -Filter 'wallpaper_rotation_*.zip' -ErrorAction SilentlyContinue | Remove-Item -Force
 }
 
@@ -267,7 +269,7 @@ try {
     Invoke-Control $window 'מסך הנעילה'
     Save-Screenshot $window '2-install-settings'
     Invoke-Control $window 'הבא'
-    Wait-Control $window 'מה כתובת המייל שלכם?' | Out-Null
+    Wait-Control $window 'הזינו כתובת מייל תקינה שלכם להשלמת ההתקנה' | Out-Null
     Enter-Text $window 'e2e@example.com'
     Wait-Control $window 'התקנה' | Out-Null
     Save-Screenshot $window '2-install-email'
@@ -284,9 +286,9 @@ Show-Log $InstallLog
 Test-That 'install.exe exited with 0' { $exitCode -eq 0 }
 Test-Installed $true
 Test-That 'the first update sent the registration, and deleted the e-mail address' {
-    $sent = Get-Content "$AppDir\Src\e2e_remote\sent.json" -Raw -Encoding UTF8 | ConvertFrom-Json
-    $branch = (Get-Content "$AppDir\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json).github.branch
-    $sent.email -eq 'e2e@example.com' -and $sent.branch -and $sent.branch -ceq $branch -and $sent.user -eq $env:USERNAME -and -not (Test-Path "$AppDir\email.txt")
+    $sent = @(Get-Content $SentFile -Encoding UTF8)
+    $first = $sent[0] | ConvertFrom-Json
+    $sent.Count -eq 1 -and $first.action -eq 'התקנה' -and $first.email -eq 'e2e@example.com' -and -not (Test-Path "$AppDir\email.txt")
 }
 
 # ---------------------------------------------------------------------------------------
@@ -306,6 +308,11 @@ catch { Close-Window $window '2-uninstall' $_ }
 $exitCode = Wait-Exit $process 60
 Show-Log $UninstallLog
 Test-That 'uninstall.exe exited with 0' { $exitCode -eq 0 }
+Test-That 'the removal was sent, without the e-mail address' {
+    $sent = @(Get-Content $SentFile -Encoding UTF8)
+    $last = $sent[-1] | ConvertFrom-Json
+    $sent.Count -eq 2 -and $last.action -eq 'הסרה' -and -not $last.email
+}
 Test-That 'every step succeeded, the lock screen included' { (Get-Log $UninstallLog) -match 'Uninstalled\.' -and (Get-Log $UninstallLog) -notmatch 'Failed:' }
 Test-NothingLeft
 

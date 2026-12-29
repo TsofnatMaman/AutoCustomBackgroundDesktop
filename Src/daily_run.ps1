@@ -1,4 +1,4 @@
-# Runs every day and at logon (see install.ps1). Refreshes config.json from GitHub, picks
+﻿# Runs every day and at logon (see install.ps1). Refreshes config.json from GitHub, picks
 # the day's image from the pictures of the folder that its schedule gives for the day (and, if
 # asked, its subfolders) in the order of their names, one per day and round again after the
 # last, downloads just that image and sets it as the wallpaper. The only picture kept on the
@@ -51,15 +51,13 @@ function Update-Config {
 }
 
 function Send-Installation($Config) {
-    # Sends the address typed in the installer, with the branch and the Windows user name, once.
-    # Until that succeeds, the next runs try again.
+    # Registers the installation, with the address typed in the installer, once. Until that
+    # succeeds, the next runs try again.
     if (-not (Test-Path -LiteralPath $EmailPath)) { return }
     try {
-        Send-Registration $Config.registration @{
-            email  = (Get-Content -LiteralPath $EmailPath -Raw -Encoding UTF8).Trim()
-            branch = $Config.github.branch
-            user   = [Environment]::UserName
-        }
+        Send-Registration $Config @{ action = 'התקנה'; email = (Get-Content -LiteralPath $EmailPath -Raw -Encoding UTF8).Trim() }
+        # Tells uninstall.ps1 to register the removal too.
+        Set-Content -LiteralPath (Join-Path $CacheDir 'registered.flag') -Value ''
         Remove-Item -LiteralPath $EmailPath
         Write-Log 'The registration was sent.'
     }

@@ -23,7 +23,7 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
      "registration": {
        "owner": "YourGitHubUser",
        "formUrl": "https://docs.google.com/forms/d/e/FORM_ID/formResponse",
-       "fields": { "email": "entry.1", "branch": "entry.2", "user": "entry.3" }
+       "fields": { "email": "entry.1", "branch": "entry.2", "user": "entry.3", "action": "entry.4" }
      },
      "schedule": {
        "rules": [
@@ -176,7 +176,7 @@ Only the pictures are encrypted: `config.json` and file names stay public, and p
 
 ## Collecting e-mail addresses (optional)
 
-If `Src/config.json` has `registration`, the installer requires an e-mail address and sends it to a Google form, with the branch name and the Windows user name. Deleting `registration` removes the field.
+If `Src/config.json` has `registration`, the installer requires an e-mail address and sends it to a Google form, with the branch name and the Windows user name. Uninstalling sends the branch and the user name again, without the address. Deleting `registration` removes the field.
 
 ## Uninstalling
 

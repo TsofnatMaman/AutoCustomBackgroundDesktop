@@ -10,6 +10,8 @@
 param([switch]$Silent)
 
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 'Tls12'
 # This version's folder, or else the other version's (countdown and rotation): the user has
 # one of them at a time, and either uninstaller removes whichever is installed.
 $AppDir = @('.wallpaper_rotation', '.wallpaper_countdown') | ForEach-Object { Join-Path $env:APPDATA $_ } |
@@ -65,6 +67,25 @@ $UninstallSteps = @(
             $task = Get-AppTask
             if (-not $task) { return 'Skipped' }
             $task | Unregister-ScheduledTask -Confirm:$false
+        }
+    }
+    @{
+        Name   = 'עדכון המפתחת על ההסרה'
+        Action = {
+            # Only for an installation that was registered, and once the removal can finish.
+            $flag = Join-Path $AppDir 'cache\registered.flag'
+            if (-not (Test-Path $flag) -or (Get-AppTask)) { return 'Skipped' }
+            try {
+                Import-Module (Join-Path $AppDir 'Src\Modules\Remote.psm1')
+                $config = Get-Content -LiteralPath (Join-Path $AppDir 'Src\config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+                Send-Registration $config @{ action = 'הסרה' }
+                Remove-Item -LiteralPath $flag
+            }
+            catch {
+                # The app is removed all the same.
+                Write-Log "The removal was not registered: $_"
+                return 'Skipped'
+            }
         }
     }
     @{

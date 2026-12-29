@@ -278,7 +278,7 @@ Describe 'install.ps1' {
             Set-Repository (New-Files -FormOwner $user)
             $typeEmail = {
                 param($form)
-                if (-not (Find-Control $form 'מה כתובת המייל שלכם?') -or -not (Find-Control $form 'הקודם')) { return }   # the page is not ready yet
+                if (-not (Find-Control $form 'הזינו כתובת מייל תקינה שלכם להשלמת ההתקנה') -or -not (Find-Control $form 'הקודם')) { return }   # the page is not ready yet
                 $box = Find-TextBox $form
                 foreach ($text in '', 'dana', 'dana@example', 'da na@example.com', 'דנה@example.com') {
                     $box.Text = $text

@@ -164,15 +164,16 @@ Describe 'daily_run.ps1' {
             Set-File "$appDir\email.txt" 'dana@example.com'
         }
 
-        It 'is sent once, with the branch and the Windows user name' {
+        It 'is sent once, and noted for uninstall.ps1' {
             Mock Send-Registration { }
 
             Invoke-DailyRun | Should -Be 0
             Invoke-DailyRun | Should -Be 0
             Should -Invoke Send-Registration -Times 1 -Exactly -ParameterFilter {
-                $Answers.email -eq 'dana@example.com' -and $Answers.branch -eq 'main' -and $Answers.user -eq $env:USERNAME
+                $Config.github.branch -eq 'main' -and $Answers.action -eq 'התקנה' -and $Answers.email -eq 'dana@example.com'
             }
             Test-Path "$appDir\email.txt" | Should -BeFalse
+            Test-Path "$appDir\cache\registered.flag" | Should -BeTrue
         }
 
         It 'is kept for the next run when it cannot be sent, and the wallpaper is set anyway' {
@@ -181,6 +182,7 @@ Describe 'daily_run.ps1' {
             Invoke-DailyRun | Should -Be 0
             Get-WallpaperColor | Should -Be $red
             Get-Content "$appDir\email.txt" | Should -Be 'dana@example.com'
+            Test-Path "$appDir\cache\registered.flag" | Should -BeFalse
         }
     }
 

@@ -44,11 +44,14 @@ function Get-RemoteFileNames($Config, [string]$Folder, [switch]$Recurse) {
     return @($found)
 }
 
-function Send-Registration($Registration, [hashtable]$Answers) {
-    # Fills in and submits the Google form: each answer goes to the field of its name.
+function Send-Registration($Config, [hashtable]$Answers) {
+    # Fills in and submits the Google form with the answers, the branch and the Windows user
+    # name: each goes to the field of its name.
+    $form = $Config.registration
+    $all = $Answers + @{ branch = $Config.github.branch; user = [Environment]::UserName }
     $body = @{}
-    foreach ($name in $Answers.Keys) { $body[$Registration.fields.$name] = $Answers[$name] }
-    $response = Invoke-WebRequest -Uri $Registration.formUrl -Method Post -Body $body -UseBasicParsing -TimeoutSec 60
+    foreach ($name in $all.Keys) { $body[$form.fields.$name] = $all[$name] }
+    $response = Invoke-WebRequest -Uri $form.formUrl -Method Post -Body $body -UseBasicParsing -TimeoutSec 30
     # A form that is closed, or that needs signing in, answers with another page.
     $page = $response.BaseResponse.ResponseUri
     if ($page.AbsolutePath -notlike '*/formResponse') { throw "the form did not accept it, and led to $($page.Host)$($page.AbsolutePath)" }
