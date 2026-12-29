@@ -33,6 +33,9 @@ $AppDir = Join-Path $env:APPDATA '.wallpaper_rotation'
 $Sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $TaskName = "ChangeWallpaperEveryDay-$Sid"
 $AppEntry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\.wallpaper_rotation'
+# The other version of the app, which an installation replaces.
+$OtherAppDir = Join-Path $env:APPDATA '.wallpaper_countdown'
+$OtherAppEntry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\.wallpaper_countdown'
 $InstallLog = Join-Path $env:USERPROFILE 'AppData\Local\Temp\wallpaper_rotation_install.log'
 $UninstallLog = Join-Path $env:TEMP 'wallpaper_rotation_uninstall.log'
 $InstallTitle = 'התקנת זרקור של השראה'
@@ -222,7 +225,7 @@ function Test-NothingLeft {
 function Reset-Machine {
     # Also what a failed scenario left, so the next one starts clean.
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
-    Remove-Item $AppDir, "$AppDir.new", "$env:TEMP\wallpaper_rotation_images", $InstallLog, $UninstallLog, $AppEntry -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $AppDir, "$AppDir.new", $OtherAppDir, $OtherAppEntry, "$env:TEMP\wallpaper_rotation_images", $InstallLog, $UninstallLog, $AppEntry -Recurse -Force -ErrorAction SilentlyContinue
     Get-ChildItem (Split-Path $InstallLog), $env:TEMP -Filter 'wallpaper_rotation_*.zip' -ErrorAction SilentlyContinue | Remove-Item -Force
 }
 
@@ -446,6 +449,58 @@ Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" | Where-Object {
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Stop-Process -Id $probe.Id -Force -ErrorAction SilentlyContinue
 Remove-Item $probeDir -Recurse -Force -ErrorAction SilentlyContinue
+
+# ---------------------------------------------------------------------------------------
+Write-Host "`n== 8. The install wizard asks before it replaces what is installed"
+Reset-Machine
+# Both versions at once, as when neither installer replaced the other: the scheduled task,
+# which they share, runs the other one.
+$exitCode = Wait-Exit (Start-Exe install "-Silent -Source $package")
+Test-That 'install.exe -Silent exited with 0' { $exitCode -eq 0 }
+Copy-Item $AppDir -Destination $OtherAppDir -Recurse
+Copy-Item $AppEntry -Destination $OtherAppEntry
+Set-ScheduledTask -TaskName $TaskName -Action (New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$OtherAppDir\Src\run_hidden.vbs`"") | Out-Null
+Set-Content "$AppDir\old.txt", "$OtherAppDir\old.txt" ''
+$wallpaper = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper
+
+$process = Start-Exe install "-Source $package"
+$window = $null
+try {
+    $window = Find-Window $InstallTitle $process
+    Wait-Control $window 'החלפה' | Out-Null
+    Save-Screenshot $window '14-replace'
+    Invoke-Control $window 'ביטול'
+}
+catch { Close-Window $window '8-replace-cancel' $_ }
+$exitCode = Wait-Exit $process 60
+Test-That 'cancelling exited with 1' { $exitCode -eq 1 }
+Test-That 'cancelling kept what is installed' { (Test-Path "$AppDir\old.txt") -and (Test-Path "$OtherAppDir\old.txt") -and (Get-ScheduledTask -TaskName $TaskName) -and (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -eq $wallpaper }
+
+$process = Start-Exe install "-Source $package"
+$window = $null
+try {
+    $window = Find-Window $InstallTitle $process
+    Invoke-Control $window 'החלפה'
+    Invoke-Control $window 'הבא'
+    Invoke-Control $window 'התקנה'
+    Start-Sleep -Seconds 1
+    Save-Screenshot $window '15-replace-progress'
+    Wait-Control $window 'סיום' 600 | Out-Null
+    Save-Screenshot $window '16-replace-done'
+    Invoke-Control $window 'סיום'
+}
+catch { Close-Window $window '8-replace' $_ }
+$exitCode = Wait-Exit $process 60
+Show-Log $InstallLog
+Show-Log $UninstallLog
+Test-That 'install.exe exited with 0' { $exitCode -eq 0 }
+Test-That 'both versions were uninstalled first' { [regex]::Matches((Get-Log $UninstallLog), 'Uninstalled\.').Count -eq 2 -and (Get-Log $UninstallLog) -notmatch 'Failed:' }
+Test-That 'the other version is gone' { -not (Test-Path $OtherAppDir) -and -not (Test-Path $OtherAppEntry) }
+Test-That 'nothing of the earlier installation is left' { -not (Test-Path "$AppDir\old.txt") }
+Test-That 'the task runs the new installation' { (Get-ScheduledTask -TaskName $TaskName).Actions.Arguments -eq "`"$AppDir\Src\run_hidden.vbs`"" }
+Test-Installed $false
+Test-That 'uninstall.exe -Silent exited with 0' { (Wait-Exit (Start-Exe uninstall '-Silent')) -eq 0 }
+Test-NothingLeft
 
 Write-Host ''
 if ($failures) { Write-Host "$failures check(s) failed."; exit 1 }

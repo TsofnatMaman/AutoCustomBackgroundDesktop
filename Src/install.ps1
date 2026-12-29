@@ -9,6 +9,9 @@
 #                         daily time and where to show the wallpaper, asks for an e-mail
 #                         address if config.json has a registration form, and installs.
 #   install.exe -Silent   installs with the time and places in the repository's config.json.
+#
+# The user has one version of the app at a time (countdown or rotation), of one branch. If
+# one is installed, the wizard asks whether to replace it, and -Silent replaces it.
 param(
     [switch]$Silent,
     # A ZIP of the repository to install from instead of GitHub (for tests); by default
@@ -25,6 +28,9 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 'Tls12'
 $AppDir = Join-Path $env:APPDATA '.wallpaper_rotation'
+$StagingDir = "$AppDir.new"
+# The versions of the app, by their folder in %APPDATA%.
+$Versions = [ordered]@{ '.wallpaper_countdown' = 'רקע מתחלף לאחור'; '.wallpaper_rotation' = 'זרקור של השראה' }
 $LogFile = Join-Path $env:TEMP 'wallpaper_rotation_install.log'
 $Zip = Join-Path $env:TEMP "wallpaper_rotation_$([guid]::NewGuid()).zip"
 $ExitCode = 1
@@ -170,36 +176,43 @@ function Initialize-Installation {
     catch { Write-Log "The access key cannot be checked here: $_" }
 }
 
-function Install-Files([string]$AppDir) {
-    # Only the program (the repository's Src folder), not the rest of the repository: the
-    # pictures are downloaded one at a time when they are needed.
-    $staging = "$AppDir.new"
-    try {
-        Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
-        New-Item -ItemType Directory -Force -Path $staging | Out-Null
-        $root = [IO.Path]::GetFullPath($staging) + [IO.Path]::DirectorySeparatorChar
-        $files = @($PackageNames | Where-Object { $_ -match '^Src/.+' })
-        $done = 0
-        foreach ($name in $files) {
-            Set-Status ('הורדו {0} מתוך {1} קבצים' -f $done, $files.Count)
-            $target = [IO.Path]::GetFullPath((Join-Path $staging $name))
-            if (-not $target.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw "Unsafe path in the download: $name" }
-            New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
-            [IO.File]::WriteAllBytes($target, (Get-PackageFile $name))
-            $done++
-        }
-        if (-not (Test-Path (Join-Path $staging 'Src\daily_run.ps1'))) { throw 'The download has no Src folder.' }
-        # The note that the app changed the lock screen outlives a reinstall: without it
-        # uninstall.ps1 would leave that picture on the lock screen.
-        $flag = Join-Path $AppDir 'cache\lockscreen-applied.flag'
-        if (Test-Path $flag) {
-            New-Item -ItemType Directory -Force -Path (Join-Path $staging 'cache') | Out-Null
-            Copy-Item -LiteralPath $flag -Destination (Join-Path $staging 'cache')
-        }
-        if (Test-Path $AppDir) { Remove-Item -LiteralPath $AppDir -Recurse -Force }
-        Move-Item -LiteralPath $staging -Destination $AppDir
+function Get-InstalledVersions {
+    # The folder names of the versions that are installed.
+    return @($Versions.Keys | Where-Object { Test-Path -LiteralPath (Join-Path $env:APPDATA $_) })
+}
+
+function Save-Package {
+    # Downloads the program (the repository's Src folder) to the staging folder. Not the rest
+    # of the repository: the pictures are downloaded one at a time when they are needed.
+    Remove-Item -LiteralPath $StagingDir -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force -Path $StagingDir | Out-Null
+    $root = [IO.Path]::GetFullPath($StagingDir) + [IO.Path]::DirectorySeparatorChar
+    $files = @($PackageNames | Where-Object { $_ -match '^Src/.+' })
+    $done = 0
+    foreach ($name in $files) {
+        Set-Status ('הורדו {0} מתוך {1} קבצים' -f $done, $files.Count)
+        $target = [IO.Path]::GetFullPath((Join-Path $StagingDir $name))
+        if (-not $target.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw "Unsafe path in the download: $name" }
+        New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+        [IO.File]::WriteAllBytes($target, (Get-PackageFile $name))
+        $done++
     }
-    finally { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
+    if (-not (Test-Path (Join-Path $StagingDir 'Src\daily_run.ps1'))) { throw 'The download has no Src folder.' }
+}
+
+function Uninstall-Versions {
+    # Removes what is installed with the downloaded uninstall.ps1, which removes any version,
+    # one each time it runs. Only once the new files are here, so that a failed download
+    # leaves the user with what they had.
+    $installed = Get-InstalledVersions
+    if (-not $installed) { return 'Skipped' }
+    foreach ($folder in $installed) {
+        Write-Log "Uninstalling $folder."
+        $process = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$StagingDir\Src\uninstall.ps1`" -Silent"
+        while (-not $process.HasExited) { Wait-Moment 200 }
+    }
+    $left = Get-InstalledVersions
+    if ($left) { throw "The installed version could not be removed ($($left -join ', ')). Uninstall it and try again." }
 }
 
 function Save-Settings([string]$AppDir, [bool]$Desktop, [bool]$LockScreen) {
@@ -267,8 +280,15 @@ function Invoke-FirstRun([string]$TaskName) {
 }
 
 $InstallSteps = @(
-    @{ Name = 'העתקת הקבצים'; Action = { Install-Files $AppDir } }
-    @{ Name = 'שמירת ההגדרות'; Action = { Save-Settings $AppDir $Choices.Desktop $Choices.LockScreen } }
+    @{ Name = 'הורדת הקבצים'; Action = { Save-Package } }
+    @{ Name = 'הסרת ההתקנה הקודמת'; Action = { Uninstall-Versions } }
+    @{
+        Name   = 'העתקת הקבצים וההגדרות'
+        Action = {
+            Move-Item -LiteralPath $StagingDir -Destination $AppDir
+            Save-Settings $AppDir $Choices.Desktop $Choices.LockScreen
+        }
+    }
     @{ Name = 'הוספה לרשימת האפליקציות'; Action = { Register-App $AppDir } }
     @{ Name = 'רישום העדכון היומי'; Action = { Register-Task $TaskName $AppDir $Choices.Time $User.Account } }
     @{
@@ -283,7 +303,8 @@ $InstallSteps = @(
 function Install-App {
     # Returns whether the installation succeeded.
     Write-Log "Time $($Choices.Time), desktop $($Choices.Desktop), lock screen $($Choices.LockScreen)."
-    $installed = Invoke-Steps $InstallSteps 'מתקין...'
+    try { $installed = Invoke-Steps $InstallSteps 'מתקין...' }
+    finally { Remove-Item -LiteralPath $StagingDir -Recurse -Force -ErrorAction SilentlyContinue }
     if ($installed) {
         Write-Log 'Installed.'
         $script:ExitCode = 0
@@ -307,6 +328,7 @@ function Start-Wizard {
     }
     $Window.Busy = $false
     $script:Pages = @(
+        if (Get-InstalledVersions) { 'Show-Replace' }
         'Show-Welcome'
         'Show-Settings'
         if ($AsksEmail) { 'Show-Email' }
@@ -314,7 +336,7 @@ function Start-Wizard {
         'Start-Install'
     )
     $script:PageIndex = 0
-    Show-Welcome
+    Move-Page 0
 }
 
 function Move-Page([int]$By) {
@@ -366,6 +388,19 @@ function New-WallpaperPreview {
     Set-DoubleBuffered $screen
     $screen.add_Paint({ param($screen, $paint) Write-Scene $screen $paint.Graphics })
     return $screen
+}
+
+function Show-Replace {
+    $names = @(Get-InstalledVersions | ForEach-Object { $Versions[$_] }) -join ', '
+    Show-Page 'כבר מותקנת גרסה במחשב' 'להחליף אותה?' @(
+        (New-Card @(
+            (New-Label 'מותקן עכשיו:' 9.5 Gray)
+            (New-Label $names 13 -Bold)
+        ))
+        (New-Label 'אפשר להתקין רק גרסה אחת בכל פעם. אם תחליפו, הגרסה הקיימת תוסר במהלך ההתקנה, כולל ההגדרות וקוד הגישה שלה.' 11)
+        (New-Label 'אם תבטלו, הכול יישאר כמו שהוא.' 11)
+    )
+    Set-Buttons 'החלפה' { Move-Page 1 } 'ביטול' { $Window.Form.Close() }
 }
 
 function Show-Welcome {
