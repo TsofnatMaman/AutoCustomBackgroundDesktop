@@ -1,5 +1,5 @@
-# Runs uninstall.ps1 for an app in a fake user profile, with the desktop's picture and the
-# wallpaper calls replaced. Tests/EndToEnd.ps1 removes a real one.
+# Runs uninstall.ps1 for an app in a fake user profile, with the desktop's picture, the
+# wallpaper calls and the app's entry in Settings replaced. Tests/EndToEnd.ps1 removes a real one.
 
 Describe 'uninstall.ps1' {
     BeforeEach {
@@ -15,6 +15,8 @@ Describe 'uninstall.ps1' {
         Mock Set-ItemProperty { }
         Mock Set-DesktopWallpaper { }
         Mock Get-ScheduledTask { }
+        Mock Test-Path { $true } -ParameterFilter { "$LiteralPath" -like 'HKCU:*' }
+        Mock Remove-Item { } -ParameterFilter { "$LiteralPath" -like 'HKCU:*' }
     }
 
     AfterEach {
@@ -46,5 +48,23 @@ Describe 'uninstall.ps1' {
         $LASTEXITCODE | Should -Be 0
         Should -Invoke Set-DesktopWallpaper -Times 0
         Should -Invoke Set-ItemProperty -Times 0
+    }
+
+    It 'removes the entry in Settings with the app folder' {
+        $Picture = ''
+        & "$PSScriptRoot/../Src/uninstall.ps1" -Silent
+        Test-Path (Join-Path $env:APPDATA '.wallpaper_countdown') | Should -BeFalse
+        Should -Invoke Remove-Item -Times 1 -Exactly -ParameterFilter { "$LiteralPath" -like 'HKCU:*\Uninstall\WallpaperCountdown' }
+    }
+
+    It 'keeps the entry in Settings when the task, and so the app folder, remains' {
+        $Picture = ''
+        $arguments = "`"$(Join-Path $env:APPDATA '.wallpaper_countdown')\Src\run_hidden.vbs`""
+        Mock Get-ScheduledTask { [pscustomobject]@{ Actions = [pscustomobject]@{ Arguments = $arguments } } }
+        Mock Unregister-ScheduledTask { throw 'Access is denied.' }
+        & "$PSScriptRoot/../Src/uninstall.ps1" -Silent
+        $LASTEXITCODE | Should -Be 1
+        Test-Path (Join-Path $env:APPDATA '.wallpaper_countdown') | Should -BeTrue
+        Should -Invoke Remove-Item -Times 0 -ParameterFilter { "$LiteralPath" -like 'HKCU:*' }
     }
 }
