@@ -97,7 +97,10 @@
   .float { animation: float 6s ease-in-out infinite; }
   @keyframes float { 50% { transform: translateY(-14px) rotate(-1deg); } }
   .logo-art { position: relative; aspect-ratio: 1; filter: drop-shadow(0 30px 40px rgba(0,0,0,.45)); }
-  .logo-art svg { width: 100%; height: 100%; display: block; }
+  .logo-art svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* The page being turned: it hangs from the top edge of the screen (y = 151 in the drawing) */
+  .leaf { position: absolute; inset: 0; transform-origin: 50% 14.5%; transform-style: preserve-3d; }
+  .leaf .front { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
   .chip { position: absolute; display: flex; align-items: center; gap: .5rem; padding: .5rem .9rem; border-radius: 14px; font-size: .85rem; font-weight: 700; color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,.3); animation: bob 5s ease-in-out infinite; white-space: nowrap; }
   .chip.c1 { top: 6%; inset-inline-start: -2%; } .chip.c2 { bottom: 14%; inset-inline-end: -4%; animation-delay: -1.6s; } .chip.c3 { bottom: -2%; inset-inline-end: 38%; animation-delay: -3s; }
   @keyframes bob { 50% { transform: translateY(-9px); } }
@@ -319,10 +322,15 @@
                 <mask id="land" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><path d="M0 0h1024v1024H0z" fill="#fff"/><path d="M150 690L336 492 434 607 484 494 590 586 700 494 880 690Z"/><use href="#days" stroke="#000" stroke-width="38"/></mask>
                 <path id="days" d="M0 0V-50H12C46-50 46 0 12 0ZM52 0L74-50 96 0M61-17H87M102-50L122-24 142-50M122-24V0M186-43C174-54 152-52 153-38 154-22 188-30 187-12 186 3 162 3 151-7" transform="translate(406 568) rotate(-36) scale(.74)" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
               </defs>
-              <rect x="153" y="141" width="718" height="499" rx="36" fill="#fbf8ff" stroke="#9a78f5" stroke-width="20"/>
               <g fill="#9a78f5"><path d="M474 640h76v56h-76z"/><rect x="394" y="690" width="236" height="28" rx="14"/></g>
-              <g mask="url(#land)"><g id="cal-num" fill="none" stroke-linecap="round" stroke-linejoin="round"></g></g>
-              <use href="#days" stroke="#6d3fd6" stroke-width="13"/>
+              <rect x="153" y="141" width="718" height="499" rx="36" fill="#fbf8ff" stroke="#9a78f5" stroke-width="20"/>
+              <g id="page"></g>
+            </svg>
+            <div class="leaf" id="leaf" hidden>
+              <svg class="back" viewBox="126 39 772 772" focusable="false"><rect x="163" y="151" width="698" height="479" rx="26" fill="#ddd0fb"/></svg>
+              <svg class="front" viewBox="126 39 772 772" focusable="false"><rect x="163" y="151" width="698" height="479" rx="26" fill="#fbf8ff"/><g id="leaf-page"></g></svg>
+            </div>
+            <svg viewBox="126 39 772 772" focusable="false">
               <g fill="#9a78f5"><rect x="214" y="84" width="36" height="106" rx="18"/><rect x="774" y="84" width="36" height="106" rx="18"/></g>
             </svg>
           </div>
@@ -744,24 +752,41 @@ const DIGITS = {
   4: "M-34 0L-94 208H104M50 112V305", 5: "M84 0H-66L-76 136C-20 100 92 112 92 208 92 322-56 330-92 258", 6: "M52 0C-36 56-90 130-90 215A90 90 0 1 0 90 215 90 90 0 0 0-80 175",
   7: "M-90 0H90L-28 305", 8: "M0 142A72 71 0 1 1 1 142M0 142A90 82 0 1 0 1 142", 9: "M-52 305C36 249 90 175 90 90A90 90 0 1 0-90 90 90 90 0 0 0 80 130"
 };
-let n = 10;
+const drawPage = n => `<g mask="url(#land)"><g fill="none" stroke-linecap="round" stroke-linejoin="round">${n === 10 ? TEN : `<path d="${DIGITS[n]}" transform="translate(690 236) skewX(-15) scale(.96)" stroke="url(#ink-digit)" stroke-width="92"/><circle cx="345" cy="350" r="62" fill="#f9a826"/>`}</g></g><use href="#days" stroke="#6d3fd6" stroke-width="13"/>`;
+let n = 10, ticker;
 function paintNum() {
   document.querySelectorAll(".tick").forEach(e => e.textContent = n);
-  $("cal-num").innerHTML = n === 10 ? TEN : `<path d="${DIGITS[n]}" transform="translate(690 236) skewX(-15) scale(.96)" stroke="url(#ink-digit)" stroke-width="92"/><circle cx="345" cy="350" r="62" fill="#f9a826"/>`;
+  $("page").innerHTML = drawPage(n);
 }
+function nextDay() { n = n <= 1 ? 10 : n - 1; paintNum(); }
+// Moves on a day every 1.7 seconds, counted from now.
+function runCountdown(step) { clearInterval(ticker); ticker = setInterval(step, 1700); }
 paintNum();
-setInterval(() => { n = n <= 1 ? 10 : n - 1; paintNum(); }, 1700);
+runCountdown(nextDay);
 
-/* ---------- Pointer effects: 3D tilt on the logo, spotlight on tiles ---------- */
+/* ---------- Pointer effects: 3D tilt and turning pages on the logo, spotlight on tiles ---------- */
 const fine = matchMedia("(pointer: fine)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (fine) {
-  const box = $("stagebox"), logo = $("logo3d");
+  const box = $("stagebox"), logo = $("logo3d"), leaf = $("leaf"), back = leaf.querySelector(".back");
+  let turning;
+  // Today's page swings up over the rings and uncovers the next day, already drawn beneath it.
+  const turnPage = () => {
+    $("leaf-page").innerHTML = drawPage(n);
+    nextDay();
+    leaf.hidden = false;
+    turning?.cancel();
+    const timing = { duration: 900, easing: "cubic-bezier(.45,.05,.4,1)" };
+    turning = leaf.animate({ transform: ["perspective(1200px) rotateX(0deg)", "perspective(1200px) rotateX(165deg)"] }, timing);
+    back.animate({ opacity: [1, 1, 0], offset: [0, .65, 1] }, timing);
+    turning.onfinish = () => { leaf.hidden = true; };
+  };
+  box.addEventListener("pointerenter", () => { turnPage(); runCountdown(turnPage); });
   box.addEventListener("pointermove", e => {
     const r = box.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
     logo.style.setProperty("--ry", (x * 16) + "deg"); logo.style.setProperty("--rx", (-y * 14) + "deg");
   });
-  box.addEventListener("pointerleave", () => { logo.style.setProperty("--ry", "0deg"); logo.style.setProperty("--rx", "0deg"); });
+  box.addEventListener("pointerleave", () => { runCountdown(nextDay); logo.style.setProperty("--ry", "0deg"); logo.style.setProperty("--rx", "0deg"); });
   document.querySelectorAll(".tile").forEach(el => el.addEventListener("pointermove", e => {
     const r = el.getBoundingClientRect();
     el.style.setProperty("--mx", (e.clientX - r.left) + "px"); el.style.setProperty("--my", (e.clientY - r.top) + "px");

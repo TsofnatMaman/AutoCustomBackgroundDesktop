@@ -61,25 +61,42 @@ test('the home page counts down, changes its language and follows the pointer', 
   assert.equal(await page.evaluate(() => t('no such text')), 'no such text');
 
   // The number on the wallpaper, and the one drawn on the logo's screen.
+  const drawn = (id, number) => page.evaluate(([id, number]) => {
+    const shapes = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    shapes.innerHTML = TEN;
+    const paths = (within) => [...within.querySelectorAll('path')].map((path) => path.getAttribute('d')).join();
+    return paths($(id)) === (number === 10 ? paths(shapes) : DIGITS[number]);
+  }, [id, number]);
   const shows = async (number) => {
     assert.equal(await page.textContent('.tick'), String(number));
-    assert.equal(await page.evaluate((number) => {
-      const shapes = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      shapes.innerHTML = TEN;
-      const paths = (within) => [...within.querySelectorAll('path')].map((path) => path.getAttribute('d')).join();
-      return paths($('cal-num')) === (number === 10 ? paths(shapes) : DIGITS[number]);
-    }, number), true, `the logo shows ${number}`);
+    assert.equal(await drawn('page', number), true, `the logo shows ${number}`);
   };
   for (const number of [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 10]) {
     await shows(number);
     await page.clock.runFor(1700);
   }
 
+  // From here the days change only when the test moves the clock, however long the pointer takes.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 500);
+  // Under the pointer the days change by turning the page, at once and then with every change.
+  const turned = async (number) => {
+    assert.equal(await drawn('leaf-page', number), true, `the page of ${number} is turned`);
+    await page.waitForFunction(() => $('leaf').hidden);
+  };
+  await shows(9);
   await page.hover('#stagebox', { position: { x: 5, y: 5 } });
+  await shows(8);
+  await turned(9);
+  await page.clock.runFor(1700);
+  await shows(7);
+  await turned(8);
   assert.notEqual(await page.evaluate(() => $('logo3d').style.getPropertyValue('--ry')), '');
   await page.locator('.tile').first().hover();
   assert.notEqual(await page.evaluate(() => document.querySelector('.tile').style.getPropertyValue('--mx')), '');
   assert.equal(await page.evaluate(() => $('logo3d').style.getPropertyValue('--ry')), '0deg');
+  await page.clock.runFor(1700);
+  await shows(6);
+  assert.equal(await drawn('leaf-page', 8), true, 'no page is turned once the pointer leaves');
 });
 
 test('a chapter button moves the video there and is marked', async () => {
