@@ -84,10 +84,16 @@ Describe 'install.ps1' {
         Mock Get-ScheduledTaskInfo {
             [pscustomobject]@{ LastRunTime = [datetime]$(if ($task.Started -and $task.Finishes) { '2026-01-02' } else { '2026-01-01' }); LastTaskResult = $task.Result }
         }
-        # The downloaded uninstall.ps1, which removes one version each time (see Uninstall.Tests.ps1).
+        # The downloaded uninstall.ps1, which removes one version each time (see Uninstall.Tests.ps1)
+        # and is still running when it is first looked at.
         Mock Start-Process {
-            $app, $countdown | Where-Object { Test-Path $_ } | Select-Object -First 1 | Remove-Item -Recurse -Force
-            [pscustomobject]@{ HasExited = $true }
+            $folder = $app, $countdown | Where-Object { Test-Path $_ } | Select-Object -First 1
+            [pscustomobject]@{ Folder = $folder; Looks = 0 } | Add-Member -PassThru ScriptProperty HasExited {
+                $this.Looks++
+                if ($this.Looks -eq 1) { return $false }
+                Remove-Item -LiteralPath $this.Folder -Recurse -Force
+                $true
+            }
         }
         Set-Repository (New-Files)
     }
