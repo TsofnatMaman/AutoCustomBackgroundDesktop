@@ -107,7 +107,7 @@ Describe 'install.ps1' {
             $targets.lockScreen | Should -BeFalse
             Should -Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter { "$TaskName" -eq "Test-$desktopSid" -and @($Trigger).Count -eq 2 }
             $settings = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\.wallpaper_rotation'
-            $entry["$settings|DisplayName"] | Should -Be 'החלפת הרקע'
+            $entry["$settings|DisplayName"] | Should -Be 'זרקור של השראה'
             $entry["$settings|EstimatedSize"] | Should -BeGreaterThan 0
             $entry["$settings|UninstallString"] | Should -Be "wscript.exe `"$app\Src\run_hidden.vbs`" uninstall.ps1"
             Get-InstallLog | Should -Match 'Installed\.'

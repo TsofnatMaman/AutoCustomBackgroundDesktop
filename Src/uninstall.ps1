@@ -84,7 +84,7 @@ $UninstallSteps = @(
 
 function Uninstall-App {
     # Runs every step even if one fails, so as much as possible is removed.
-    if (Invoke-Steps $UninstallSteps 'מסירים את החלפת הרקע' -ContinueOnError) {
+    if (Invoke-Steps $UninstallSteps 'מסירים את זרקור של השראה' -ContinueOnError) {
         Write-Log 'Uninstalled.'
         $script:ExitCode = 0
     }
@@ -92,8 +92,8 @@ function Uninstall-App {
 }
 
 function Show-Confirm {
-    Show-Page 'הסרת החלפת הרקע' '' @(
-        (New-Label "החלפת הרקע תוסר מהמחשב עבור $Account." 11)
+    Show-Page 'הסרת זרקור של השראה' '' @(
+        (New-Label "זרקור של השראה יוסר מהמחשב עבור $Account." 11)
         (New-Label 'התמונה תוסר מהרקע, העדכון היומי יבוטל וקבצי התוכנה יימחקו.' 11)
     )
     Set-Buttons 'הסרה' { Start-Uninstall } 'ביטול' { $Window.Form.Close() }
@@ -103,7 +103,7 @@ function Start-Uninstall {
     $Window.Busy = $true
     Uninstall-App
     $Window.Busy = $false
-    if ($ExitCode -eq 0) { Set-Header 'הוסר בהצלחה' 'החלפת הרקע הוסרה מהמחשב.' }
+    if ($ExitCode -eq 0) { Set-Header 'הוסר בהצלחה' 'זרקור של השראה הוסר מהמחשב.' }
     else {
         Set-Header 'ההסרה לא הושלמה' 'חלק מהשלבים נכשלו.'
         Set-Status "פרטים ביומן: $LogFile"
@@ -112,7 +112,7 @@ function Start-Uninstall {
 }
 
 function Show-NotInstalled {
-    Show-Page 'אין מה להסיר' '' @((New-Label "החלפת הרקע אינה מותקנת עבור $Account." 11))
+    Show-Page 'אין מה להסיר' '' @((New-Label "זרקור של השראה אינו מותקן עבור $Account." 11))
     Set-Buttons 'סגירה' { $Window.Form.Close() }
 }
 
@@ -129,7 +129,7 @@ if ($Silent) {
     if ($installed) { Uninstall-App }
 }
 else {
-    $Window = New-SetupWindow 'הסרת החלפת הרקע' "$PSScriptRoot\icons\uninstall.ico"
+    $Window = New-SetupWindow 'הסרת זרקור של השראה' "$PSScriptRoot\icons\uninstall.ico"
     $Window.Form.add_Shown({ if ($installed) { Show-Confirm } else { Show-NotInstalled } })
     [Windows.Forms.Application]::Run($Window.Form)
 }
