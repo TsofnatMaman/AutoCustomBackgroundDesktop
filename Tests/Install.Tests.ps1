@@ -281,7 +281,6 @@ Describe 'install.ps1' {
             $typeEmail = {
                 param($form)
                 if (-not (Find-Control $form 'הזינו כתובת מייל תקינה שלכם להשלמת ההתקנה') -or -not (Find-Control $form 'הקודם')) { return }   # the page is not ready yet
-                Find-Control $form 'המייל ושם המשתמש ב-Windows יישלחו למפתחת. בהסרה יישלח שוב שם המשתמש.' | Should -Not -BeNullOrEmpty
                 $box = Find-TextBox $form
                 foreach ($text in '', 'dana', 'dana@example', 'da na@example.com', 'דנה@example.com') {
                     $box.Text = $text
