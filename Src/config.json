@@ -7,6 +7,11 @@
     "repository": "AutoCustomBackgroundDesktop",
     "branch": "inspirational-quotes-spotlight"
   },
+  "registration": {
+    "owner": "TsofnatMaman",
+    "formUrl": "https://docs.google.com/forms/d/e/1FAIpQLSd00mIqcWPUFUuAnNhBESckHQ6uV541wX9WnADb6TxrcyrV5g/formResponse",
+    "emailField": "entry.221521550"
+  },
   "schedule": {
     "rules": [
       {

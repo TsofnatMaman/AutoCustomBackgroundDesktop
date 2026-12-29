@@ -35,6 +35,26 @@ Describe 'Get-RemoteBytes' {
     }
 }
 
+Describe 'Send-Registration' {
+    BeforeEach {
+        $form = [pscustomobject]@{ formUrl = 'https://docs.google.com/forms/d/e/x/formResponse'; emailField = 'entry.1' }
+        $answer = @{ Url = $form.formUrl }
+        Mock Invoke-WebRequest { [pscustomobject]@{ BaseResponse = @{ ResponseUri = [uri]$answer.Url } } } -ModuleName Remote
+    }
+
+    It 'submits the address in the field of the form' {
+        Send-Registration $form 'dana@example.com'
+        Should -Invoke Invoke-WebRequest -ModuleName Remote -Times 1 -Exactly -ParameterFilter {
+            "$Uri" -eq 'https://docs.google.com/forms/d/e/x/formResponse' -and $Method -eq 'Post' -and $Body['entry.1'] -eq 'dana@example.com'
+        }
+    }
+
+    It 'fails when the form leads to another page' {
+        $answer.Url = 'https://docs.google.com/forms/d/e/x/closedform'
+        { Send-Registration $form 'dana@example.com' } | Should -Throw '*did not accept it*'
+    }
+}
+
 Describe 'Get-RemoteFileNames' {
     BeforeEach {
         $listing = '[{"name":"1.jpg","type":"file"},{"name":"2.png","type":"file"},{"name":"old","type":"dir"}]'

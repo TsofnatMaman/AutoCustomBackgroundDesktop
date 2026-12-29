@@ -1,4 +1,4 @@
-# Downloads from the GitHub repository the app was installed from.
+# Downloads from the GitHub repository the app was installed from, and sends its registration form.
 
 function Get-EscapedPath([string]$Path) {
     # A repository path as a URL path: each part is escaped (spaces, Hebrew...).
@@ -44,4 +44,12 @@ function Get-RemoteFileNames($Config, [string]$Folder, [switch]$Recurse) {
     return @($found)
 }
 
-Export-ModuleMember -Function Get-RawUrl, Get-RemoteBytes, Get-RemoteFileNames
+function Send-Registration($Registration, [string]$Email) {
+    # Fills in and submits the Google form with the address.
+    $response = Invoke-WebRequest -Uri $Registration.formUrl -Method Post -Body @{ $Registration.emailField = $Email } -UseBasicParsing -TimeoutSec 60
+    # A form that is closed, or that needs signing in, answers with another page.
+    $page = $response.BaseResponse.ResponseUri
+    if ($page.AbsolutePath -notlike '*/formResponse') { throw "the form did not accept it, and led to $($page.Host)$($page.AbsolutePath)" }
+}
+
+Export-ModuleMember -Function Get-RawUrl, Get-RemoteBytes, Get-RemoteFileNames, Send-Registration

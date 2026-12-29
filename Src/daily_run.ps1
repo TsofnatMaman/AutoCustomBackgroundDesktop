@@ -16,6 +16,7 @@ $ImagesDir = Join-Path $env:TEMP 'wallpaper_rotation_images'
 $ConfigPath = Join-Path $AppDir 'Src\config.json'
 $SettingsPath = Join-Path $AppDir 'settings.json'
 $KeyPath = Join-Path $AppDir 'key.dat'
+$EmailPath = Join-Path $AppDir 'email.txt'
 $LogDir = Join-Path $AppDir 'logs'
 $LogFile = Join-Path $LogDir ('daily_run_{0:yyyy-MM-dd_HH-mm-ss}.log' -f (Get-Date))
 
@@ -47,6 +48,17 @@ function Update-Config {
     }
     [IO.File]::WriteAllBytes($ConfigPath, $bytes)
     return $remote
+}
+
+function Send-Email($Config) {
+    # Sends the address typed in the installer, once. Until that succeeds, the next runs try again.
+    if (-not (Test-Path -LiteralPath $EmailPath)) { return }
+    try {
+        Send-Registration $Config.registration (Get-Content -LiteralPath $EmailPath -Raw -Encoding UTF8).Trim()
+        Remove-Item -LiteralPath $EmailPath
+        Write-Log 'The e-mail address was sent.'
+    }
+    catch { Write-Log "The e-mail address was not sent: $_" }
 }
 
 function Request-Key([byte[]]$Encrypted) {
@@ -114,6 +126,7 @@ Get-ChildItem $LogDir -Filter 'daily_run_*.log' | Sort-Object Name -Descending |
 
 try {
     $config = Update-Config
+    Send-Email $config
     # Today's image replaces the last one. If it cannot be downloaded, the last one stays.
     $wallpaper = Join-Path $ImagesDir 'wallpaper.png'
     try { $image = Get-RemoteImage (Get-RawUrl $config (Get-ImagePath $config)) }

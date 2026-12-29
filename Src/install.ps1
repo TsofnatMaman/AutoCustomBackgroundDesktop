@@ -6,7 +6,8 @@
 # the wallpaper are all the user's own.
 #
 #   install.exe           a wizard: shows what will be installed, lets the user choose the
-#                         daily time and where to show the wallpaper, and installs.
+#                         daily time and where to show the wallpaper, asks for an e-mail
+#                         address if config.json has a registration form, and installs.
 #   install.exe -Silent   installs with the time and places in the repository's config.json.
 param(
     [switch]$Silent,
@@ -148,8 +149,11 @@ function Initialize-Installation {
         Time       = $Config.wallpaper.time
         Desktop    = $Config.wallpaper.targets.desktop -ne $false
         LockScreen = $Config.wallpaper.targets.lockScreen -eq $true
+        Email      = $null
         Key        = $null
     }
+    # The registration form is its owner's: a fork's installer does not send addresses to it.
+    $script:AsksEmail = $Config.registration -and $Config.registration.owner -eq $Config.github.username
 
     # Encrypted images ("<name>.<ext>.enc") need the access key. It is asked for here,
     # and checked against the first one in the folders of the schedule, so that the first
@@ -203,6 +207,8 @@ function Save-Settings([string]$AppDir, [bool]$Desktop, [bool]$LockScreen) {
     # repository may change.
     @{ targets = @{ desktop = $Desktop; lockScreen = $LockScreen } } | ConvertTo-Json |
         Set-Content -LiteralPath (Join-Path $AppDir 'settings.json') -Encoding UTF8
+    # The address waits here for daily_run.ps1, which sends it and deletes the file.
+    if ($Choices.Email) { Set-Content -LiteralPath (Join-Path $AppDir 'email.txt') -Value $Choices.Email -Encoding UTF8 }
     # The access key, stored for this Windows user only.
     if ($Choices.Key) { Save-WpeKey (Join-Path $AppDir 'key.dat') $Choices.Key }
 }
@@ -300,7 +306,25 @@ function Start-Wizard {
         return
     }
     $Window.Busy = $false
+    $script:Pages = @(
+        'Show-Welcome'
+        'Show-Settings'
+        if ($AsksEmail) { 'Show-Email' }
+        if ($EncryptedImage) { 'Show-Key' }
+        'Start-Install'
+    )
+    $script:PageIndex = 0
     Show-Welcome
+}
+
+function Move-Page([int]$By) {
+    $script:PageIndex += $By
+    & $Pages[$PageIndex]
+}
+
+function Get-NextText {
+    # The main button's text: the last page before the installation starts it.
+    if ($Pages[$PageIndex + 1] -eq 'Start-Install') { 'התקנה' } else { 'הבא' }
 }
 
 function Write-Scene($Screen, $Graphics) {
@@ -350,7 +374,7 @@ function Show-Welcome {
         (New-WallpaperPreview)
         (New-Label "ההתקנה היא עבור המשתמש $($User.Account)." 10 Gray)
     )
-    Set-Buttons 'הבא' { Show-Settings } 'ביטול' { $Window.Form.Close() }
+    Set-Buttons (Get-NextText) { Move-Page 1 } 'ביטול' { $Window.Form.Close() }
 }
 
 function Show-Settings {
@@ -374,7 +398,7 @@ function Show-Settings {
             $LockBox
         ))
     )
-    Set-Buttons $(if ($EncryptedImage) { 'הבא' } else { 'התקנה' }) { Save-Choices; if ($EncryptedImage) { Show-Key } else { Start-Install } } 'הקודם' { Show-Welcome }
+    Set-Buttons (Get-NextText) { Save-Choices; Move-Page 1 } 'הקודם' { Move-Page -1 }
     & $requireOne
 }
 
@@ -384,9 +408,37 @@ function Save-Choices {
     $Choices.LockScreen = $LockBox.Checked
 }
 
+function Test-Email([string]$Text) {
+    return $Text.Trim() -match '^[a-z0-9._%+-]+@([a-z0-9-]+\.)+[a-z]{2,}$'
+}
+
+function Show-Email {
+    # The address is required: the main button waits for a valid one.
+    $script:EmailField = New-TextField
+    $script:EmailBox = $EmailField.Controls[0]
+    $checkEmail = {
+        $Window.Primary.Enabled = Test-Email $EmailBox.Text
+        $EmailField.Tag.Valid = $Window.Primary.Enabled -or -not $EmailBox.Text
+        $EmailField.Invalidate()
+    }
+    $EmailBox.add_TextChanged($checkEmail)
+
+    Show-Page 'כתובת מייל' 'פרטי קשר' @(
+        (New-Card @(
+            (New-Label 'מה כתובת המייל שלכם?' 11 -Bold)
+            (New-Label 'המייל נדרש להתקנה ויישמר אצל מפתחת התוכנה למעקב אחר התקנות ולשליחת עדכונים. אפשר לבקש הסרה בכל עת.' 9.5 Gray)
+            $EmailField
+        ))
+    )
+    Set-Buttons (Get-NextText) { $Choices.Email = $EmailBox.Text.Trim(); Move-Page 1 } 'הקודם' { Move-Page -1 }
+    $EmailBox.Text = $Choices.Email
+    & $checkEmail
+    $EmailBox.Focus() | Out-Null
+}
+
 function Show-Key {
     Show-KeyPage
-    Set-Buttons 'התקנה' { Confirm-Key } 'הקודם' { Show-Settings }
+    Set-Buttons (Get-NextText) { Confirm-Key } 'הקודם' { Move-Page -1 }
     $Window.Primary.Enabled = $false
     $KeyBox.Focus() | Out-Null
 }
@@ -404,7 +456,7 @@ function Confirm-Key {
         return
     }
     $Choices.Key = $KeyBox.Text
-    Start-Install
+    Move-Page 1
 }
 
 function Start-Install {

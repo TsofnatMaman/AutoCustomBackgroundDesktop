@@ -16,7 +16,7 @@ BeforeAll {
         [regex]::Match($code, "(?m)^\`$$name = '(.*)'").Groups[1].Value
     }
 
-    function New-Files([string]$Time = '04:15', [bool]$Subfolders = $false) {
+    function New-Files([string]$Time = '04:15', [bool]$Subfolders = $false, [string]$FormOwner) {
         # The files of a small repository, by path.
         $config = @{
             system    = @{ taskName = 'Test' }
@@ -25,6 +25,10 @@ BeforeAll {
                     @{ enabled = $true; dir = 'backgrounds/event'; includeSubfolders = $false }
                     @{ enabled = $true; dir = 'backgrounds'; includeSubfolders = $Subfolders }) }
             wallpaper = @{ time = $Time; targets = @{ desktop = $true; lockScreen = $false } }
+        }
+        if ($FormOwner) {
+            $config.github = @{ username = $user }
+            $config.registration = @{ owner = $FormOwner; formUrl = 'https://example.com/formResponse'; emailField = 'entry.1' }
         }
         $files = @{
             'Src/config.json' = [Text.Encoding]::UTF8.GetBytes([char]0xFEFF + ($config | ConvertTo-Json -Depth 4))
@@ -153,6 +157,12 @@ Describe 'install.ps1' {
             Get-InstallLog | Should -Match 'did not finish within 10 minutes'
         }
 
+        It 'asks for no e-mail address' {
+            Set-Repository (New-Files -FormOwner $user)
+            Invoke-Install -Silent | Should -Be 0
+            Test-Path "$app\email.txt" | Should -BeFalse
+        }
+
         It 'installs also when the key cannot be checked, as <Case>' -TestCases @(
             @{ Case = 'the picture is lost'; Prepare = { Set-Repository $files -Lost 'backgrounds/1.jpg.enc' } }
             @{ Case = 'there is no Crypto.psm1'; Prepare = { $files.Remove('Src/Modules/Crypto.psm1'); Set-Repository $files } }
@@ -224,6 +234,30 @@ Describe 'install.ps1' {
             $task.Result = 5
             $steps = 'הבא', 'התקנה', { param($form) [bool](Find-Control $form 'The first wallpaper update failed (code 5).') }, 'סגירה'
             Invoke-WithWindow { Invoke-Install } $steps | Should -Be 1
+        }
+
+        It 'requires a valid e-mail address, and keeps it for the first update' {
+            Set-Repository (New-Files -FormOwner $user)
+            $typeEmail = {
+                param($form)
+                if (-not (Find-Control $form 'מה כתובת המייל שלכם?') -or -not (Find-Control $form 'הקודם')) { return }   # the page is not ready yet
+                $box = Find-TextBox $form
+                foreach ($text in '', 'dana', 'dana@example', 'da na@example.com', 'דנה@example.com') {
+                    $box.Text = $text
+                    Find-Control $form 'התקנה' | Should -BeNullOrEmpty -Because "'$text' is not an address"
+                }
+                $box.Text = ' dana@example.com '
+                $true
+            }
+            Invoke-WithWindow { Invoke-Install } 'הבא', 'הבא', $typeEmail, 'הקודם', 'הבא', $typeEmail, 'התקנה', 'סיום' | Should -Be 0
+            Get-Content "$app\email.txt" | Should -Be 'dana@example.com'
+            Get-InstallLog | Should -Not -Match 'dana'
+        }
+
+        It 'asks for no e-mail address when the form is of another owner, as in a fork' {
+            Set-Repository (New-Files -FormOwner "not-$user")
+            Invoke-WithWindow { Invoke-Install } 'הבא', 'התקנה', 'סיום' | Should -Be 0
+            Test-Path "$app\email.txt" | Should -BeFalse
         }
 
         It 'asks for the key of encrypted pictures, and checks it' {
