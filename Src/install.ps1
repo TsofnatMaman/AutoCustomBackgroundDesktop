@@ -462,6 +462,7 @@ function Show-Email {
     Show-Page 'כתובת מייל' 'פרטי קשר' @(
         (New-Card @(
             (New-Label 'הזינו כתובת מייל תקינה שלכם להשלמת ההתקנה' 11 -Bold)
+            (New-Label 'המייל ושם המשתמש ב-Windows יישלחו למפתחת. בהסרה יישלח שוב שם המשתמש.' 9.5 Gray)
             $EmailField
         ))
     )

@@ -17,6 +17,7 @@ $ProgressPreference = 'SilentlyContinue'
 $AppDir = @('.wallpaper_rotation', '.wallpaper_countdown') | ForEach-Object { Join-Path $env:APPDATA $_ } |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $AppDir) { $AppDir = Join-Path $env:APPDATA '.wallpaper_rotation' }
+$RegisteredFlag = Join-Path $AppDir 'cache\registered.flag'   # see daily_run.ps1
 $AppEntry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$(Split-Path $AppDir -Leaf)"   # see install.ps1
 $LogFile = Join-Path $env:TEMP 'wallpaper_rotation_uninstall.log'
 $Account = [Security.Principal.WindowsIdentity]::GetCurrent().Name
@@ -40,6 +41,19 @@ function Get-AppTask {
     $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     return Get-ScheduledTask -TaskName "*-$sid" |
         Where-Object { $_.Actions.Arguments -eq "`"$AppDir\Src\run_hidden.vbs`"" }
+}
+
+function Send-Removal {
+    # Registers the removal of an installation that was registered; Show-Confirm tells the user.
+    # The app is removed also when this fails.
+    if (-not (Test-Path $RegisteredFlag)) { return }
+    try {
+        Import-Module (Join-Path $AppDir 'Src\Modules\Remote.psm1')
+        $config = Get-Content -LiteralPath (Join-Path $AppDir 'Src\config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        Send-Registration $config @{ action = 'הסרה' }
+        Remove-Item -LiteralPath $RegisteredFlag
+    }
+    catch { Write-Log "The removal was not registered: $_" }
 }
 
 $UninstallSteps = @(
@@ -70,29 +84,11 @@ $UninstallSteps = @(
         }
     }
     @{
-        Name   = 'עדכון המפתחת על ההסרה'
-        Action = {
-            # Only for an installation that was registered, and once the removal can finish.
-            $flag = Join-Path $AppDir 'cache\registered.flag'
-            if (-not (Test-Path $flag) -or (Get-AppTask)) { return 'Skipped' }
-            try {
-                Import-Module (Join-Path $AppDir 'Src\Modules\Remote.psm1')
-                $config = Get-Content -LiteralPath (Join-Path $AppDir 'Src\config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-                Send-Registration $config @{ action = 'הסרה' }
-                Remove-Item -LiteralPath $flag
-            }
-            catch {
-                # The app is removed all the same.
-                Write-Log "The removal was not registered: $_"
-                return 'Skipped'
-            }
-        }
-    }
-    @{
         Name   = 'מחיקת הקבצים'
         Action = {
             # The task runs a file in this folder, and uninstalling again needs the folder.
             if (Get-AppTask) { throw 'The scheduled task was not removed, so the files are kept. Uninstall again to retry.' }
+            Send-Removal
             foreach ($name in 'wallpaper_rotation_images', 'wallpaper_countdown_images') {
                 Remove-Item -LiteralPath (Join-Path $env:TEMP $name) -Recurse -Force -ErrorAction SilentlyContinue
             }
@@ -116,6 +112,7 @@ function Show-Confirm {
     Show-Page 'הסרת זרקור של השראה' '' @(
         (New-Label "זרקור של השראה יוסר מהמחשב עבור $Account." 11)
         (New-Label 'התמונה תוסר מהרקע, העדכון היומי יבוטל וקבצי התוכנה יימחקו.' 11)
+        if (Test-Path $RegisteredFlag) { New-Label 'שם המשתמש ב-Windows יישלח למפתחת, כדי לעדכן אותה על ההסרה.' 9.5 Gray }
     )
     Set-Buttons 'הסרה' { Start-Uninstall } 'ביטול' { $Window.Form.Close() }
 }
