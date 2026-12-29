@@ -37,21 +37,22 @@ Describe 'Get-RemoteBytes' {
 
 Describe 'Send-Registration' {
     BeforeEach {
-        $form = [pscustomobject]@{ formUrl = 'https://docs.google.com/forms/d/e/x/formResponse'; emailField = 'entry.1' }
+        $form = [pscustomobject]@{ formUrl = 'https://docs.google.com/forms/d/e/x/formResponse'; fields = [pscustomobject]@{ email = 'entry.1'; user = 'entry.2' } }
         $answer = @{ Url = $form.formUrl }
         Mock Invoke-WebRequest { [pscustomobject]@{ BaseResponse = @{ ResponseUri = [uri]$answer.Url } } } -ModuleName Remote
     }
 
-    It 'submits the address in the field of the form' {
-        Send-Registration $form 'dana@example.com'
+    It 'submits each answer in its field of the form' {
+        Send-Registration $form @{ email = 'dana@example.com'; user = 'dana' }
         Should -Invoke Invoke-WebRequest -ModuleName Remote -Times 1 -Exactly -ParameterFilter {
-            "$Uri" -eq 'https://docs.google.com/forms/d/e/x/formResponse' -and $Method -eq 'Post' -and $Body['entry.1'] -eq 'dana@example.com'
+            "$Uri" -eq 'https://docs.google.com/forms/d/e/x/formResponse' -and $Method -eq 'Post' -and
+            $Body['entry.1'] -eq 'dana@example.com' -and $Body['entry.2'] -eq 'dana'
         }
     }
 
     It 'fails when the form leads to another page' {
         $answer.Url = 'https://docs.google.com/forms/d/e/x/closedform'
-        { Send-Registration $form 'dana@example.com' } | Should -Throw '*did not accept it*'
+        { Send-Registration $form @{ email = 'dana@example.com' } } | Should -Throw '*did not accept it*'
     }
 }
 

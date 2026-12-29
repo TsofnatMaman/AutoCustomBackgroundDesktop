@@ -86,7 +86,7 @@ function Get-RemoteBytes([string]$Url, [long]$MaxBytes) {
 function Get-RemoteFileNames($Config, [string]$Folder, [switch]$Recurse) {
     return @(Get-ChildItem -LiteralPath (Join-Path "$PSScriptRoot\..\e2e_remote" $Folder) -File | ForEach-Object Name)
 }
-function Send-Registration($Registration, [string]$Email) { Set-Content "$PSScriptRoot\..\e2e_remote\sent.txt" $Email }
+function Send-Registration($Registration, [hashtable]$Answers) { $Answers | ConvertTo-Json | Set-Content "$PSScriptRoot\..\e2e_remote\sent.json" -Encoding UTF8 }
 Export-ModuleMember -Function Get-RawUrl, Get-RemoteBytes, Get-RemoteFileNames, Send-Registration
 '@
 
@@ -280,7 +280,11 @@ $exitCode = Wait-Exit $process 60
 Show-Log $InstallLog
 Test-That 'install.exe exited with 0' { $exitCode -eq 0 }
 Test-Installed $true
-Test-That 'the first update sent the e-mail address, and deleted it' { (Get-Content "$AppDir\Src\e2e_remote\sent.txt") -eq 'e2e@example.com' -and -not (Test-Path "$AppDir\email.txt") }
+Test-That 'the first update sent the registration, and deleted the e-mail address' {
+    $sent = Get-Content "$AppDir\Src\e2e_remote\sent.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+    $branch = (Get-Content "$AppDir\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json).github.branch
+    $sent.email -eq 'e2e@example.com' -and $sent.branch -and $sent.branch -ceq $branch -and $sent.user -eq $env:USERNAME -and -not (Test-Path "$AppDir\email.txt")
+}
 
 # ---------------------------------------------------------------------------------------
 Write-Host "`n== 2. The uninstall window"

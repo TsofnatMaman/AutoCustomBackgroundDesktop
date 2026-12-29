@@ -10,7 +10,11 @@
   "registration": {
     "owner": "TsofnatMaman",
     "formUrl": "https://docs.google.com/forms/d/e/1FAIpQLSd00mIqcWPUFUuAnNhBESckHQ6uV541wX9WnADb6TxrcyrV5g/formResponse",
-    "emailField": "entry.221521550"
+    "fields": {
+      "email": "entry.221521550",
+      "branch": "entry.808582401",
+      "user": "entry.1457382615"
+    }
   },
   "schedule": {
     "rules": [

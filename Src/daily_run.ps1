@@ -50,15 +50,20 @@ function Update-Config {
     return $remote
 }
 
-function Send-Email($Config) {
-    # Sends the address typed in the installer, once. Until that succeeds, the next runs try again.
+function Send-Installation($Config) {
+    # Sends the address typed in the installer, with the branch and the Windows user name, once.
+    # Until that succeeds, the next runs try again.
     if (-not (Test-Path -LiteralPath $EmailPath)) { return }
     try {
-        Send-Registration $Config.registration (Get-Content -LiteralPath $EmailPath -Raw -Encoding UTF8).Trim()
+        Send-Registration $Config.registration @{
+            email  = (Get-Content -LiteralPath $EmailPath -Raw -Encoding UTF8).Trim()
+            branch = $Config.github.branch
+            user   = [Environment]::UserName
+        }
         Remove-Item -LiteralPath $EmailPath
-        Write-Log 'The e-mail address was sent.'
+        Write-Log 'The registration was sent.'
     }
-    catch { Write-Log "The e-mail address was not sent: $_" }
+    catch { Write-Log "The registration was not sent: $_" }
 }
 
 function Request-Key([byte[]]$Encrypted) {
@@ -126,7 +131,7 @@ Get-ChildItem $LogDir -Filter 'daily_run_*.log' | Sort-Object Name -Descending |
 
 try {
     $config = Update-Config
-    Send-Email $config
+    Send-Installation $config
     # Today's image replaces the last one. If it cannot be downloaded, the last one stays.
     $wallpaper = Join-Path $ImagesDir 'wallpaper.png'
     try { $image = Get-RemoteImage (Get-RawUrl $config (Get-ImagePath $config)) }

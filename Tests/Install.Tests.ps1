@@ -28,7 +28,7 @@ BeforeAll {
         }
         if ($FormOwner) {
             $config.github = @{ username = $user }
-            $config.registration = @{ owner = $FormOwner; formUrl = 'https://example.com/formResponse'; emailField = 'entry.1' }
+            $config.registration = @{ owner = $FormOwner; formUrl = 'https://example.com/formResponse'; fields = @{ email = 'entry.1' } }
         }
         $files = @{
             'Src/config.json' = [Text.Encoding]::UTF8.GetBytes([char]0xFEFF + ($config | ConvertTo-Json -Depth 4))

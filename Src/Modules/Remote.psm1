@@ -44,9 +44,11 @@ function Get-RemoteFileNames($Config, [string]$Folder, [switch]$Recurse) {
     return @($found)
 }
 
-function Send-Registration($Registration, [string]$Email) {
-    # Fills in and submits the Google form with the address.
-    $response = Invoke-WebRequest -Uri $Registration.formUrl -Method Post -Body @{ $Registration.emailField = $Email } -UseBasicParsing -TimeoutSec 60
+function Send-Registration($Registration, [hashtable]$Answers) {
+    # Fills in and submits the Google form: each answer goes to the field of its name.
+    $body = @{}
+    foreach ($name in $Answers.Keys) { $body[$Registration.fields.$name] = $Answers[$name] }
+    $response = Invoke-WebRequest -Uri $Registration.formUrl -Method Post -Body $body -UseBasicParsing -TimeoutSec 60
     # A form that is closed, or that needs signing in, answers with another page.
     $page = $response.BaseResponse.ResponseUri
     if ($page.AbsolutePath -notlike '*/formResponse') { throw "the form did not accept it, and led to $($page.Host)$($page.AbsolutePath)" }

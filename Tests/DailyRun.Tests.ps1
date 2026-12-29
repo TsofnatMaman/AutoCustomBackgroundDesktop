@@ -158,18 +158,20 @@ Describe 'daily_run.ps1' {
         }
     }
 
-    Context 'the e-mail address' {
+    Context 'the registration' {
         BeforeEach {
             Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
             Set-File "$appDir\email.txt" 'dana@example.com'
         }
 
-        It 'is sent once' {
+        It 'is sent once, with the branch and the Windows user name' {
             Mock Send-Registration { }
 
             Invoke-DailyRun | Should -Be 0
             Invoke-DailyRun | Should -Be 0
-            Should -Invoke Send-Registration -Times 1 -Exactly -ParameterFilter { $Email -eq 'dana@example.com' }
+            Should -Invoke Send-Registration -Times 1 -Exactly -ParameterFilter {
+                $Answers.email -eq 'dana@example.com' -and $Answers.branch -eq 'main' -and $Answers.user -eq $env:USERNAME
+            }
             Test-Path "$appDir\email.txt" | Should -BeFalse
         }
 
