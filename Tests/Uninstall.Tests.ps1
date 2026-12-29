@@ -176,6 +176,21 @@ Describe 'uninstall.ps1' {
         Test-Path $app | Should -BeFalse
     }
 
+    It 'tells that the removal is sent, only for an installation that was registered: <Registered>' -TestCases @(
+        @{ Registered = $true }
+        @{ Registered = $false }
+    ) {
+        $app = New-App
+        if ($Registered) { Set-Content "$app\cache\registered.flag" '' }
+        $told = {
+            param($form)
+            if (-not (Find-Control $form 'הסרה')) { return }   # the page is not ready yet
+            $true
+        }
+        Invoke-WithWindow { Invoke-Uninstall } $told, 'הסרה', 'סגירה' | Should -Be 0
+        Should -Invoke Send-Registration -Times ([int]$Registered) -Exactly
+    }
+
     It 'shows that a step failed' {
         New-App | Out-Null
         Mock Unregister-ScheduledTask { throw 'no such task' }

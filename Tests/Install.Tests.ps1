@@ -127,6 +127,7 @@ Describe 'install.ps1' {
             $entry["$settings|EstimatedSize"] | Should -BeGreaterThan 0
             $entry["$settings|UninstallString"] | Should -Be "wscript.exe `"$app\Src\run_hidden.vbs`" uninstall.ps1"
             Get-InstallLog | Should -Match 'Installed\.'
+            Get-InstallLog | Should -Not -Match 'הסרת ההתקנה הקודמת' -Because 'nothing was installed'
             Get-ChildItem $env:TEMP -Filter '*.zip' | Should -BeNullOrEmpty
         }
 
@@ -134,6 +135,7 @@ Describe 'install.ps1' {
             foreach ($folder in $app, $countdown) { New-Item -ItemType Directory -Path $folder | Out-Null; Set-Content "$folder\old.txt" '' }
 
             Invoke-Install -Silent | Should -Be 0
+            Get-InstallLog | Should -Match 'Step 2/6: הסרת ההתקנה הקודמת'
             Should -Invoke Start-Process -Times 2 -Exactly -ParameterFilter { "$ArgumentList" -like "*-File `"$app.new\Src\uninstall.ps1`" -Silent" }
             Test-Path $countdown | Should -BeFalse
             Test-Path "$app\old.txt" | Should -BeFalse
