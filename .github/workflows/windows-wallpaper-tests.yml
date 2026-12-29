@@ -70,7 +70,9 @@ jobs:
         run: |
           # The pull request's branch, else the branch the run is for.
           $branch = if ($env:GITHUB_HEAD_REF) { $env:GITHUB_HEAD_REF } else { $env:GITHUB_REF_NAME }
-          # The screen is recorded meanwhile. Matroska, so the file is whole when ffmpeg is stopped.
+          # The screen is recorded meanwhile, with the runner's own windows out of the way.
+          # Matroska, so the file is whole when ffmpeg is stopped.
+          (New-Object -ComObject Shell.Application).MinimizeAll()
           $recorder = Start-Process ffmpeg -PassThru -WindowStyle Hidden -RedirectStandardError "$env:RUNNER_TEMP\ffmpeg.log" -ArgumentList `
             "-f gdigrab -framerate 20 -i desktop -c:v libx264 -preset ultrafast -crf 18 -pix_fmt yuv420p -flush_packets 1 `"$env:RUNNER_TEMP\recording.mkv`""
           Start-Sleep -Seconds 3
