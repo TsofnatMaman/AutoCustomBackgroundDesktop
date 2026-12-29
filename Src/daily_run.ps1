@@ -13,6 +13,7 @@ $AppDir = Split-Path $PSScriptRoot
 $CacheDir = Join-Path $AppDir 'cache'
 $ImagesDir = Join-Path $env:TEMP 'wallpaper_countdown_images'
 $ConfigPath = Join-Path $PSScriptRoot 'config.json'
+$SettingsPath = Join-Path $AppDir 'settings.json'
 $KeyPath = Join-Path $AppDir 'key.dat'
 $LogDir = Join-Path $AppDir 'logs'
 $LogFile = Join-Path $LogDir ('daily_run_{0:yyyy-MM-dd_HH-mm-ss}.log' -f (Get-Date))
@@ -44,21 +45,6 @@ function Update-Config {
     }
     [IO.File]::WriteAllBytes($ConfigPath, $bytes)
     return $remote
-}
-
-function Start-Uninstall {
-    # uninstall.ps1 deletes this folder, so run a copy of it once this process has exited.
-    $copy = Join-Path $env:TEMP 'wallpaper_countdown_uninstall'
-    New-Item -ItemType Directory -Force -Path $copy | Out-Null
-    Copy-Item -LiteralPath "$PSScriptRoot\uninstall.ps1", "$PSScriptRoot\SetupWindow.ps1" -Destination $copy -Force
-    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$copy\uninstall.ps1`" -WaitForProcess $PID"
-}
-
-function Get-Targets($Config) {
-    # Where to show the countdown: as chosen in the installer, else as in config.json.
-    $settings = Join-Path $AppDir 'settings.json'
-    if (Test-Path $settings) { return (Get-Content -LiteralPath $settings -Raw -Encoding UTF8 | ConvertFrom-Json).targets }
-    return $Config.wallpaper.targets
 }
 
 function Request-Key([byte[]]$Encrypted) {
@@ -123,16 +109,17 @@ try {
     $days = Get-DaysRemaining $config
     if ($days -le 0) {
         Write-Log 'The countdown is over; uninstalling.'
-        Start-Uninstall
-        exit 0
+        & "$PSScriptRoot\uninstall.ps1" -Silent
+        exit $LASTEXITCODE
     }
 
     $text = $config.wallpaper.text.Replace('{days}', $days)
     $wallpaper = Join-Path $ImagesDir 'wallpaper.png'
     Export-CountdownImage (Get-BaseImage $config) $wallpaper $text
 
-    $targets = Get-Targets $config
-    if ($targets.desktop -ne $false) {
+    # Where to show the countdown, as chosen in the installer.
+    $targets = (Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json).targets
+    if ($targets.desktop) {
         # A copy with a new name each time: for a path it already shows, Windows can keep
         # the old picture on the desktop although the file changed.
         $desktopFile = Join-Path $ImagesDir ('desktop-{0:yyyyMMddHHmmss}.png' -f (Get-Date))
@@ -142,7 +129,7 @@ try {
             Remove-Item -Force -ErrorAction SilentlyContinue
         Write-Log 'Desktop wallpaper set.'
     }
-    if ($targets.lockScreen -eq $true) {
+    if ($targets.lockScreen) {
         Set-LockScreenImage $wallpaper
         # Tells uninstall.ps1 to restore the lock screen.
         Set-Content -LiteralPath (Join-Path $CacheDir 'lockscreen-applied.flag') -Value ''

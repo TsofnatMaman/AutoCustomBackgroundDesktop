@@ -1,7 +1,8 @@
 ﻿# The window of install.ps1 and uninstall.ps1: a colored header with the title and the
 # current step, a page in the middle, and a status line and buttons at the bottom. Also
-# runs a list of steps, with or without the window. build-exe.yml copies this file into
-# both EXE files; the scripts that use it define Write-Log and $Window.
+# runs a list of steps, with or without the window, and holds the page that asks for the
+# access key, which Modules/KeyPrompt.psm1 shows too. scripts/build_exe.ps1 copies this file
+# into both EXE files; the scripts that use it define Write-Log and $Window.
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
@@ -112,7 +113,6 @@ function Write-Card($Card, $Graphics) {
     $look = @{
         Card  = 'White', 'Line'
         Error = '#fdeeec', '#f2c4be'
-        Info  = '#eaf1fd', '#c3d6f7'
     }[$Card.Tag]
     $Graphics.SmoothingMode = 'AntiAlias'
     Clear-Corners $Card $Graphics
@@ -278,9 +278,9 @@ function New-Label([string]$Text, [float]$Size = 10, [string]$Color = 'Text', [s
     }
 }
 
-function New-Card([object[]]$Controls, [ValidateSet('Card', 'Error', 'Info')][string]$Style = 'Card') {
-    # A rounded box around controls, like the guide page's cards and callouts.
-    $fill = @{ Card = 'White'; Error = '#fdeeec'; Info = '#eaf1fd' }[$Style]
+function New-Card([object[]]$Controls, [ValidateSet('Card', 'Error')][string]$Style = 'Card') {
+    # A rounded box around controls, like the guide page's cards.
+    $fill = @{ Card = 'White'; Error = '#fdeeec' }[$Style]
     $card = New-Object Windows.Forms.FlowLayoutPanel -Property @{
         FlowDirection = 'TopDown'; WrapContents = $false; AutoSize = $true; AutoSizeMode = 'GrowAndShrink'
         MinimumSize = [Drawing.Size]::new(580, 0); MaximumSize = [Drawing.Size]::new(580, 0)
@@ -420,7 +420,8 @@ function Get-TimeField($Field) {
     return '{0:00}:{1}' -f [int]$Matches[1], $Matches[2]
 }
 
-function New-SetupWindow([string]$Title) {
+function New-SetupWindow([string]$Title, [string]$IconFile) {
+    # $IconFile is for a script that PowerShell runs; an EXE has no such file, and shows its own icon.
     # Coordinates are left to right, so the right-to-left places are set here and by
     # Set-Header and Set-Status: the text at the right, the main button at the far left.
     $form = New-Object Windows.Forms.Form -Property @{
@@ -481,6 +482,18 @@ function New-SetupWindow([string]$Title) {
     $form.AcceptButton = $primary
     $primary.add_Click({ & $Window.OnPrimary })
     $secondary.add_Click({ & $Window.OnSecondary })
+    if ($IconFile -and (Test-Path -LiteralPath $IconFile)) {
+        $form.Icon = [Drawing.Icon]::new($IconFile)
+        Add-Type -Namespace WallpaperCountdown -Name Native -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
+[DllImport("shell32.dll")] public static extern int SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string id);
+'@
+        # Its own taskbar identity: the button then shows this icon, not PowerShell's.
+        [WallpaperCountdown.Native]::SetCurrentProcessExplicitAppUserModelID('WallpaperCountdown') | Out-Null
+        # run_hidden.vbs starts PowerShell with a hidden window, and Windows then hides the
+        # first window the process shows. Showing it once more makes it appear.
+        $form.add_Shown({ param($form) [WallpaperCountdown.Native]::ShowWindow($form.Handle, 5) | Out-Null; $form.Activate() })
+    }
     $form.add_FormClosing({ param($form, $closing) if ($Window.Busy) { $closing.Cancel = $true } })
     return $setup
 }
@@ -514,6 +527,29 @@ function Show-Page([string]$Title, [string]$Step, [object[]]$Controls) {
     $Window.Page.Controls.Clear()
     $Window.Page.Controls.AddRange([Windows.Forms.Control[]]$Controls)
     Update-Window
+}
+
+function Show-KeyPage {
+    # Asks for the access key: what is typed is in $KeyBox. The caller adds the buttons.
+    $script:KeyField = New-KeyField
+    $script:KeyBox = $KeyField.Controls[0]
+    $script:KeyError = New-Label '' 9.5 Red
+    $KeyBox.add_TextChanged({ $KeyError.Text = ''; $KeyField.Tag.Valid = $true; $KeyField.Invalidate(); $Window.Primary.Enabled = [bool]$KeyBox.Text.Trim() })
+
+    Show-Page 'קוד גישה' 'התמונות מוצפנות' @(
+        (New-Card @(
+            (New-Label 'הזינו את קוד הגישה שקיבלתם' 11 -Bold)
+            (New-Label 'הקוד נשמר רק במחשב הזה, ופותח את התמונות בכל עדכון.' 9.5 Gray)
+            $KeyField
+            $KeyError
+        ))
+    )
+}
+
+function Show-KeyError {
+    $KeyError.Text = 'הקוד שגוי, נסו שוב.'
+    $KeyField.Tag.Valid = $false
+    $KeyField.Invalidate()
 }
 
 function Set-Status([string]$Text) {

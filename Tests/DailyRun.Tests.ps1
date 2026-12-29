@@ -25,11 +25,11 @@ BeforeAll {
     }
 
     function New-ConfigJson([string]$Username = 'user', [string]$ImagePath = 'backgrounds/1.png',
-        [string]$TargetDate = '2999-01-01', [string]$Text = '{days}', [bool]$LockScreen = $false) {
+        [string]$TargetDate = '2999-01-01', [string]$Text = '{days}') {
         @{
             system    = @{ taskName = 'Test' }
             github    = @{ username = $Username; repository = 'repo'; branch = 'main'; imagePath = $ImagePath }
-            wallpaper = @{ targetDate = $TargetDate; text = $Text; time = '00:30'; targets = @{ desktop = $true; lockScreen = $LockScreen } }
+            wallpaper = @{ targetDate = $TargetDate; text = $Text; time = '00:30'; targets = @{ desktop = $true; lockScreen = $false } }
         } | ConvertTo-Json -Depth 3
     }
 
@@ -90,17 +90,14 @@ function Read-KeyFromUser([switch]$WrongKey) {
     return $null
 }
 '@
-        # Records that it ran after daily_run.ps1 exited, with its window code beside it,
-        # then deletes the app.
-        Set-File "$appDir\Src\SetupWindow.ps1" '# window code'
         Set-File "$appDir\Src\uninstall.ps1" @'
-param([int]$WaitForProcess)
-Wait-Process -Id $WaitForProcess -ErrorAction SilentlyContinue
-if (-not (Test-Path "$PSScriptRoot\SetupWindow.ps1")) { exit 1 }
+param([switch]$Silent)
 Remove-Item -LiteralPath (Join-Path $env:APPDATA '.wallpaper_countdown') -Recurse -Force
-Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSScriptRoot
+Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value "silent: $Silent"
+exit 0
 '@
 
+        Set-File "$appDir\settings.json" '{ "targets": { "desktop": true, "lockScreen": false } }'
         Set-File "$appDir\Src\config.json" (New-ConfigJson)
         Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson)
     }
@@ -280,7 +277,7 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
             Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
         }
 
-        It 'sets only the desktop by default' {
+        It 'sets only the desktop when only it was chosen' {
             Invoke-DailyRun | Should -Be 0
             Get-Content "$env:TEST_OUT\desktop.txt" | Should -BeLike '*\wallpaper_countdown_images\desktop-*.png'
             Test-Path "$env:TEST_OUT\lockscreen.txt" | Should -BeFalse
@@ -298,8 +295,8 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
             Test-Path $second | Should -BeTrue
         }
 
-        It 'sets the lock screen too when asked, and records it for uninstall.ps1' {
-            Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -LockScreen $true)
+        It 'sets the lock screen too when it was chosen, and records it for uninstall.ps1' {
+            Set-File "$appDir\settings.json" '{ "targets": { "desktop": true, "lockScreen": true } }'
 
             Invoke-DailyRun | Should -Be 0
             Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeTrue
@@ -321,11 +318,7 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
             Set-File "$env:TEST_REMOTE\Src\config.json" (New-ConfigJson -TargetDate '2000-01-01')
 
             Invoke-DailyRun | Should -Be 0
-            $deadline = (Get-Date).AddSeconds(30)
-            while (-not (Test-Path "$env:TEST_OUT\uninstalled.txt") -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }
-            Test-Path "$env:TEST_OUT\uninstalled.txt" | Should -BeTrue
-            # A copy in TEMP ran, since uninstall.ps1 deletes the app folder.
-            Get-Content "$env:TEST_OUT\uninstalled.txt" | Should -BeLike '*\Temp\wallpaper_countdown_uninstall'
+            Get-Content "$env:TEST_OUT\uninstalled.txt" | Should -Be 'silent: True'
             Test-Path $appDir | Should -BeFalse
             Test-Path "$env:TEST_OUT\desktop.txt" | Should -BeFalse
         }
@@ -334,7 +327,6 @@ Set-Content -LiteralPath (Join-Path $env:TEST_OUT 'uninstalled.txt') -Value $PSS
             Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
 
             Invoke-DailyRun | Should -Be 0
-            Start-Sleep -Seconds 2
             Test-Path "$env:TEST_OUT\uninstalled.txt" | Should -BeFalse
             Test-Path $appDir | Should -BeTrue
         }

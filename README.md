@@ -66,17 +66,17 @@ Only the pictures are encrypted: `config.json` and file names stay public, and p
 
 ## Uninstalling
 
-Run `release/uninstall.exe` as the same Windows user. After one confirmation it shows its steps as it clears the desktop wallpaper if it is the app's picture, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_countdown`. If the task cannot be removed, the folder is kept so that you can run it again. `uninstall.exe -Silent` does the same without a window, and so does the app itself, automatically, on the target date.
+Open Windows **Settings > Apps > Installed apps**, find **רקע מתחלף לאחור** and click **Uninstall**, as for any other app, or run `release/uninstall.exe` as the same Windows user. After one confirmation it shows its steps as it clears the desktop wallpaper if it is the app's picture, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_countdown` and the entry in Settings. If the task cannot be removed, the folder and the entry are kept so that you can run it again. `uninstall.exe -Silent` does the same without a window, and so does the app itself, automatically, on the target date.
 
 ## How it works
 
 | File | Role |
 |---|---|
-| `Src/install.ps1` | Built into `install.exe`. Downloads only the files it needs (its `Src` folder and the image, not the rest of the repository) and keeps them in `%APPDATA%\.wallpaper_countdown`, registers the scheduled task and runs it once. |
-| `Src/run_hidden.vbs` | Started by the scheduled task; runs `daily_run.ps1` without a window. |
+| `Src/install.ps1` | Built into `install.exe`. Downloads only the files it needs (its `Src` folder and the image, not the rest of the repository) and keeps them in `%APPDATA%\.wallpaper_countdown`, lists the app in Settings, registers the scheduled task and runs it once. |
+| `Src/run_hidden.vbs` | Runs `daily_run.ps1` for the scheduled task, and `uninstall.ps1` for Settings, without a console window. |
 | `Src/daily_run.ps1` | The daily update: refresh `config.json` and the picture, draw the countdown, set the wallpaper; uninstall on the target date. |
-| `Src/uninstall.ps1` | Built into `uninstall.exe`. |
-| `Src/SetupWindow.ps1` | The window of the installer and the uninstaller, and the step runner they share. |
+| `Src/uninstall.ps1` | Removes the app. Built into `uninstall.exe`, and also installed, for Settings and for the target date. |
+| `Src/SetupWindow.ps1` | The window of the installer and the uninstaller, the step runner they share and the page that asks for the key. |
 | `Src/Modules/Config.psm1` | Validates downloaded config files and counts the days. |
 | `Src/Modules/Remote.psm1` | Downloads files from the repository. |
 | `Src/Modules/Crypto.psm1` | Decrypts `.enc` pictures and stores the key. |

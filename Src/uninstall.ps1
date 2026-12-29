@@ -1,16 +1,13 @@
 ﻿# Removes the app for the current Windows user: clears the desktop wallpaper if it is
 # the app's picture, restores the lock screen if the app changed it, removes the scheduled
-# task and deletes the app folder.
+# task and deletes the app folder and the app's entry in Settings > Installed apps.
 #
 #   uninstall.exe           asks for confirmation, then shows the steps as they run.
 #   uninstall.exe -Silent   removes the app without a window.
 #
-# daily_run.ps1 also starts it when the countdown is over, silently, from a copy in TEMP.
-param(
-    [switch]$Silent,
-    # The daily run that started this; its files are deleted only after it exits.
-    [int]$WaitForProcess
-)
+# The installed copy of this script is what Settings runs, and daily_run.ps1, silently, when
+# the countdown is over. It can delete its own folder: PowerShell has already read the file.
+param([switch]$Silent)
 
 $ErrorActionPreference = 'Stop'
 # This version's folder, or else the other version's (countdown and rotation): the user has
@@ -18,6 +15,7 @@ $ErrorActionPreference = 'Stop'
 $AppDir = @('.wallpaper_countdown', '.wallpaper_rotation') | ForEach-Object { Join-Path $env:APPDATA $_ } |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $AppDir) { $AppDir = Join-Path $env:APPDATA '.wallpaper_countdown' }
+$AppEntry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$(Split-Path $AppDir -Leaf)"   # see install.ps1
 $LogFile = Join-Path $env:TEMP 'wallpaper_countdown_uninstall.log'
 $Account = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $ExitCode = 1
@@ -78,6 +76,8 @@ $UninstallSteps = @(
                 Remove-Item -LiteralPath (Join-Path $env:TEMP $name) -Recurse -Force -ErrorAction SilentlyContinue
             }
             Remove-Item -LiteralPath $AppDir -Recurse -Force
+            # Last, so that a failed uninstall can be retried from Settings.
+            if (Test-Path -LiteralPath $AppEntry) { Remove-Item -LiteralPath $AppEntry -Recurse }
         }
     }
 )
@@ -125,14 +125,11 @@ if (-not $installed) {
     $ExitCode = 0
 }
 
-if ($Silent -or $WaitForProcess) {
-    if ($WaitForProcess) { Wait-Process -Id $WaitForProcess -Timeout 120 -ErrorAction SilentlyContinue }
+if ($Silent) {
     if ($installed) { Uninstall-App }
-    # The temporary copy that daily_run.ps1 started.
-    if ($WaitForProcess) { Remove-Item -LiteralPath $PSScriptRoot -Recurse -Force -ErrorAction SilentlyContinue }
 }
 else {
-    $Window = New-SetupWindow 'הסרת שעון הספירה לאחור'
+    $Window = New-SetupWindow 'הסרת רקע מתחלף לאחור' "$PSScriptRoot\icons\uninstall.ico"
     $Window.Form.add_Shown({ if ($installed) { Show-Confirm } else { Show-NotInstalled } })
     [Windows.Forms.Application]::Run($Window.Form)
 }
