@@ -176,13 +176,7 @@ Only the pictures are encrypted: `config.json` and file names stay public, and p
 
 ## Collecting e-mail addresses (optional)
 
-With `registration` in `Src/config.json`, the installer has a page that requires an e-mail address and says what it is for. The first update submits it to a Google form, with the branch the app was installed from and the Windows user name, and later ones try again if that fails; until then it waits in `%APPDATA%\.wallpaper_rotation\email.txt`. `install.exe -Silent` asks for nothing.
-
-1. Create a Google form with three short-answer questions: the e-mail address, the branch and the user name. Leave its own e-mail collection and the one-response limit off, and publish it to anyone with the link.
-2. From the form's menu, get a pre-filled link. `formUrl` is that link up to `/viewform`, with `/formResponse` instead, and `fields` are its `entry.` numbers.
-3. Set `owner` to your GitHub user. The page appears only when it is the same as `github.username`, so the installers of a fork do not send addresses to the form of the original repository.
-
-The page's text says that the developer keeps the address and the user name to follow installations and to send updates; change it in `Src/install.ps1` if you use them for anything else.
+If `Src/config.json` has `registration`, the installer requires an e-mail address and sends it to a Google form, with the branch name and the Windows user name. Deleting `registration` removes the field.
 
 ## Uninstalling
 
