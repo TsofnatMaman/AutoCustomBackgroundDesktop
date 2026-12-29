@@ -59,10 +59,6 @@ jobs:
           Import-Module ps2exe -RequiredVersion 1.0.18
           ./scripts/build_exe.ps1 -OutDir "$env:RUNNER_TEMP\exe"
 
-      - name: Install ffmpeg
-        shell: powershell
-        run: choco install ffmpeg --yes --no-progress
-
       - name: Install, run and uninstall
         shell: powershell
         env:
@@ -70,31 +66,10 @@ jobs:
         run: |
           # The pull request's branch, else the branch the run is for.
           $branch = if ($env:GITHUB_HEAD_REF) { $env:GITHUB_HEAD_REF } else { $env:GITHUB_REF_NAME }
-          # The screen is recorded meanwhile, with the runner's own windows out of the way.
-          # Matroska, so the file is whole when ffmpeg is stopped.
-          (New-Object -ComObject Shell.Application).MinimizeAll()
-          $recorder = Start-Process ffmpeg -PassThru -WindowStyle Hidden -RedirectStandardError "$env:RUNNER_TEMP\ffmpeg.log" -ArgumentList `
-            "-f gdigrab -framerate 20 -i desktop -c:v libx264 -preset ultrafast -crf 18 -pix_fmt yuv420p -flush_packets 1 `"$env:RUNNER_TEMP\recording.mkv`""
-          Start-Sleep -Seconds 3
-          try {
-            ./Tests/EndToEnd.ps1 -Repository $env:REPOSITORY -Branch $branch -ExeDir "$env:RUNNER_TEMP\exe" -ScreenshotDir "$env:RUNNER_TEMP\screenshots"
-            $exitCode = $LASTEXITCODE
-          }
-          finally {
-            Start-Sleep -Seconds 2
-            Stop-Process -Id $recorder.Id -ErrorAction SilentlyContinue
-            Get-Content "$env:RUNNER_TEMP\ffmpeg.log" | Select-String 'start:|Stream|rror'
-          }
-          exit $exitCode
+          ./Tests/EndToEnd.ps1 -Repository $env:REPOSITORY -Branch $branch -ExeDir "$env:RUNNER_TEMP\exe" -ScreenshotDir "$env:RUNNER_TEMP\screenshots"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: screenshots
           path: ${{ runner.temp }}/screenshots
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: recording
-          path: ${{ runner.temp }}/recording.mkv
