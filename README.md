@@ -48,6 +48,8 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows the nex
 
 The installer is a short wizard: it lets the user change the daily time and choose the desktop, the lock screen or both (starting from `wallpaper.time` and `wallpaper.targets`), then shows each install step with a progress bar and finally the new wallpaper. The choices are kept in `%APPDATA%\.wallpaper_rotation\settings.json`, so later changes to `config.json` do not override them. `install.exe -Silent` installs without a window, with the values in `config.json`.
 
+Only one version is installed at a time: the [countdown](https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/tree/main) or the rotation, of one branch. If one is already installed, the wizard asks whether to replace it, and uninstalls it once the new files are downloaded. `-Silent` replaces it without asking.
+
 ## Which picture is shown
 
 The pictures are sorted by name in natural order (`2` before `10`, case ignored), and the picture of a day is the one at position *days since 2000-01-01 modulo the number of pictures*. So:

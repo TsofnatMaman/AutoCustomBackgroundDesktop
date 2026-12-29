@@ -30,7 +30,7 @@ BeforeAll {
             'Src/config.json' = [Text.Encoding]::UTF8.GetBytes([char]0xFEFF + ($config | ConvertTo-Json -Depth 4))
             'README.md'       = [byte[]](1, 2, 3)
         }
-        foreach ($name in 'daily_run.ps1', 'run_hidden.vbs', 'Modules/Crypto.psm1') { $files["Src/$name"] = [IO.File]::ReadAllBytes("$src\$name") }
+        foreach ($name in 'daily_run.ps1', 'run_hidden.vbs', 'uninstall.ps1', 'Modules/Crypto.psm1') { $files["Src/$name"] = [IO.File]::ReadAllBytes("$src\$name") }
         $files
     }
 
@@ -68,6 +68,7 @@ Describe 'install.ps1' {
         $env:TEMP = Join-Path $root 'Temp'
         New-Item -ItemType Directory -Force -Path $env:APPDATA, $env:TEMP | Out-Null
         $app = Join-Path $env:APPDATA '.wallpaper_rotation'
+        $countdown = Join-Path $env:APPDATA '.wallpaper_countdown'
 
         $desktopSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
         Mock Get-CimInstance { New-CimInstance -ClassName Win32_Process -Property @{ Name = 'explorer.exe' } -ClientOnly }
@@ -82,6 +83,11 @@ Describe 'install.ps1' {
         Mock Get-ScheduledTask { [pscustomobject]@{ State = 'Ready' } }
         Mock Get-ScheduledTaskInfo {
             [pscustomobject]@{ LastRunTime = [datetime]$(if ($task.Started -and $task.Finishes) { '2026-01-02' } else { '2026-01-01' }); LastTaskResult = $task.Result }
+        }
+        # The downloaded uninstall.ps1, which removes one version each time (see Uninstall.Tests.ps1).
+        Mock Start-Process {
+            $app, $countdown | Where-Object { Test-Path $_ } | Select-Object -First 1 | Remove-Item -Recurse -Force
+            [pscustomobject]@{ HasExited = $true }
         }
         Set-Repository (New-Files)
     }
@@ -100,7 +106,7 @@ Describe 'install.ps1' {
 
             Invoke-Install -Silent -Source $source | Should -Be 0
             Get-ChildItem $app -Recurse -File | ForEach-Object { $_.FullName.Substring($app.Length + 1) } | Sort-Object |
-                Should -Be 'settings.json', 'Src\config.json', 'Src\daily_run.ps1', 'Src\Modules\Crypto.psm1', 'Src\run_hidden.vbs'
+                Should -Be 'settings.json', 'Src\config.json', 'Src\daily_run.ps1', 'Src\Modules\Crypto.psm1', 'Src\run_hidden.vbs', 'Src\uninstall.ps1'
             Get-FileHash "$app\Src\daily_run.ps1" | ForEach-Object Hash | Should -Be (Get-FileHash "$src\daily_run.ps1").Hash
             $targets = (Get-Content "$app\settings.json" -Raw | ConvertFrom-Json).targets
             $targets.desktop | Should -BeTrue
@@ -114,14 +120,27 @@ Describe 'install.ps1' {
             Get-ChildItem $env:TEMP -Filter '*.zip' | Should -BeNullOrEmpty
         }
 
-        It 'keeps the note that the app changed the lock screen, and nothing else of an earlier installation' {
-            New-Item -ItemType Directory -Force -Path "$app\cache" | Out-Null
-            Set-Content "$app\cache\lockscreen-applied.flag" ''
-            Set-Content "$app\old.txt" ''
+        It 'uninstalls what is installed, of either version, once the new files are here' {
+            foreach ($folder in $app, $countdown) { New-Item -ItemType Directory -Path $folder | Out-Null; Set-Content "$folder\old.txt" '' }
 
             Invoke-Install -Silent | Should -Be 0
-            Test-Path "$app\cache\lockscreen-applied.flag" | Should -BeTrue
+            Should -Invoke Start-Process -Times 2 -Exactly -ParameterFilter { "$ArgumentList" -like "*-File `"$app.new\Src\uninstall.ps1`" -Silent" }
+            Test-Path $countdown | Should -BeFalse
             Test-Path "$app\old.txt" | Should -BeFalse
+            Test-Path "$app\Src\daily_run.ps1" | Should -BeTrue
+        }
+
+        It 'keeps what is installed when <Case>' -TestCases @(
+            @{ Case = 'the download fails'; Log = 'no Src folder'; Prepare = { $files = New-Files; $files.Remove('Src/daily_run.ps1'); Set-Repository $files } }
+            @{ Case = 'it cannot be uninstalled'; Log = 'could not be removed \(\.wallpaper_countdown\)'; Prepare = { Mock Start-Process { [pscustomobject]@{ HasExited = $true } } } }
+        ) {
+            New-Item -ItemType Directory -Path $countdown | Out-Null
+            . $Prepare
+            Invoke-Install -Silent | Should -Be 1
+            Get-InstallLog | Should -Match $Log
+            Test-Path $countdown | Should -BeTrue
+            Test-Path $app | Should -BeFalse
+            Test-Path "$app.new" | Should -BeFalse
         }
 
         It 'installs nothing when <Case>' -TestCases @(
@@ -213,6 +232,19 @@ Describe 'install.ps1' {
             Invoke-WithWindow { Invoke-Install } 'ביטול' | Should -Be 1
             Test-Path $app | Should -BeFalse
             Get-InstallLog | Should -Match 'The installer was closed'
+        }
+
+        It 'asks before it replaces what is installed' {
+            New-Item -ItemType Directory -Path $countdown | Out-Null
+            $asked = { param($form) [bool](Find-Control $form 'רקע מתחלף לאחור') }
+
+            Invoke-WithWindow { Invoke-Install } $asked, 'ביטול' | Should -Be 1
+            Test-Path $countdown | Should -BeTrue
+            Test-Path $app | Should -BeFalse
+
+            Invoke-WithWindow { Invoke-Install } $asked, 'החלפה', 'הבא', 'התקנה', 'סיום' | Should -Be 0
+            Test-Path $countdown | Should -BeFalse
+            Test-Path "$app\Src" | Should -BeTrue
         }
 
         It 'shows why it cannot start' {
