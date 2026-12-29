@@ -204,9 +204,7 @@ function Uninstall-Versions {
     # Removes what is installed with the downloaded uninstall.ps1, which removes any version,
     # one each time it runs. Only once the new files are here, so that a failed download
     # leaves the user with what they had.
-    $installed = Get-InstalledVersions
-    if (-not $installed) { return 'Skipped' }
-    foreach ($folder in $installed) {
+    foreach ($folder in Get-InstalledVersions) {
         Write-Log "Uninstalling $folder."
         $process = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$StagingDir\Src\uninstall.ps1`" -Silent"
         while (-not $process.HasExited) { Wait-Moment 200 }
@@ -279,31 +277,34 @@ function Invoke-FirstRun([string]$TaskName) {
     if ($info.LastTaskResult -ne 0) { throw "The first wallpaper update failed (code $($info.LastTaskResult))." }
 }
 
-$InstallSteps = @(
-    @{ Name = 'הורדת הקבצים'; Action = { Save-Package } }
-    @{ Name = 'הסרת ההתקנה הקודמת'; Action = { Uninstall-Versions } }
-    @{
-        Name   = 'העתקת הקבצים וההגדרות'
-        Action = {
-            Move-Item -LiteralPath $StagingDir -Destination $AppDir
-            Save-Settings $AppDir $Choices.Desktop $Choices.LockScreen
+function Get-InstallSteps {
+    # The steps of this installation: a version is removed only if one is installed.
+    return @(
+        @{ Name = 'הורדת הקבצים'; Action = { Save-Package } }
+        if (Get-InstalledVersions) { @{ Name = 'הסרת ההתקנה הקודמת'; Action = { Uninstall-Versions } } }
+        @{
+            Name   = 'העתקת הקבצים וההגדרות'
+            Action = {
+                Move-Item -LiteralPath $StagingDir -Destination $AppDir
+                Save-Settings $AppDir $Choices.Desktop $Choices.LockScreen
+            }
         }
-    }
-    @{ Name = 'הוספה לרשימת האפליקציות'; Action = { Register-App $AppDir } }
-    @{ Name = 'רישום העדכון היומי'; Action = { Register-Task $TaskName $AppDir $Choices.Time $User.Account } }
-    @{
-        Name   = 'עדכון ראשון של הרקע'
-        Action = {
-            Set-Status $(if ($Choices.Key) { 'מעדכנים את הרקע...' } else { 'אם ייפתח חלון של קוד גישה, הזינו בו את הקוד שקיבלתם.' })
-            Invoke-FirstRun $TaskName
+        @{ Name = 'הוספה לרשימת האפליקציות'; Action = { Register-App $AppDir } }
+        @{ Name = 'רישום העדכון היומי'; Action = { Register-Task $TaskName $AppDir $Choices.Time $User.Account } }
+        @{
+            Name   = 'עדכון ראשון של הרקע'
+            Action = {
+                Set-Status $(if ($Choices.Key) { 'מעדכנים את הרקע...' } else { 'אם ייפתח חלון של קוד גישה, הזינו בו את הקוד שקיבלתם.' })
+                Invoke-FirstRun $TaskName
+            }
         }
-    }
-)
+    )
+}
 
 function Install-App {
     # Returns whether the installation succeeded.
     Write-Log "Time $($Choices.Time), desktop $($Choices.Desktop), lock screen $($Choices.LockScreen)."
-    try { $installed = Invoke-Steps $InstallSteps 'מתקין...' }
+    try { $installed = Invoke-Steps (Get-InstallSteps) 'מתקין...' }
     finally { Remove-Item -LiteralPath $StagingDir -Recurse -Force -ErrorAction SilentlyContinue }
     if ($installed) {
         Write-Log 'Installed.'
