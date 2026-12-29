@@ -129,7 +129,7 @@ if ($Silent) {
     if ($installed) { Uninstall-App }
 }
 else {
-    $Window = New-SetupWindow 'הסרת שעון הספירה לאחור' "$PSScriptRoot\icons\uninstall.ico"
+    $Window = New-SetupWindow 'הסרת רקע מתחלף לאחור' "$PSScriptRoot\icons\uninstall.ico"
     $Window.Form.add_Shown({ if ($installed) { Show-Confirm } else { Show-NotInstalled } })
     [Windows.Forms.Application]::Run($Window.Form)
 }

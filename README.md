@@ -66,7 +66,7 @@ Only the pictures are encrypted: `config.json` and file names stay public, and p
 
 ## Uninstalling
 
-Open Windows **Settings > Apps > Installed apps**, find **שעון הספירה לאחור** and click **Uninstall**, as for any other app, or run `release/uninstall.exe` as the same Windows user. After one confirmation it shows its steps as it clears the desktop wallpaper if it is the app's picture, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_countdown` and the entry in Settings. If the task cannot be removed, the folder and the entry are kept so that you can run it again. `uninstall.exe -Silent` does the same without a window, and so does the app itself, automatically, on the target date.
+Open Windows **Settings > Apps > Installed apps**, find **רקע מתחלף לאחור** and click **Uninstall**, as for any other app, or run `release/uninstall.exe` as the same Windows user. After one confirmation it shows its steps as it clears the desktop wallpaper if it is the app's picture, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_countdown` and the entry in Settings. If the task cannot be removed, the folder and the entry are kept so that you can run it again. `uninstall.exe -Silent` does the same without a window, and so does the app itself, automatically, on the target date.
 
 ## How it works
 

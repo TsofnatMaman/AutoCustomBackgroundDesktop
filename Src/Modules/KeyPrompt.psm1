@@ -3,7 +3,7 @@
 
 function Read-KeyFromUser([switch]$WrongKey) {
     # Asks for the key that decrypts the images. Returns $null when the user skips.
-    $script:Window = New-SetupWindow 'קוד גישה - שעון הספירה לאחור' "$PSScriptRoot\..\icons\install.ico"
+    $script:Window = New-SetupWindow 'קוד גישה - רקע מתחלף לאחור' "$PSScriptRoot\..\icons\install.ico"
     $form = $Window.Form
     $form.ClientSize = [System.Drawing.Size]::new(640, 410)
     $form.StartPosition = 'Manual'

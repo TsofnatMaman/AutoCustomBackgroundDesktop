@@ -206,7 +206,7 @@ function Register-App([string]$AppDir) {
     $size = (Get-ChildItem -LiteralPath $AppDir -Recurse -File | Measure-Object Length -Sum).Sum
     New-Item -Path $key -Force | Out-Null
     $values = @{
-        DisplayName     = 'שעון הספירה לאחור'
+        DisplayName     = 'רקע מתחלף לאחור'
         DisplayIcon     = "$AppDir\Src\icons\install.ico"
         Publisher       = $githubUsername
         InstallDate     = Get-Date -Format 'yyyyMMdd'
@@ -279,7 +279,7 @@ function Install-App {
 
 # --- The wizard's pages -------------------------------------------------------------
 
-$Title = 'התקנת שעון הספירה לאחור'
+$Title = 'התקנת רקע מתחלף לאחור'
 
 function Start-Wizard {
     $Window.Busy = $true

@@ -35,8 +35,8 @@ $TaskName = "ChangeWallpaperEveryDay-$Sid"
 $AppEntry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\WallpaperCountdown'
 $InstallLog = Join-Path $env:USERPROFILE 'AppData\Local\Temp\wallpaper_countdown_install.log'
 $UninstallLog = Join-Path $env:TEMP 'wallpaper_countdown_uninstall.log'
-$InstallTitle = 'התקנת שעון הספירה לאחור'
-$UninstallTitle = 'הסרת שעון הספירה לאחור'
+$InstallTitle = 'התקנת רקע מתחלף לאחור'
+$UninstallTitle = 'הסרת רקע מתחלף לאחור'
 $failures = 0
 New-Item -ItemType Directory -Force -Path $ScreenshotDir | Out-Null
 
@@ -453,7 +453,7 @@ Set-Content "$PSScriptRoot\result.txt" "asked, typed [$key]"
 $probe = Start-Process wscript.exe -ArgumentList "`"$probeDir\run_hidden.vbs`"" -PassThru
 $window = $null
 try {
-    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'קוד גישה - שעון הספירה לאחור')
+    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'קוד גישה - רקע מתחלף לאחור')
     $deadline = (Get-Date).AddSeconds(40)
     do {
         $window = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', $condition)
