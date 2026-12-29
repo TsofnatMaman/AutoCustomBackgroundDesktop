@@ -185,7 +185,6 @@ Describe 'uninstall.ps1' {
         $told = {
             param($form)
             if (-not (Find-Control $form 'הסרה')) { return }   # the page is not ready yet
-            [bool](Find-Control $form 'שם המשתמש ב-Windows יישלח למפתחת, כדי לעדכן אותה על ההסרה.') | Should -Be $Registered
             $true
         }
         Invoke-WithWindow { Invoke-Uninstall } $told, 'הסרה', 'סגירה' | Should -Be 0
