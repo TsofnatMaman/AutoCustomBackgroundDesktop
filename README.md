@@ -49,8 +49,6 @@ Every day, the Windows desktop (and, if you want, the lock screen) shows your pi
 
 The installer is a short wizard: it shows the date and a preview of the text, lets the user change the daily time and choose the desktop, the lock screen or both (starting from `wallpaper.time` and `wallpaper.targets`), then shows each install step with a progress bar and finally the new wallpaper. The choices are kept in `%APPDATA%\.wallpaper_countdown\settings.json`, so later changes to `config.json` do not override them. `install.exe -Silent` installs without a window, with the values in `config.json`.
 
-Only one version is installed at a time: the countdown or the [rotation](https://github.com/TsofnatMaman/AutoCustomBackgroundDesktop/tree/inspirational-quotes-spotlight), of one branch. If one is already installed, the wizard asks whether to replace it, and uninstalls it once the new files are downloaded. `-Silent` replaces it without asking.
-
 Later changes to the picture, date or text in the repository are picked up on the next run, without reinstalling.
 
 ## Keeping the pictures private (optional)
