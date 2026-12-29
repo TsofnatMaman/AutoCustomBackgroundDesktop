@@ -54,7 +54,7 @@ Describe 'uninstall.ps1' {
         $Picture = ''
         & "$PSScriptRoot/../Src/uninstall.ps1" -Silent
         Test-Path (Join-Path $env:APPDATA '.wallpaper_countdown') | Should -BeFalse
-        Should -Invoke Remove-Item -Times 1 -Exactly -ParameterFilter { "$LiteralPath" -like 'HKCU:*\Uninstall\WallpaperCountdown' }
+        Should -Invoke Remove-Item -Times 1 -Exactly -ParameterFilter { "$LiteralPath" -like 'HKCU:*\Uninstall\.wallpaper_countdown' }
     }
 
     It 'keeps the entry in Settings when the task, and so the app folder, remains' {

@@ -15,7 +15,7 @@ $ErrorActionPreference = 'Stop'
 $AppDir = @('.wallpaper_countdown', '.wallpaper_rotation') | ForEach-Object { Join-Path $env:APPDATA $_ } |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $AppDir) { $AppDir = Join-Path $env:APPDATA '.wallpaper_countdown' }
-$AppEntry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\WallpaperCountdown'   # see install.ps1
+$AppEntry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$(Split-Path $AppDir -Leaf)"   # see install.ps1
 $LogFile = Join-Path $env:TEMP 'wallpaper_countdown_uninstall.log'
 $Account = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $ExitCode = 1

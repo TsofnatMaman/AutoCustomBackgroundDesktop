@@ -201,8 +201,8 @@ function Save-Settings([string]$AppDir, [bool]$Desktop, [bool]$LockScreen) {
 
 function Register-App([string]$AppDir) {
     # The entry in Settings > Installed apps. Its uninstall command opens the window of the
-    # installed uninstall.ps1, which deletes the entry.
-    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\WallpaperCountdown'
+    # installed uninstall.ps1, which deletes the entry. It is named after the app's folder.
+    $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$(Split-Path $AppDir -Leaf)"
     $size = (Get-ChildItem -LiteralPath $AppDir -Recurse -File | Measure-Object Length -Sum).Sum
     New-Item -Path $key -Force | Out-Null
     $values = @{
