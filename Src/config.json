@@ -121,8 +121,8 @@
       {
         "name": "Winter",
         "enabled": true,
-        "calendar": "gregorian",
-        "when": "30 Dec 2026 - 2 Jan 2027",
+        "calendar": "hebrew",
+        "when": "20-23 Tevet 5787",
         "dir": "backgrounds/winter",
         "includeSubfolders": false,
         "rotation": "fromStart"
