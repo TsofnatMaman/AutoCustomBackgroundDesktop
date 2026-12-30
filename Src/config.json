@@ -128,6 +128,15 @@
         "rotation": "fromStart"
       },
       {
+        "name": "Special",
+        "enabled": true,
+        "calendar": "hebrew",
+        "when": "כ Tevet 5787",
+        "dir": "backgrounds/special",
+        "includeSubfolders": false,
+        "rotation": "fromStart"
+      },
+      {
         "name": "Tu BiShvat",
         "enabled": true,
         "calendar": "hebrew",
