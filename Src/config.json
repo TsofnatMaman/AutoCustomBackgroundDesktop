@@ -119,6 +119,15 @@
         "rotation": "fromStart"
       },
       {
+        "name": "Winter",
+        "enabled": true,
+        "calendar": "hebrew",
+        "when": "20-23 Tevet 5787",
+        "dir": "backgrounds/winter",
+        "includeSubfolders": false,
+        "rotation": "fromStart"
+      },
+      {
         "name": "Tu BiShvat",
         "enabled": true,
         "calendar": "hebrew",
