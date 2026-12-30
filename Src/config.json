@@ -120,7 +120,7 @@
       },
       {
         "name": "Winter",
-        "enabled": true,
+        "enabled": false,
         "calendar": "hebrew",
         "when": "20-23 Tevet 5787",
         "dir": "backgrounds/winter",
