@@ -155,6 +155,7 @@ function Initialize-Installation {
         Time       = $Config.wallpaper.time
         Desktop    = $Config.wallpaper.targets.desktop -ne $false
         LockScreen = $Config.wallpaper.targets.lockScreen -eq $true
+        HebrewDate = $Config.wallpaper.hebrewDate -eq $true
         Email      = $null
         Key        = $null
     }
@@ -213,10 +214,10 @@ function Uninstall-Versions {
     if ($left) { throw "The installed version could not be removed ($($left -join ', ')). Uninstall it and try again." }
 }
 
-function Save-Settings([string]$AppDir, [bool]$Desktop, [bool]$LockScreen) {
-    # The places the user chose. daily_run.ps1 prefers them to config.json, which the
-    # repository may change.
-    @{ targets = @{ desktop = $Desktop; lockScreen = $LockScreen } } | ConvertTo-Json |
+function Save-Settings([string]$AppDir, [bool]$Desktop, [bool]$LockScreen, [bool]$HebrewDate) {
+    # The places the user chose, and whether to draw the Hebrew date on the wallpaper.
+    # daily_run.ps1 prefers them to config.json, which the repository may change.
+    @{ targets = @{ desktop = $Desktop; lockScreen = $LockScreen }; hebrewDate = $HebrewDate } | ConvertTo-Json |
         Set-Content -LiteralPath (Join-Path $AppDir 'settings.json') -Encoding UTF8
     # The address waits here for daily_run.ps1, which sends it and deletes the file.
     if ($Choices.Email) { Set-Content -LiteralPath (Join-Path $AppDir 'email.txt') -Value $Choices.Email -Encoding UTF8 }
@@ -286,7 +287,7 @@ function Get-InstallSteps {
             Name   = 'העתקת הקבצים וההגדרות'
             Action = {
                 Move-Item -LiteralPath $StagingDir -Destination $AppDir
-                Save-Settings $AppDir $Choices.Desktop $Choices.LockScreen
+                Save-Settings $AppDir $Choices.Desktop $Choices.LockScreen $Choices.HebrewDate
             }
         }
         @{ Name = 'הוספה לרשימת האפליקציות'; Action = { Register-App $AppDir } }
@@ -303,7 +304,7 @@ function Get-InstallSteps {
 
 function Install-App {
     # Returns whether the installation succeeded.
-    Write-Log "Time $($Choices.Time), desktop $($Choices.Desktop), lock screen $($Choices.LockScreen)."
+    Write-Log "Time $($Choices.Time), desktop $($Choices.Desktop), lock screen $($Choices.LockScreen), hebrew date $($Choices.HebrewDate)."
     try { $installed = Invoke-Steps (Get-InstallSteps) 'מתקין...' }
     finally { Remove-Item -LiteralPath $StagingDir -Recurse -Force -ErrorAction SilentlyContinue }
     if ($installed) {
@@ -417,6 +418,7 @@ function Show-Settings {
     $script:TimeBox = New-TimeField ([datetime]$Choices.Time).ToString('HH:mm')
     $script:DesktopBox = New-Option 'רקע שולחן העבודה' $Choices.Desktop
     $script:LockBox = New-Option 'מסך הנעילה' $Choices.LockScreen
+    $script:HebrewDateBox = New-Option 'הצגת תאריך עברי' $Choices.HebrewDate
     # A valid time and at least one place.
     $requireOne = { $Window.Primary.Enabled = (Get-TimeField $TimeBox) -and ($DesktopBox.Checked -or $LockBox.Checked) }
     foreach ($box in $DesktopBox, $LockBox) { $box.add_CheckedChanged($requireOne) }
@@ -433,6 +435,11 @@ function Show-Settings {
             $DesktopBox
             $LockBox
         ))
+        (New-Card @(
+            (New-Label 'להציג תאריך עברי?' 11 -Bold)
+            (New-Label 'התאריך העברי של היום יצויר בתחתית התמונה, בכל יום מחדש.' 9.5 Gray)
+            $HebrewDateBox
+        ))
     )
     Set-Buttons (Get-NextText) { Save-Choices; Move-Page 1 } 'הקודם' { Move-Page -1 }
     & $requireOne
@@ -442,6 +449,7 @@ function Save-Choices {
     $Choices.Time = Get-TimeField $TimeBox
     $Choices.Desktop = $DesktopBox.Checked
     $Choices.LockScreen = $LockBox.Checked
+    $Choices.HebrewDate = $HebrewDateBox.Checked
 }
 
 function Test-Email([string]$Text) {
@@ -515,6 +523,7 @@ function Show-Done {
     Show-Page 'ההתקנה הסתיימה' 'הכול מוכן' @(
         (New-Label "הרקע מוחלף על $places בכל יום בשעה $($Choices.Time). כך הוא נראה עכשיו:" 11)
         $picture
+        if ($Choices.HebrewDate) { (New-Label 'בתחתית התמונה מוצג גם התאריך העברי של היום.' 9.5 Gray) }
     )
     Set-Buttons 'סיום' { $Window.Form.Close() }
 }

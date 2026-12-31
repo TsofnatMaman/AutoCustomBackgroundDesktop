@@ -16,7 +16,7 @@ BeforeAll {
         [regex]::Match($code, "(?m)^\`$$name = '(.*)'").Groups[1].Value
     }
 
-    function New-Files([string]$Time = '04:15', [bool]$Subfolders = $false, [string]$FormOwner) {
+    function New-Files([string]$Time = '04:15', [bool]$Subfolders = $false, [string]$FormOwner, [bool]$HebrewDate = $false) {
         # The files of a small repository, by path.
         $config = @{
             system    = @{ taskName = 'Test' }
@@ -24,7 +24,7 @@ BeforeAll {
                     @{ enabled = $false; dir = 'backgrounds/off'; includeSubfolders = $false }
                     @{ enabled = $true; dir = 'backgrounds/event'; includeSubfolders = $false }
                     @{ enabled = $true; dir = 'backgrounds'; includeSubfolders = $Subfolders }) }
-            wallpaper = @{ time = $Time; targets = @{ desktop = $true; lockScreen = $false } }
+            wallpaper = @{ time = $Time; targets = @{ desktop = $true; lockScreen = $false }; hebrewDate = $HebrewDate }
         }
         if ($FormOwner) {
             $config.github = @{ username = $user }
@@ -118,9 +118,10 @@ Describe 'install.ps1' {
             Get-ChildItem $app -Recurse -File | ForEach-Object { $_.FullName.Substring($app.Length + 1) } | Sort-Object |
                 Should -Be 'settings.json', 'Src\config.json', 'Src\daily_run.ps1', 'Src\Modules\Crypto.psm1', 'Src\run_hidden.vbs', 'Src\uninstall.ps1'
             Get-FileHash "$app\Src\daily_run.ps1" | ForEach-Object Hash | Should -Be (Get-FileHash "$src\daily_run.ps1").Hash
-            $targets = (Get-Content "$app\settings.json" -Raw | ConvertFrom-Json).targets
-            $targets.desktop | Should -BeTrue
-            $targets.lockScreen | Should -BeFalse
+            $settingsJson = Get-Content "$app\settings.json" -Raw | ConvertFrom-Json
+            $settingsJson.targets.desktop | Should -BeTrue
+            $settingsJson.targets.lockScreen | Should -BeFalse
+            $settingsJson.hebrewDate | Should -BeFalse
             Should -Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter { "$TaskName" -eq "Test-$desktopSid" -and @($Trigger).Count -eq 2 }
             $settings = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\.wallpaper_rotation'
             $entry["$settings|DisplayName"] | Should -Be 'זרקור של השראה'
@@ -129,6 +130,14 @@ Describe 'install.ps1' {
             Get-InstallLog | Should -Match 'Installed\.'
             Get-InstallLog | Should -Not -Match 'הסרת ההתקנה הקודמת' -Because 'nothing was installed'
             Get-ChildItem $env:TEMP -Filter '*.zip' | Should -BeNullOrEmpty
+        }
+
+        It 'follows the repository''s hebrewDate default' {
+            Set-Repository (New-Files -HebrewDate $true)
+
+            Invoke-Install -Silent | Should -Be 0
+            (Get-Content "$app\settings.json" -Raw | ConvertFrom-Json).hebrewDate | Should -BeTrue
+            Get-InstallLog | Should -Match 'hebrew date True'
         }
 
         It 'uninstalls what is installed, of either version, once the new files are here' {
@@ -233,17 +242,19 @@ Describe 'install.ps1' {
                 param($form)
                 Find-Control $form 'התקנה' | Should -BeNullOrEmpty -Because 'no place is chosen'
                 $true
-            }, 'מסך הנעילה', 'רקע שולחן העבודה', 'התקנה', {
+            }, 'מסך הנעילה', 'רקע שולחן העבודה', 'הצגת תאריך עברי', 'התקנה', {
                 param($form)
                 $form.Close()   # refused while it installs
                 $form.Visible
             }, 'סיום'
             Invoke-WithWindow { Invoke-Install } $steps | Should -Be 0
 
-            $targets = (Get-Content "$app\settings.json" -Raw | ConvertFrom-Json).targets
-            $targets.desktop | Should -BeTrue
-            $targets.lockScreen | Should -BeTrue
+            $settingsJson = Get-Content "$app\settings.json" -Raw | ConvertFrom-Json
+            $settingsJson.targets.desktop | Should -BeTrue
+            $settingsJson.targets.lockScreen | Should -BeTrue
+            $settingsJson.hebrewDate | Should -BeTrue
             Get-InstallLog | Should -Match 'Time 06:45'
+            Get-InstallLog | Should -Match 'hebrew date True'
         }
 
         It 'installs nothing when it is cancelled' {

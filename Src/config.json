@@ -206,6 +206,7 @@
     "targets": {
       "desktop": true,
       "lockScreen": false
-    }
+    },
+    "hebrewDate": false
   }
 }

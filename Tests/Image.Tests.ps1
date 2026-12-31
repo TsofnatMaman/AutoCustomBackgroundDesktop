@@ -41,4 +41,28 @@ Describe 'Export-WallpaperImage' {
         { Export-WallpaperImage ([Text.Encoding]::UTF8.GetBytes('not an image')) $output } | Should -Throw
         Get-Content $output | Should -Be 'old'
     }
+
+    It 'draws a dark bar along the bottom with a DateLabel, and none without one' {
+        $base = Join-Path $TestDrive 'plain.png'
+        $withLabel = Join-Path $TestDrive 'with-label.png'
+        $withoutLabel = Join-Path $TestDrive 'without-label.png'
+        $bitmap = [Drawing.Bitmap]::new(300, 200)
+        $graphics = [Drawing.Graphics]::FromImage($bitmap)
+        $graphics.Clear([Drawing.Color]::White)
+        $graphics.Dispose()
+        $bitmap.Save($base, [Drawing.Imaging.ImageFormat]::Png)
+        $bitmap.Dispose()
+        $bytes = [IO.File]::ReadAllBytes($base)
+
+        Export-WallpaperImage $bytes $withLabel 'כ״ב בכסלו תשפ״ז'
+        Export-WallpaperImage $bytes $withoutLabel
+
+        $labelled = [Drawing.Bitmap]::new($withLabel)
+        $plain = [Drawing.Bitmap]::new($withoutLabel)
+        try {
+            $labelled.GetPixel(150, 190) | Should -Not -Be ([Drawing.Color]::FromArgb(255, 255, 255, 255))
+            $plain.GetPixel(150, 190) | Should -Be ([Drawing.Color]::FromArgb(255, 255, 255, 255))
+        }
+        finally { $labelled.Dispose(); $plain.Dispose() }
+    }
 }
