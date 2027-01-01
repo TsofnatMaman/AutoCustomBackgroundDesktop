@@ -63,9 +63,9 @@ BeforeAll {
     }
 
     function Get-BottomColor {
-        # Near the bottom of the wallpaper, where the Hebrew date is drawn when chosen.
+        # Near the bottom-left corner of the wallpaper, where the Hebrew date is drawn when chosen.
         $bitmap = [Drawing.Bitmap]::new("$env:TEMP\wallpaper_rotation_images\wallpaper.png")
-        try { $pixel = $bitmap.GetPixel([int]($bitmap.Width / 2), $bitmap.Height - 5); "$($pixel.R),$($pixel.G),$($pixel.B)" } finally { $bitmap.Dispose() }
+        try { $pixel = $bitmap.GetPixel(25, $bitmap.Height - 50); "$($pixel.R),$($pixel.G),$($pixel.B)" } finally { $bitmap.Dispose() }
     }
 
     function Get-ColorOf([string]$Name) {
@@ -373,7 +373,7 @@ Describe 'daily_run.ps1' {
             Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
         }
 
-        It 'draws it along the bottom when chosen' {
+        It 'draws it in the bottom-left corner when chosen' {
             Set-File "$appDir\settings.json" '{ "targets": { "desktop": true, "lockScreen": false }, "hebrewDate": true }'
 
             Invoke-DailyRun | Should -Be 0
@@ -384,6 +384,16 @@ Describe 'daily_run.ps1' {
         It 'leaves the wallpaper as downloaded when not chosen' {
             Invoke-DailyRun | Should -Be 0
             Get-BottomColor | Should -Be $red
+        }
+
+        It 'redraws onto the clean base when nothing new could be downloaded' {
+            Set-File "$appDir\settings.json" '{ "targets": { "desktop": true, "lockScreen": false }, "hebrewDate": true }'
+            Invoke-DailyRun | Should -Be 0
+            Remove-Item "$env:TEST_REMOTE\backgrounds" -Recurse
+
+            Invoke-DailyRun | Should -Be 0
+            Get-WallpaperColor | Should -Be $red
+            Get-BottomColor | Should -Not -Be $red
         }
     }
 

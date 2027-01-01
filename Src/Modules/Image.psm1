@@ -14,27 +14,32 @@ function Test-ImageBytes([byte[]]$Bytes) {
 }
 
 function Add-DateLabel($Image, [string]$Text) {
-    # Burns a line of right-to-left text (the Hebrew date) along the bottom of the image, on
-    # a dark bar so it reads over any background.
+    # Burns the Hebrew date into a small label in the bottom-left corner -- sized to the
+    # text, not a bar across the image -- and raised clear of the bottom edge so a taskbar
+    # there does not cover it.
     $graphics = [Drawing.Graphics]::FromImage($Image)
     try {
         $graphics.SmoothingMode = 'AntiAlias'
         $graphics.TextRenderingHint = [Drawing.Text.TextRenderingHint]::AntiAliasGridFit
-        $fontSize = [Math]::Max(14, [single]$Image.Height * 0.022)
+        $fontSize = [Math]::Max(12, [single]$Image.Height * 0.016)
         $font = [Drawing.Font]::new('Segoe UI', $fontSize, [Drawing.FontStyle]::Bold)
         $format = [Drawing.StringFormat]::new([Drawing.StringFormatFlags]::DirectionRightToLeft)
-        $format.Alignment = [Drawing.StringAlignment]::Far
-        $format.LineAlignment = [Drawing.StringAlignment]::Far
+        $format.Alignment = [Drawing.StringAlignment]::Center
+        $format.LineAlignment = [Drawing.StringAlignment]::Center
         try {
-            $margin = $Image.Width * 0.03
-            $barHeight = $graphics.MeasureString($Text, $font).Height + $fontSize
-            $bar = [Drawing.RectangleF]::new(0, $Image.Height - $barHeight, $Image.Width, $barHeight)
-            $fill = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(130, 0, 0, 0))
-            try { $graphics.FillRectangle($fill, $bar) } finally { $fill.Dispose() }
+            $padding = $fontSize * 0.7
+            $textSize = $graphics.MeasureString($Text, $font)
+            $boxWidth = $textSize.Width + 2 * $padding
+            $boxHeight = $textSize.Height + 2 * $padding
+            $left = [single]$Image.Width * 0.015
+            $bottomClearance = [single]$Image.Height * 0.055   # clear of a typical taskbar
+            $box = [Drawing.RectangleF]::new($left, $Image.Height - $bottomClearance - $boxHeight, $boxWidth, $boxHeight)
 
-            $area = [Drawing.RectangleF]::new($margin, $bar.Y, $Image.Width - 2 * $margin, $bar.Height)
+            $fill = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(150, 0, 0, 0))
+            try { $graphics.FillRectangle($fill, $box) } finally { $fill.Dispose() }
+
             $brush = [Drawing.SolidBrush]::new([Drawing.Color]::White)
-            try { $graphics.DrawString($Text, $font, $brush, $area, $format) } finally { $brush.Dispose() }
+            try { $graphics.DrawString($Text, $font, $brush, $box, $format) } finally { $brush.Dispose() }
         }
         finally { $font.Dispose(); $format.Dispose() }
     }
