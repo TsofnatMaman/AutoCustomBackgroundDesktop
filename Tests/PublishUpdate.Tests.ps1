@@ -46,6 +46,12 @@ Describe 'signing updates' {
         [IO.File]::WriteAllText("$root/Src/Modules/A.psm1", "one`ntwo`n")
     }
 
+    It 'works on this repository by default, and changes nothing in it without the answers' {
+        Set-Answers 'short', 'short', 'no'
+        { & "$scripts/new_signing_key.ps1" 6>$null } | Should -Throw
+        { & "$scripts/publish_update.ps1" -Notes 'x' 6>$null | Out-Null } | Should -Throw
+    }
+
     Context 'new_signing_key.ps1' {
         It 'keeps the private key encrypted outside the repository, and only the public one in it' {
             Set-Answers $passphrase, $passphrase

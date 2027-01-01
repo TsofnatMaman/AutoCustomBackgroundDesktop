@@ -529,10 +529,10 @@ try {
     Set-Content "$next\Src\version.txt" $nextVersion
     Set-Content "$next\Src\new.txt" ''
     $settings = Get-Content "$AppDir\settings.json" -Raw
-    $repository = (Get-Content "$AppDir\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json).github
+    $github = (Get-Content "$AppDir\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json).github
     $remote = "$AppDir\Src\e2e_remote"
     New-Item -ItemType Directory -Path "$remote\release" | Out-Null
-    [IO.File]::WriteAllBytes("$remote\release\update.json", (New-SignedRelease $next $nextVersion $key.Private "$($repository.username)/$($repository.repository)" $repository.branch))
+    [IO.File]::WriteAllBytes("$remote\release\update.json", (New-SignedRelease $next $nextVersion $key.Private "$($github.username)/$($github.repository)" $github.branch))
     Move-Item "$next\Src" -Destination "$remote\Src"
 
     Start-ScheduledTask -TaskName $TaskName
