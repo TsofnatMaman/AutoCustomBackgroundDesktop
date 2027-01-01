@@ -34,7 +34,7 @@ BeforeAll {
             'Src/config.json' = [Text.Encoding]::UTF8.GetBytes([char]0xFEFF + ($config | ConvertTo-Json -Depth 4))
             'README.md'       = [byte[]](1, 2, 3)
         }
-        foreach ($name in 'daily_run.ps1', 'run_hidden.vbs', 'uninstall.ps1', 'Modules/Crypto.psm1') { $files["Src/$name"] = [IO.File]::ReadAllBytes("$src\$name") }
+        foreach ($name in 'daily_run.ps1', 'run_hidden.vbs', 'uninstall.ps1', 'version.txt', 'Modules/Crypto.psm1') { $files["Src/$name"] = [IO.File]::ReadAllBytes("$src\$name") }
         $files
     }
 
@@ -116,7 +116,7 @@ Describe 'install.ps1' {
 
             Invoke-Install -Silent -Source $source | Should -Be 0
             Get-ChildItem $app -Recurse -File | ForEach-Object { $_.FullName.Substring($app.Length + 1) } | Sort-Object |
-                Should -Be 'settings.json', 'Src\config.json', 'Src\daily_run.ps1', 'Src\Modules\Crypto.psm1', 'Src\run_hidden.vbs', 'Src\uninstall.ps1'
+                Should -Be 'settings.json', 'Src\config.json', 'Src\daily_run.ps1', 'Src\Modules\Crypto.psm1', 'Src\run_hidden.vbs', 'Src\uninstall.ps1', 'Src\version.txt'
             Get-FileHash "$app\Src\daily_run.ps1" | ForEach-Object Hash | Should -Be (Get-FileHash "$src\daily_run.ps1").Hash
             $targets = (Get-Content "$app\settings.json" -Raw | ConvertFrom-Json).targets
             $targets.desktop | Should -BeTrue
@@ -124,6 +124,7 @@ Describe 'install.ps1' {
             Should -Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter { "$TaskName" -eq "Test-$desktopSid" -and @($Trigger).Count -eq 2 }
             $settings = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\.wallpaper_rotation'
             $entry["$settings|DisplayName"] | Should -Be 'זרקור של השראה'
+            $entry["$settings|DisplayVersion"] | Should -Be (Get-Content "$src\version.txt")
             $entry["$settings|EstimatedSize"] | Should -BeGreaterThan 0
             $entry["$settings|UninstallString"] | Should -Be "wscript.exe `"$app\Src\run_hidden.vbs`" uninstall.ps1"
             Get-InstallLog | Should -Match 'Installed\.'

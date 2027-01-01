@@ -28,6 +28,7 @@ public static class E2EMouse {
 
 $RepoRoot = Split-Path $PSScriptRoot
 Import-Module "$RepoRoot\Src\Modules\Crypto.psm1"
+Import-Module "$PSScriptRoot\SignedRelease.psm1"
 $AccessKey = 'e2e-access-key-2468'
 $AppDir = Join-Path $env:APPDATA '.wallpaper_rotation'
 $Sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
@@ -507,6 +508,49 @@ Test-That 'nothing of the earlier installation is left' { -not (Test-Path "$AppD
 Test-That 'the task runs the new installation' { (Get-ScheduledTask -TaskName $TaskName).Actions.Arguments -eq "`"$AppDir\Src\run_hidden.vbs`"" }
 Test-Installed $false
 Test-That 'uninstall.exe -Silent exited with 0' { (Wait-Exit (Start-Exe uninstall '-Silent')) -eq 0 }
+Test-NothingLeft
+
+# ---------------------------------------------------------------------------------------
+Write-Host "`n== 9. The daily run offers a signed new version, and installs it"
+Reset-Machine
+$exitCode = Wait-Exit (Start-Exe install "-Silent -Source $package")
+Test-That 'install.exe -Silent exited with 0' { $exitCode -eq 0 }
+$window = $null
+try {
+    # The next version is what is installed, with a file more, signed with a key of this test.
+    $key = New-SigningKey
+    [IO.File]::WriteAllText("$AppDir\Src\update-key.xml", $key.Public)
+    $nextVersion = [int](Get-Content "$AppDir\Src\version.txt") + 1
+    $next = Join-Path $env:TEMP "e2e_next_$([guid]::NewGuid())"
+    New-Item -ItemType Directory -Path $next | Out-Null
+    Copy-Item "$AppDir\Src" -Destination $next -Recurse
+    Remove-Item "$next\Src\e2e_remote" -Recurse -Force
+    Remove-Item "$next\Src\config.json"
+    Set-Content "$next\Src\version.txt" $nextVersion
+    Set-Content "$next\Src\new.txt" ''
+    $settings = Get-Content "$AppDir\settings.json" -Raw
+    $repository = (Get-Content "$AppDir\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json).github
+    $remote = "$AppDir\Src\e2e_remote"
+    New-Item -ItemType Directory -Path "$remote\release" | Out-Null
+    [IO.File]::WriteAllBytes("$remote\release\update.json", (New-SignedRelease $next $nextVersion $key.Private "$($repository.username)/$($repository.repository)" $repository.branch))
+    Move-Item "$next\Src" -Destination "$remote\Src"
+
+    Start-ScheduledTask -TaskName $TaskName
+    $window = Find-Window 'עדכון תוכנה - זרקור של השראה'
+    Wait-Control $window 'עדכון' | Out-Null
+    Save-Screenshot $window '17-update'
+    Invoke-Control $window 'עדכון'
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-ScheduledTask -TaskName $TaskName).State -eq 'Running' -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+}
+catch { Write-Host "  $_" }
+Get-ChildItem "$AppDir\logs" -Filter *.log | Sort-Object Name | Select-Object -Last 1 | ForEach-Object { Show-Log $_.FullName }
+Test-That 'the run that updated the program succeeded' { (Get-ScheduledTaskInfo -TaskName $TaskName).LastTaskResult -eq 0 }
+Test-That 'the new version is installed' { (Test-Path "$AppDir\Src\new.txt") -and [int](Get-Content "$AppDir\Src\version.txt") -eq $nextVersion }
+Test-That 'Settings shows the new version' { (Get-ItemProperty $AppEntry).DisplayVersion -eq "$nextVersion" }
+Test-That 'config.json and the choices are kept' { (Test-Path "$AppDir\Src\config.json") -and (Get-Content "$AppDir\settings.json" -Raw) -eq $settings }
+Test-That 'no other copy of the program is left' { -not (Test-Path "$AppDir\Src.new") -and -not (Test-Path "$AppDir\Src.old") }
+Test-That 'the updated app can be uninstalled' { (Wait-Exit (Start-Exe uninstall '-Silent')) -eq 0 }
 Test-NothingLeft
 
 Write-Host ''

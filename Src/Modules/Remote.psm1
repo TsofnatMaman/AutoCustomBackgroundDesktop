@@ -5,9 +5,10 @@ function Get-EscapedPath([string]$Path) {
     return ($Path -split '/' | ForEach-Object { [uri]::EscapeDataString($_) }) -join '/'
 }
 
-function Get-RawUrl($Config, [string]$File) {
+function Get-RawUrl($Config, [string]$File, [string]$Revision = $Config.github.branch) {
+    # A file as it is now in the branch, or in the commit given as the revision.
     $github = $Config.github
-    return "https://raw.githubusercontent.com/$($github.username)/$($github.repository)/$($github.branch)/$(Get-EscapedPath $File)"
+    return "https://raw.githubusercontent.com/$($github.username)/$($github.repository)/$Revision/$(Get-EscapedPath $File)"
 }
 
 function Get-ListingUrl($Config, [string]$Folder) {

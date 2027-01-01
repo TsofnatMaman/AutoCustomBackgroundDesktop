@@ -3,15 +3,8 @@
 
 function Read-KeyFromUser([switch]$WrongKey) {
     # Asks for the key that decrypts the images. Returns $null when the user skips.
-    $script:Window = New-SetupWindow 'קוד גישה - זרקור של השראה' "$PSScriptRoot\..\icons\install.ico"
+    $script:Window = New-PromptWindow 'קוד גישה - זרקור של השראה' 410
     $form = $Window.Form
-    $form.ClientSize = [System.Drawing.Size]::new(640, 410)
-    $form.StartPosition = 'Manual'
-    $form.TopMost = $true
-    # On the main screen, where the installer's window is.
-    $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-    $form.Location = [System.Drawing.Point]::new($screen.X + [int](($screen.Width - $form.Width) / 2), $screen.Y + [int](($screen.Height - $form.Height) / 2))
-
     Show-KeyPage
     if ($WrongKey) { Show-KeyError }
     $script:KeyResult = $null

@@ -497,6 +497,19 @@ function New-SetupWindow([string]$Title, [string]$IconFile) {
     return $setup
 }
 
+function New-PromptWindow([string]$Title, [int]$Height) {
+    # A window with which the daily run asks the user something: above the other windows, on
+    # the main screen, where the installer's window is.
+    $setup = New-SetupWindow $Title "$PSScriptRoot\icons\install.ico"
+    $form = $setup.Form
+    $form.ClientSize = [Drawing.Size]::new(640, $Height)
+    $form.StartPosition = 'Manual'
+    $form.TopMost = $true
+    $screen = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $form.Location = [Drawing.Point]::new($screen.X + [int](($screen.Width - $form.Width) / 2), $screen.Y + [int](($screen.Height - $form.Height) / 2))
+    return $setup
+}
+
 function Set-Header([string]$Title, [string]$Step) {
     $Window.Title.Text = $Title
     $Window.Step.Text = $Step

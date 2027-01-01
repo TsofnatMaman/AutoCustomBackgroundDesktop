@@ -180,6 +180,31 @@ Only the pictures are encrypted: `config.json` and file names stay public, and p
 
 If `Src/config.json` has `registration`, the installer requires an e-mail address and sends it to a Google form, with the branch name and the Windows user name. Uninstalling sends the branch and the user name again, without the address. Deleting `registration` removes the field.
 
+## Updating the program
+
+The pictures and `config.json` are refreshed on every run. The program itself, the rest of `Src`, changes on an installed computer only when you publish a **signed version** and the user agrees to install it: the daily run shows a window with what is new, and **Later** puts it off for 3 days. The choices, the access key and `config.json` are kept.
+
+Once, on your own computer:
+
+1. Run `.\scripts\new_signing_key.ps1` and choose a passphrase. The private key is kept encrypted in `.wallpaper_signing` in your user folder. Keep a copy of that file and of the passphrase in another safe place, and never commit or send them.
+2. Commit and push `Src/update-key.xml`, the public key. What is installed **from then on** accepts your updates; earlier installations have to be installed again once.
+
+For each version, on the branch that the app is installed from, after pulling it and testing it:
+
+```powershell
+.\scripts\publish_update.ps1 -Notes 'What is new, as the users will read it'
+```
+
+It shows what changed since the last signed version and asks you to approve it, raises `Src/version.txt`, signs the files and makes two commits. The version is published when you push them, as they are: a squash or a rebase would drop the commit that the signature names. Changes to `Src` that you did not sign do not reach installed computers.
+
+What the signature protects, and what it does not:
+
+- Who gets into the GitHub account or the repository, but has no private key, cannot make installed computers run code. An update is refused if its signature is wrong, a file differs from the signed one, it was signed for another repository or branch, or it is not newer than the installed version.
+- It does not cover the pictures and `config.json`, which are not code, or `install.exe` and a new installation, which trust the repository as it is at that moment.
+- If the private key is lost, no more updates can be signed, and the app has to be installed again with a new key. If it leaks, delete it, make a new one and install again.
+
+A fork makes its own key in the same way, and each branch publishes its own versions.
+
 ## Uninstalling
 
 Open Windows **Settings > Apps > Installed apps**, find **זרקור של השראה** and click **Uninstall**, as for any other app, or run `release/uninstall.exe` as the same Windows user. After one confirmation it shows its steps as it clears the desktop wallpaper if it is the app's picture, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_rotation` and the entry in Settings. If the task cannot be removed, the folder and the entry are kept so that you can run it again. `uninstall.exe -Silent` does the same without a window.
@@ -190,7 +215,7 @@ Open Windows **Settings > Apps > Installed apps**, find **זרקור של השר
 |---|---|
 | `Src/install.ps1` | Built into `install.exe`. Downloads only the files it needs (its `Src` folder, not the pictures) and keeps them in `%APPDATA%\.wallpaper_rotation`, lists the app in Settings, registers the scheduled task and runs it once. |
 | `Src/run_hidden.vbs` | Runs `daily_run.ps1` for the scheduled task, and `uninstall.ps1` for Settings, without a console window. |
-| `Src/daily_run.ps1` | The daily update: refresh `config.json`, pick the day's picture, download it and set the wallpaper. |
+| `Src/daily_run.ps1` | The daily update: refresh `config.json`, pick the day's picture, download it and set the wallpaper, and offer a new version of the program. |
 | `Src/uninstall.ps1` | Removes the app. Built into `uninstall.exe`, and also installed, for Settings. |
 | `Src/SetupWindow.ps1` | The window of the installer and the uninstaller, the step runner they share and the page that asks for the key. |
 | `Src/Modules/Config.psm1` | Validates downloaded config files and chooses the day's picture. |
@@ -200,6 +225,9 @@ Open Windows **Settings > Apps > Installed apps**, find **זרקור של השר
 | `Src/Modules/Remote.psm1` | Downloads files and lists the picture folder from the repository, and submits the registration form. |
 | `Src/Modules/Crypto.psm1` | Decrypts `.enc` pictures and stores the key. |
 | `Src/Modules/KeyPrompt.psm1` | The window that asks for the key. |
+| `Src/Modules/Update.psm1` | Checks a signed version of the program, downloads and installs it. |
+| `Src/Modules/UpdatePrompt.psm1` | The window that offers a new version. |
+| `Src/update-key.xml`, `Src/version.txt` | The public key that updates are checked with (once you make one), and the version of the program. |
 | `Src/Modules/Image.psm1` | Checks a picture and saves it as PNG. |
 | `Src/Modules/Wallpaper.psm1` | Sets the desktop wallpaper and the lock screen. |
 

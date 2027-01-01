@@ -8,6 +8,11 @@ Describe 'Get-RawUrl' {
         Get-RawUrl $config 'Src/config.json' | Should -Be 'https://raw.githubusercontent.com/user/repo/feat/x/Src/config.json'
     }
 
+    It 'points at a commit when one is given' {
+        $config = '{ "github": { "username": "user", "repository": "repo", "branch": "main" } }' | ConvertFrom-Json
+        Get-RawUrl $config 'Src/daily_run.ps1' 'abc123' | Should -Be 'https://raw.githubusercontent.com/user/repo/abc123/Src/daily_run.ps1'
+    }
+
     It 'escapes the parts of the path' {
         $config = '{ "github": { "username": "user", "repository": "repo", "branch": "main" } }' | ConvertFrom-Json
         Get-RawUrl $config 'backgrounds/a b.jpg' | Should -Be 'https://raw.githubusercontent.com/user/repo/main/backgrounds/a%20b.jpg'

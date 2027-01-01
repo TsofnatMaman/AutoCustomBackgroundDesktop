@@ -3,7 +3,8 @@
 # test folders. Tests/EndToEnd.ps1 runs it the way the scheduled task does.
 
 BeforeAll {
-    foreach ($module in 'Crypto', 'Config', 'Remote', 'KeyPrompt', 'Wallpaper') { Import-Module "$PSScriptRoot/../Src/Modules/$module.psm1" -Force }
+    foreach ($module in 'Crypto', 'Config', 'Remote', 'KeyPrompt', 'Wallpaper', 'Update', 'UpdatePrompt') { Import-Module "$PSScriptRoot/../Src/Modules/$module.psm1" -Force }
+    Import-Module "$PSScriptRoot/SignedRelease.psm1" -Force
     Add-Type -AssemblyName System.Drawing
 
     $red = '255,0,0'
@@ -90,7 +91,7 @@ Describe 'daily_run.ps1' {
 
         # GitHub, with the files of $env:TEST_REMOTE.
         Mock Invoke-WebRequest -ModuleName Remote {
-            $path = [uri]::UnescapeDataString(([uri]"$Uri").AbsolutePath) -replace '^/user/repo/main/|^/repos/user/repo/contents/'
+            $path = [uri]::UnescapeDataString(([uri]"$Uri").AbsolutePath) -replace '^/user/repo/(?:main|a{40})/|^/repos/user/repo/contents/'
             $item = Get-Item -LiteralPath (Join-Path $env:TEST_REMOTE $path) -ErrorAction SilentlyContinue
             if (-not $item) { throw "404: $path" }
             $bytes = if ($item.PSIsContainer) {
@@ -183,6 +184,83 @@ Describe 'daily_run.ps1' {
             Get-WallpaperColor | Should -Be $red
             Get-Content "$appDir\email.txt" | Should -Be 'dana@example.com'
             Test-Path "$appDir\cache\registered.flag" | Should -BeFalse
+        }
+    }
+
+    Context 'a new version of the program' {
+        BeforeAll { $signingKey = New-SigningKey }
+
+        BeforeEach {
+            Set-File "$env:TEST_REMOTE\backgrounds\1.png" (New-ImageBytes $red)
+            foreach ($name in 'daily_run.ps1', 'run_hidden.vbs', 'uninstall.ps1') {
+                Set-File "$appDir\Src\$name" 'old'
+                Set-File "$env:TEST_REMOTE\Src\$name" 'new'
+            }
+            Set-File "$appDir\Src\version.txt" '1'
+            Set-File "$env:TEST_REMOTE\Src\version.txt" '2'
+            foreach ($src in "$appDir\Src", "$env:TEST_REMOTE\Src") { Set-File "$src\update-key.xml" $signingKey.Public }
+            Set-File "$env:TEST_REMOTE\release\update.json" (New-SignedRelease $env:TEST_REMOTE 2 $signingKey.Private)
+            $answer = @{ Value = 'Update' }
+            Mock Read-UpdateAnswer { $answer.Value }
+            Mock Set-ItemProperty { } -ModuleName Update
+            function Get-DailyLog { (Get-ChildItem "$appDir\logs" | Get-Content -Raw -Encoding UTF8) -join "`n" }
+        }
+
+        It 'is installed when the user agrees, and the day goes on as usual' {
+            Invoke-DailyRun | Should -Be 0
+            Should -Invoke Read-UpdateAnswer -Times 1 -Exactly -ParameterFilter { $Version -eq 2 -and $Notes -eq 'תיקונים' }
+            Get-Content "$appDir\Src\daily_run.ps1" | Should -Be 'new'
+            Get-Content "$appDir\Src\version.txt" | Should -Be '2'
+            Get-Content "$appDir\settings.json" | Should -Match 'targets'
+            Test-Path "$appDir\Src\config.json" | Should -BeTrue
+            Get-WallpaperColor | Should -Be $red
+            Get-DailyLog | Should -Match 'Updated to version 2'
+
+            Invoke-DailyRun | Should -Be 0
+            Should -Invoke Read-UpdateAnswer -Times 1 -Exactly -Because 'it is installed'
+        }
+
+        It 'is offered also when the wallpaper cannot be changed' {
+            Remove-Item "$env:TEST_REMOTE\backgrounds\1.png"
+            Invoke-DailyRun | Should -Be 1
+            Get-Content "$appDir\Src\version.txt" | Should -Be '2'
+        }
+
+        It 'is offered again 3 days after the user put it off' {
+            $answer.Value = 'Later'
+            Invoke-DailyRun | Should -Be 0
+            Invoke-DailyRun | Should -Be 0
+            Should -Invoke Read-UpdateAnswer -Times 1 -Exactly
+            Get-Content "$appDir\Src\daily_run.ps1" | Should -Be 'old'
+            Test-Path "$appDir\Src.new" | Should -BeFalse
+
+            (Get-Item "$appDir\cache\update-postponed.txt").LastWriteTime = (Get-Date).AddDays(-4)
+            Invoke-DailyRun | Should -Be 0
+            Should -Invoke Read-UpdateAnswer -Times 2 -Exactly
+        }
+
+        It 'is offered again in the next run when nobody answered' {
+            $answer.Value = 'None'
+            Invoke-DailyRun | Should -Be 0
+            Invoke-DailyRun | Should -Be 0
+            Should -Invoke Read-UpdateAnswer -Times 2 -Exactly
+            Get-Content "$appDir\Src\daily_run.ps1" | Should -Be 'old'
+        }
+
+        It 'is not offered when <Case>' -TestCases @(
+            @{ Case = 'none was published'; Log = 'Not downloaded: .*update\.json'; Prepare = { Remove-Item "$env:TEST_REMOTE\release\update.json" } }
+            @{ Case = 'another key signed it'; Log = 'not signed with the key'; Prepare = { Set-File "$env:TEST_REMOTE\release\update.json" (New-SignedRelease $env:TEST_REMOTE 2 (New-SigningKey).Private) } }
+            @{ Case = 'it is for another branch'; Log = 'another repository or branch'; Prepare = { Set-File "$env:TEST_REMOTE\release\update.json" (New-SignedRelease $env:TEST_REMOTE 2 $signingKey.Private -Branch 'other') } }
+            @{ Case = 'a file changed after it was signed'; Log = 'not the file that was signed'; Prepare = { Set-File "$env:TEST_REMOTE\Src\daily_run.ps1" 'evil' } }
+            @{ Case = 'it is older than the installed one'; Log = 'Desktop wallpaper set'; Prepare = { Set-File "$appDir\Src\version.txt" '3' } }
+            @{ Case = 'the installation has no key'; Log = 'Desktop wallpaper set'; Prepare = { Remove-Item "$appDir\Src\update-key.xml" } }
+        ) {
+            . $Prepare
+            Invoke-DailyRun | Should -Be 0
+            Should -Invoke Read-UpdateAnswer -Times 0 -Exactly
+            Get-Content "$appDir\Src\daily_run.ps1" | Should -Be 'old'
+            Test-Path "$appDir\Src.new" | Should -BeFalse
+            Get-DailyLog | Should -Match $Log
         }
     }
 

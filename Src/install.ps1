@@ -233,6 +233,7 @@ function Register-App([string]$AppDir) {
     $values = @{
         DisplayName     = 'זרקור של השראה'
         DisplayIcon     = "$AppDir\Src\icons\install.ico"
+        DisplayVersion  = "$([int](Get-Content -LiteralPath (Join-Path $AppDir 'Src\version.txt') -Raw))"
         Publisher       = $githubUsername
         InstallDate     = Get-Date -Format 'yyyyMMdd'
         InstallLocation = $AppDir
