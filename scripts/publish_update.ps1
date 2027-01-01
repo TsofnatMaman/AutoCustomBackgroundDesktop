@@ -8,11 +8,13 @@
 # new_signing_key.ps1) and commits both. Nothing is published until you push.
 param(
     [Parameter(Mandatory)][string]$Notes,
-    [string]$KeyPath = (Join-Path $HOME '.wallpaper_signing/private-key.enc'),
-    [string]$Root = (Split-Path $PSScriptRoot)
+    [string]$KeyPath,   # of the private key; by default in your user folder
+    [string]$Root       # of the repository; by default this one
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $KeyPath) { $KeyPath = Join-Path $HOME '.wallpaper_signing/private-key.enc' }
+if (-not $Root) { $Root = Split-Path $PSScriptRoot }
 foreach ($module in 'Crypto', 'Update') { Import-Module "$PSScriptRoot/../Src/Modules/$module.psm1" }
 
 function Invoke-Git {

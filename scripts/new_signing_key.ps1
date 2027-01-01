@@ -8,11 +8,13 @@
 # them no update can be signed, and the installed copies have to be installed again. The public
 # key, Src/update-key.xml, is committed; what is installed from then on accepts your updates.
 param(
-    [string]$KeyPath = (Join-Path $HOME '.wallpaper_signing/private-key.enc'),
-    [string]$Root = (Split-Path $PSScriptRoot)
+    [string]$KeyPath,   # of the private key; by default in your user folder
+    [string]$Root       # of the repository; by default this one
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $KeyPath) { $KeyPath = Join-Path $HOME '.wallpaper_signing/private-key.enc' }
+if (-not $Root) { $Root = Split-Path $PSScriptRoot }
 Import-Module "$PSScriptRoot/../Src/Modules/Crypto.psm1"
 
 if (Test-Path -LiteralPath $KeyPath) { throw "There already is a private key in $KeyPath. One key can sign for all your repositories and branches." }
