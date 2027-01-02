@@ -19,13 +19,13 @@ function New-SignedText([string]$Content, [string]$PrivateKey) {
     return , [Text.Encoding]::UTF8.GetBytes(($package | ConvertTo-Json))
 }
 
-function New-SignedRelease([string]$Root, [int]$Version, [string]$PrivateKey, [string]$Repository = 'user/repo', [string]$Branch = 'main') {
+function New-SignedRelease([string]$Root, [int]$Version, [string]$PrivateKey, [string]$Repository = 'user/repo', [string]$Branch = 'main', [int]$SettingsVersion = 0) {
     # The update.json of the files in $Root\Src, other than config.json.
     $src = (Get-Item -LiteralPath (Join-Path $Root 'Src')).FullName
     $files = @(Get-ChildItem -LiteralPath $src -Recurse -File | Where-Object Name -NE 'config.json' | ForEach-Object {
         @{ path = 'Src' + $_.FullName.Substring($src.Length).Replace('\', '/'); sha256 = (Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant() }
     })
-    $release = @{ repository = $Repository; branch = $Branch; version = $Version; commit = 'a' * 40; notes = 'תיקונים'; files = $files }
+    $release = @{ repository = $Repository; branch = $Branch; version = $Version; commit = 'a' * 40; notes = 'תיקונים'; settingsVersion = $SettingsVersion; files = $files }
     return , (New-SignedText ($release | ConvertTo-Json -Depth 3) $PrivateKey)
 }
 

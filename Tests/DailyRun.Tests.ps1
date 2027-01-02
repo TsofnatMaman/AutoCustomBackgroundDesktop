@@ -203,6 +203,7 @@ Describe 'daily_run.ps1' {
             $answer = @{ Value = 'Update' }
             Mock Read-UpdateAnswer { $answer.Value }
             Mock Set-ItemProperty { } -ModuleName Update
+            Mock Start-Process { }
             function Get-DailyLog { (Get-ChildItem "$appDir\logs" | Get-Content -Raw -Encoding UTF8) -join "`n" }
         }
 
@@ -218,6 +219,21 @@ Describe 'daily_run.ps1' {
 
             Invoke-DailyRun | Should -Be 0
             Should -Invoke Read-UpdateAnswer -Times 1 -Exactly -Because 'it is installed'
+        }
+
+        It 'opens the settings after it, if version <SettingsVersion> had new ones: <Opens>' -TestCases @(
+            @{ SettingsVersion = 2; Installed = 1; Opens = $true }
+            @{ SettingsVersion = 2; Installed = 2; Opens = $false }
+            @{ SettingsVersion = 0; Installed = 1; Opens = $false }
+        ) {
+            Set-File "$appDir\Src\version.txt" "$Installed"
+            Set-File "$env:TEST_REMOTE\Src\version.txt" '3'
+            Set-File "$env:TEST_REMOTE\release\update.json" (New-SignedRelease $env:TEST_REMOTE 3 $signingKey.Private -SettingsVersion $SettingsVersion)
+
+            Invoke-DailyRun | Should -Be 0
+            Get-Content "$appDir\Src\version.txt" | Should -Be '3'
+            Should -Invoke Read-UpdateAnswer -Times 1 -Exactly -ParameterFilter { [bool]$NewSettings -eq $Opens }
+            Should -Invoke Start-Process -Times ([int]$Opens) -Exactly -ParameterFilter { "$ArgumentList" -like '*\Src\install.ps1" -ChangeSettings' }
         }
 
         It 'is offered also when the wallpaper cannot be changed' {

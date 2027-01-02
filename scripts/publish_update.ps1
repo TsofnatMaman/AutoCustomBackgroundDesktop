@@ -4,10 +4,15 @@
 #
 #   .\scripts\publish_update.ps1 -Notes 'What is new, as the users will read it'
 #
+# Add -NewSettings when the version has something new to choose in the installer, or changes the
+# scheduled task: after the update each user gets the page of the settings, with the choices made
+# before. Without it, the update is installed and nothing else is asked.
+#
 # It raises Src/version.txt, signs the files of Src with your private key (made by
 # new_signing_key.ps1) and commits both. Nothing is published until you push.
 param(
     [Parameter(Mandatory)][string]$Notes,
+    [switch]$NewSettings,
     [string]$KeyPath,   # of the private key; by default in your user folder
     [string]$Root       # of the repository; by default this one
 )
@@ -46,10 +51,10 @@ if ($branch -cne $config.github.branch) { throw "This is the branch $branch, and
 # it is yours: a signature on someone else's change makes every installed copy accept it.
 $publicKey = [Text.Encoding]::UTF8.GetString((Get-CommittedBytes 'Src/update-key.xml')).Trim()
 $releaseFile = Join-Path $Root 'release/update.json'
-$last = try { (Read-Release ([IO.File]::ReadAllBytes($releaseFile)) $publicKey).commit } catch { $null }
+$last = try { Read-Release ([IO.File]::ReadAllBytes($releaseFile)) $publicKey } catch { $null }
 if ($last) {
-    Invoke-Git --no-pager log --oneline "$last..HEAD" '--' Src | Out-Host
-    Invoke-Git --no-pager diff --stat $last HEAD '--' Src | Out-Host
+    Invoke-Git --no-pager log --oneline "$($last.commit)..HEAD" '--' Src | Out-Host
+    Invoke-Git --no-pager diff --stat $last.commit HEAD '--' Src | Out-Host
 }
 else { Write-Host 'This is the first version signed with this key: check all of Src.' }
 if ((Read-Host 'Do you know all of these changes, and want to sign them? (yes/no)') -ne 'yes') { throw 'Nothing was signed.' }
@@ -71,12 +76,14 @@ try {
         if ($path -ne 'Src/config.json') { [ordered]@{ path = $path; sha256 = Get-Sha256 (Get-CommittedBytes $path) } }
     }
     $release = [ordered]@{
-        repository = "$($config.github.username)/$($config.github.repository)"
-        branch     = $branch
-        version    = $version
-        commit     = Invoke-Git rev-parse HEAD
-        notes      = $Notes
-        files      = @($files)
+        repository      = "$($config.github.username)/$($config.github.repository)"
+        branch          = $branch
+        version         = $version
+        commit          = Invoke-Git rev-parse HEAD
+        notes           = $Notes
+        # Kept from the last version, for computers that skip versions.
+        settingsVersion = if ($NewSettings) { $version } elseif ($last) { $last.settingsVersion } else { 0 }
+        files           = @($files)
     }
     $content = [Text.Encoding]::UTF8.GetBytes(($release | ConvertTo-Json -Depth 3))
     $signature = $rsa.SignData($content, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
@@ -90,4 +97,5 @@ Assert-Release (Read-Release ([Text.Encoding]::UTF8.GetBytes($package)) $publicK
 Invoke-Git add '--' release/update.json | Out-Null
 Invoke-Git commit --quiet -m "Publish version $version" | Out-Null
 
+Write-Host "After the update, users $(if ($NewSettings) { 'choose their settings again' } else { 'are asked nothing (-NewSettings was not given)' })."
 Write-Host "Version $version is signed. To publish it: git push origin $branch"

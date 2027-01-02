@@ -26,7 +26,7 @@ BeforeAll {
     }
 
     function Invoke-NewKey { & "$scripts/new_signing_key.ps1" -KeyPath $keyPath -Root $root 6>$null }
-    function Invoke-Publish([string]$Notes = 'חדש') { & "$scripts/publish_update.ps1" -Notes $Notes -KeyPath $keyPath -Root $root 6>$null | Out-Null }
+    function Invoke-Publish([switch]$NewSettings) { & "$scripts/publish_update.ps1" -Notes 'חדש' -NewSettings:$NewSettings -KeyPath $keyPath -Root $root 6>$null | Out-Null }
     function Read-Published { Read-Release ([IO.File]::ReadAllBytes("$root/release/update.json")) (Get-Content "$root/Src/update-key.xml" -Raw) }
 }
 
@@ -103,11 +103,22 @@ Describe 'signing updates' {
             $release.branch | Should -Be 'main'
             $release.version | Should -Be 2
             $release.notes | Should -Be 'חדש'
+            $release.settingsVersion | Should -Be 0
             $release.commit | Should -Be (Invoke-TestGit rev-parse 'HEAD~1')
             Invoke-TestGit show "$($release.commit):Src/version.txt" | Should -Be '2'
             $release.files.path | Should -Be 'Src/Modules/A.psm1', 'Src/update-key.xml', 'Src/version.txt'
             $release.files[0].sha256 | Should -Be (Get-Sha256 ([Text.Encoding]::UTF8.GetBytes("one`ntwo`n")))
             Invoke-TestGit status --porcelain | Should -BeNullOrEmpty
+        }
+
+        It 'says which version last had new settings' {
+            Set-Answers 'yes', $passphrase
+            Invoke-Publish -NewSettings
+            (Read-Published).settingsVersion | Should -Be 2
+            Set-Answers 'yes', $passphrase
+            Invoke-Publish
+            (Read-Published).version | Should -Be 3
+            (Read-Published).settingsVersion | Should -Be 2 -Because 'a computer can skip version 2'
         }
 
         It 'shows what changed since the last signed version' {

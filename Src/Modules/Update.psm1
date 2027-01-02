@@ -2,7 +2,8 @@
 #
 # The repository's release/update.json offers a version. It holds two Base64 texts:
 #
-#   content     UTF-8 JSON: repository, branch, version, commit, notes and files (path, sha256)
+#   content     UTF-8 JSON: repository, branch, version, commit, notes, settingsVersion (the last
+#               version that has new settings to choose, or 0) and files (path, sha256)
 #   signature   RSA (PKCS#1 v1.5) with SHA-256 over the bytes of the content
 #
 # It is made by scripts/publish_update.ps1 with a private key that is never on GitHub, and
@@ -47,6 +48,7 @@ function Assert-Release($Release, $Config) {
         throw "The update is for another repository or branch: $($Release.repository) ($($Release.branch))."
     }
     if ("$($Release.version)" -notmatch '^[1-9]\d{0,8}\z') { throw "The update has no valid version: $($Release.version)" }
+    if ("$($Release.settingsVersion)" -notmatch '^\d{1,9}\z') { throw "The update has no valid settingsVersion: $($Release.settingsVersion)" }
     if ($Release.commit -notmatch '^[0-9a-f]{40}\z') { throw "The update has no valid commit: $($Release.commit)" }
     foreach ($file in $Release.files) {
         if ($file.path -cnotmatch $ProgramFile -or $file.sha256 -cnotmatch '^[0-9a-f]{64}\z') { throw "The update has a file that is not valid: $($file.path)" }

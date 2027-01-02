@@ -197,6 +197,8 @@ For each version, on the branch that the app is installed from, after pulling it
 .\scripts\publish_update.ps1 -Notes 'What is new, as the users will read it'
 ```
 
+Add `-NewSettings` when the version has something new to choose in the installer, or changes the scheduled task. After the update each user then gets one page with the settings, filled in with the earlier choices; nothing is uninstalled, and the e-mail address and the access key are not asked for again. A user who closes the page keeps the earlier choices. Without it, the update asks nothing more. A computer that skipped such a version gets the page with the next one.
+
 It shows what changed since the last signed version and asks you to approve it, raises `Src/version.txt`, signs the files and makes two commits. The version is published when you push them, as they are: a squash or a rebase would drop the commit that the signature names. Changes to `Src` that you did not sign do not reach installed computers.
 
 What the signature protects, and what it does not:

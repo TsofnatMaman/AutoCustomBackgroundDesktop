@@ -140,15 +140,20 @@ function Update-Program($Config) {
     try {
         $release = Read-Release $bytes (Get-Content -LiteralPath $keyFile -Raw)
         Assert-Release $release $Config
-        if ($release.version -le (Get-ProgramVersion $src)) { return }
+        $installedVersion = Get-ProgramVersion $src
+        if ($release.version -le $installedVersion) { return }
+        # Also when the new settings came in a version that this computer skipped.
+        $newSettings = $release.settingsVersion -gt $installedVersion
         # Downloaded and checked first, so the user is asked only about what can be installed.
         Save-Release $Config $release $staging
-        $answer = Read-UpdateAnswer $release.version $release.notes
+        $answer = Read-UpdateAnswer $release.version $release.notes -NewSettings:$newSettings
         Write-Log "Version $($release.version) was offered. The answer: $answer."
         if ($answer -eq 'Later') { Set-Content -LiteralPath $postponedFile -Value (Get-Date -Format s) }
         if ($answer -ne 'Update') { return }
         Install-Release $AppDir $staging
         Write-Log "Updated to version $($release.version)."
+        # Not waited for: saving the settings runs this task again.
+        if ($newSettings) { Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$src\install.ps1`" -ChangeSettings" }
     }
     catch { Write-Log "The program was not updated: $_" }
     finally { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }

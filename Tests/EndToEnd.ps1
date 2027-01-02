@@ -540,7 +540,7 @@ try {
     $github = (Get-Content "$AppDir\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json).github
     $remote = "$AppDir\Src\e2e_remote"
     New-Item -ItemType Directory -Path "$remote\release" | Out-Null
-    [IO.File]::WriteAllBytes("$remote\release\update.json", (New-SignedRelease $next $nextVersion $key.Private "$($github.username)/$($github.repository)" $github.branch))
+    [IO.File]::WriteAllBytes("$remote\release\update.json", (New-SignedRelease $next $nextVersion $key.Private "$($github.username)/$($github.repository)" $github.branch -SettingsVersion $nextVersion))
     Move-Item "$next\Src" -Destination "$remote\Src"
 
     Start-ScheduledTask -TaskName $TaskName
@@ -550,13 +550,23 @@ try {
     Invoke-Control $window 'עדכון'
     $deadline = (Get-Date).AddSeconds(60)
     while ((Get-ScheduledTask -TaskName $TaskName).State -eq 'Running' -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+    # This version has new settings, so their page opens by itself.
+    $window = Find-Window 'הגדרות זרקור של השראה'
+    Wait-Control $window 'שמירה' | Out-Null
+    Enter-Text $window '07:15'
+    Save-Screenshot $window '18-update-settings'
+    Invoke-Control $window 'שמירה'
+    Wait-Control $window 'סיום' 300 | Out-Null
+    Save-Screenshot $window '19-update-settings-done'
+    Invoke-Control $window 'סיום'
 }
 catch { Write-Host "  $_" }
-Get-ChildItem "$AppDir\logs" -Filter *.log | Sort-Object Name | Select-Object -Last 1 | ForEach-Object { Show-Log $_.FullName }
+Get-ChildItem "$AppDir\logs" -Filter *.log | Sort-Object Name | ForEach-Object { Show-Log $_.FullName }
 Test-That 'the run that updated the program succeeded' { (Get-ScheduledTaskInfo -TaskName $TaskName).LastTaskResult -eq 0 }
 Test-That 'the new version is installed' { (Test-Path "$AppDir\Src\new.txt") -and [int](Get-Content "$AppDir\Src\version.txt") -eq $nextVersion }
 Test-That 'Settings shows the new version' { (Get-ItemProperty $AppEntry).DisplayVersion -eq "$nextVersion" }
 Test-That 'config.json and the choices are kept' { (Test-Path "$AppDir\Src\config.json") -and (Get-Content "$AppDir\settings.json" -Raw) -eq $settings }
+Test-That 'the time that was typed after the update is set' { ([datetime]((Get-ScheduledTask -TaskName $TaskName).Triggers | Where-Object DaysInterval).StartBoundary).ToString('HH:mm') -eq '07:15' }
 Test-That 'no other copy of the program is left' { -not (Test-Path "$AppDir\Src.new") -and -not (Test-Path "$AppDir\Src.old") }
 Test-That 'the updated app can be uninstalled' { (Wait-Exit (Start-Exe uninstall '-Silent')) -eq 0 }
 Test-That 'uninstall.exe used the uninstaller of the new version' { $extra -and -not (Test-Path $extra) }

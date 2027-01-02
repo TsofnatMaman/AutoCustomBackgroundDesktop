@@ -55,8 +55,8 @@ BeforeAll {
         "$root\package.zip"
     }
 
-    function Invoke-Install([switch]$Silent, [string]$Source) {
-        & "$src\install.ps1" -Silent:$Silent -Source $Source | Out-Null
+    function Invoke-Install([switch]$Silent, [switch]$ChangeSettings, [string]$Source) {
+        & "$src\install.ps1" -Silent:$Silent -ChangeSettings:$ChangeSettings -Source $Source | Out-Null
         $LASTEXITCODE
     }
 
@@ -137,7 +137,7 @@ Describe 'install.ps1' {
             foreach ($folder in $app, $countdown) { New-Item -ItemType Directory -Path $folder | Out-Null; Set-Content "$folder\old.txt" '' }
 
             Invoke-Install -Silent | Should -Be 0
-            Get-InstallLog | Should -Match 'Step 2/6: הסרת ההתקנה הקודמת'
+            Get-InstallLog | Should -Match 'Step 2/7: הסרת ההתקנה הקודמת'
             Should -Invoke Start-Process -Times 2 -Exactly -ParameterFilter { "$ArgumentList" -like "*-File `"$app.new\Src\uninstall.ps1`" -Silent" }
             Test-Path $countdown | Should -BeFalse
             Test-Path "$app\old.txt" | Should -BeFalse
@@ -253,6 +253,36 @@ Describe 'install.ps1' {
             $typeKey = { param($form) if ((Find-Control $form 'התמונות מוצפנות') -and (Find-Control $form 'הקודם')) { (Find-TextBox $form).Text = $key; $true } }
             Invoke-WithWindow { Invoke-Install } 'החלפה', 'הבא', 'הבא', $typeKey, 'התקנה', 'סיום' | Should -Be 0
             Read-WpeKey "$app\key.dat" | Should -Be $key
+        }
+
+        It 'changes only the settings with -ChangeSettings' {
+            Copy-Item $src -Destination $app -Recurse
+            [IO.File]::WriteAllBytes("$app\Src\config.json", $files['Src/config.json'])
+            Set-WebFile @{}   # nothing is downloaded
+            $change = {
+                param($form)
+                if (-not (Find-Control $form 'ביטול')) { return }   # the page is not ready yet
+                (Find-TextBox $form).Text | Should -Be '06:45'
+                (Find-TextBox $form).Text = '07:15'
+                $true
+            }
+            Invoke-WithWindow { Invoke-Install -ChangeSettings } $change, 'רקע שולחן העבודה', 'שמירה', { param($form) [bool](Find-Control $form 'ההגדרות נשמרו') }, 'סיום' | Should -Be 0
+            $targets = (Get-Content "$app\settings.json" -Raw | ConvertFrom-Json).targets
+            $targets.desktop | Should -BeTrue
+            $targets.lockScreen | Should -BeTrue
+            Read-WpeKey "$app\key.dat" | Should -Be $key
+            Get-InstallLog | Should -Match 'Time 07:15'
+            Should -Invoke Start-Process -Times 0 -Because 'nothing is uninstalled'
+            Should -Invoke Register-ScheduledTask -Times 1 -Exactly
+        }
+
+        It 'keeps the settings when -ChangeSettings is cancelled' {
+            Copy-Item $src -Destination $app -Recurse
+            [IO.File]::WriteAllBytes("$app\Src\config.json", $files['Src/config.json'])
+            $before = Get-Content "$app\settings.json" -Raw
+            Invoke-WithWindow { Invoke-Install -ChangeSettings } 'ביטול' | Should -Be 1
+            Get-Content "$app\settings.json" -Raw | Should -Be $before
+            Should -Invoke Register-ScheduledTask -Times 0
         }
 
         It 'installs also when the choices cannot be read' {

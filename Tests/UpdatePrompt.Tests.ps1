@@ -17,6 +17,16 @@ Describe 'Read-UpdateAnswer' {
         Invoke-WithWindow { Read-UpdateAnswer 7 'תמונות חדות יותר' } $shown, $Button | Should -Be $Answer
     }
 
+    It 'says that there are new settings to choose: <NewSettings>' -TestCases @(@{ NewSettings = $true }, @{ NewSettings = $false }) {
+        $steps = {
+            param($form)
+            $text = 'יש אפשרויות חדשות לבחירה: אחרי העדכון ייפתח חלון הגדרות קצר, עם הבחירות הקיימות שלכם.'
+            [bool](Find-Control $form $text) | Should -Be $NewSettings
+            $true
+        }, 'אחר כך'
+        Invoke-WithWindow { Read-UpdateAnswer 7 'x' -NewSettings:$NewSettings } $steps | Should -Be 'Later'
+    }
+
     It 'is not approved by a stray Enter' {
         $steps = { param($form) $null -eq $form.AcceptButton }, 'אחר כך'
         Invoke-WithWindow { Read-UpdateAnswer 7 'x' } $steps | Should -Be 'Later'

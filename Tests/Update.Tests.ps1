@@ -35,7 +35,7 @@ Describe 'Read-Release' {
 Describe 'Assert-Release' {
     BeforeEach {
         $release = [pscustomobject]@{
-            repository = 'user/repo'; branch = 'main'; version = 2; commit = 'a' * 40
+            repository = 'user/repo'; branch = 'main'; version = 2; commit = 'a' * 40; settingsVersion = 0
             files = @([pscustomobject]@{ path = 'Src/Modules/A.psm1'; sha256 = 'b' * 64 })
         }
     }
@@ -50,6 +50,7 @@ Describe 'Assert-Release' {
         @{ Name = 'version'; Value = 0 }
         @{ Name = 'version'; Value = 'x' }
         @{ Name = 'commit'; Value = 'main' }
+        @{ Name = 'settingsVersion'; Value = $null }
     ) {
         $release.$Name = $Value
         { Assert-Release $release $config } | Should -Throw
