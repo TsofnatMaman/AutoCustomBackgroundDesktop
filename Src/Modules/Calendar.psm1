@@ -54,6 +54,46 @@ function ConvertFrom-HebrewNumber([string]$Text, [string]$Field) {
     return $number
 }
 
+function ConvertTo-HebrewNumber([int]$Number, [string]$Field) {
+    # The reverse of ConvertFrom-HebrewNumber: a day (1-30) or a year, without its thousands
+    # (as "תשפז" for 5787), written as Hebrew letters, with a geresh after a single letter and
+    # gershayim before the last letter of two or more ("ל׳", "תשפ״ז"). 15 and 16 are written
+    # as 9+6 and 9+7 ("טו", "טז"), not 10+5 and 10+6, so as not to spell out the Name.
+    $n = if ($Field -eq 'Year') { $Number - 5000 } else { $Number }
+    if ($n -le 0) { throw "$Number is not a Hebrew number" }
+
+    $letters = ''
+    foreach ($hundred in @(400, 'ת'), @(300, 'ש'), @(200, 'ר'), @(100, 'ק')) {
+        while ($n -ge $hundred[0]) { $letters += $hundred[1]; $n -= $hundred[0] }
+    }
+    if ($n -eq 15) { $letters += 'טו'; $n = 0 }
+    elseif ($n -eq 16) { $letters += 'טז'; $n = 0 }
+    else {
+        foreach ($ten in @(90, 'צ'), @(80, 'פ'), @(70, 'ע'), @(60, 'ס'), @(50, 'נ'), @(40, 'מ'), @(30, 'ל'), @(20, 'כ'), @(10, 'י')) {
+            if ($n -ge $ten[0]) { $letters += $ten[1]; $n -= $ten[0] }
+        }
+        if ($n -ge 1) { $letters += 'אבגדהוזחט'[$n - 1] }
+    }
+
+    if ($letters.Length -le 1) { return $letters + [char]0x05F3 }                  # geresh
+    return $letters.Insert($letters.Length - 1, [string][char]0x05F4)              # gershayim
+}
+
+# The 13 months of $Calendars.hebrew's Month field, for display: the Hebrew name alone, not
+# the English and alternate spellings that its Fields.Month.Names also reads. Month 7 ("אדר
+# ב׳") is shown as plain "אדר" outside a leap year, when there is only one Adar.
+$HebrewMonthNames = 'תשרי', 'חשוון', 'כסלו', 'טבת', 'שבט', 'אדר א׳', 'אדר ב׳', 'ניסן', 'אייר', 'סיוון', 'תמוז', 'אב', 'אלול'
+
+function Get-HebrewDateText([datetime]$Date) {
+    # Today's Hebrew date, as shown along the bottom of the wallpaper: e.g. "כ״ב בכסלו תשפ״ז".
+    $calendar = $Calendars.hebrew
+    $net = $calendar.Net
+    $year = $net.GetYear($Date)
+    $month = & $calendar.GetMonth $net $year ($net.GetMonth($Date))
+    $monthName = if ($month -eq 7 -and -not $net.IsLeapYear($year)) { 'אדר' } else { $HebrewMonthNames[$month - 1] }
+    return '{0} ב{1} {2}' -f (ConvertTo-HebrewNumber $net.GetDayOfMonth($Date) 'Day'), $monthName, (ConvertTo-HebrewNumber $year 'Year')
+}
+
 $Calendars = [ordered]@{
     # Adar I has a place of its own, and Adar is Adar II in a leap year. .NET leaves no place
     # for Adar I in other years. The years start at 5400, so "שני" (360) is not one.
@@ -105,4 +145,4 @@ function Get-YearDays($Calendar, [int]$Year) {
     return $Calendar.YearDays[$Year]
 }
 
-Export-ModuleMember -Function Get-Calendar, Get-CalendarYear, Get-YearDays
+Export-ModuleMember -Function Get-Calendar, Get-CalendarYear, Get-YearDays, Get-HebrewDateText
