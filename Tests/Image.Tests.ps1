@@ -5,6 +5,26 @@
         $bitmap = [Drawing.Bitmap]::new(300, 200)
         try { $bitmap.Save($Path, $Format) } finally { $bitmap.Dispose() }
     }
+
+    function Get-NonWhiteBounds($Bitmap) {
+        # The bounding box of every pixel that isn't pure white, or $null if there is none.
+        # Used instead of a hard-coded pixel so the test doesn't depend on exact font metrics.
+        $white = [Drawing.Color]::FromArgb(255, 255, 255, 255)
+        $minX = $minY = [int]::MaxValue
+        $maxX = $maxY = -1
+        for ($y = 0; $y -lt $Bitmap.Height; $y++) {
+            for ($x = 0; $x -lt $Bitmap.Width; $x++) {
+                if ($Bitmap.GetPixel($x, $y) -ne $white) {
+                    if ($x -lt $minX) { $minX = $x }
+                    if ($x -gt $maxX) { $maxX = $x }
+                    if ($y -lt $minY) { $minY = $y }
+                    if ($y -gt $maxY) { $maxY = $y }
+                }
+            }
+        }
+        if ($maxX -lt 0) { return $null }
+        [pscustomobject]@{ MinX = $minX; MaxX = $maxX; MinY = $minY; MaxY = $maxY }
+    }
 }
 
 Describe 'Test-ImageBytes' {
@@ -40,26 +60,6 @@ Describe 'Export-WallpaperImage' {
 
         { Export-WallpaperImage ([Text.Encoding]::UTF8.GetBytes('not an image')) $output } | Should -Throw
         Get-Content $output | Should -Be 'old'
-    }
-
-    function Get-NonWhiteBounds($Bitmap) {
-        # The bounding box of every pixel that isn't pure white, or $null if there is none.
-        # Used instead of a hard-coded pixel so the test doesn't depend on exact font metrics.
-        $white = [Drawing.Color]::FromArgb(255, 255, 255, 255)
-        $minX = $minY = [int]::MaxValue
-        $maxX = $maxY = -1
-        for ($y = 0; $y -lt $Bitmap.Height; $y++) {
-            for ($x = 0; $x -lt $Bitmap.Width; $x++) {
-                if ($Bitmap.GetPixel($x, $y) -ne $white) {
-                    if ($x -lt $minX) { $minX = $x }
-                    if ($x -gt $maxX) { $maxX = $x }
-                    if ($y -lt $minY) { $minY = $y }
-                    if ($y -gt $maxY) { $maxY = $y }
-                }
-            }
-        }
-        if ($maxX -lt 0) { return $null }
-        [pscustomobject]@{ MinX = $minX; MaxX = $maxX; MinY = $minY; MaxY = $maxY }
     }
 
     It 'draws a small label in the bottom-left corner with a DateLabel, and none without one' {
