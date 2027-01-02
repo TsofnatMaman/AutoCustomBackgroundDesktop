@@ -2,12 +2,13 @@
 # the day's image from the pictures of the folder that its schedule gives for the day (and, if
 # asked, its subfolders) in the order of their names, one per day and round again after the
 # last, downloads just that image and sets it as the wallpaper. The only picture kept on the
-# computer is today's, in %TEMP%.
+# computer is today's, in %TEMP%. Then it offers the user a new version of the program, if a
+# signed one was published (see Modules/Update.psm1).
 param([string]$AppDir = "$PSScriptRoot\..")   # the installed app: its config, key, settings and logs
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-foreach ($module in 'Config', 'Schedule', 'Remote', 'Crypto', 'KeyPrompt', 'Image', 'Wallpaper') {
+foreach ($module in 'Config', 'Schedule', 'Remote', 'Crypto', 'KeyPrompt', 'Image', 'Wallpaper', 'Update', 'UpdatePrompt') {
     Import-Module "$PSScriptRoot/Modules/$module.psm1"
 }
 
@@ -124,9 +125,45 @@ function Get-ImagePath($Config) {
     throw 'no schedule rule has an image for today'
 }
 
+function Update-Program($Config) {
+    # Installs a newer version of the program, for the next runs, if the user agrees. A user
+    # who puts it off is asked again after 3 days; one who does not answer, in the next run.
+    $src = Join-Path $AppDir 'Src'
+    $keyFile = Join-Path $src 'update-key.xml'
+    if (-not (Test-Path -LiteralPath $keyFile)) { return }   # no updates are signed for this installation
+    $postponedFile = Join-Path $CacheDir 'update-postponed.txt'
+    if ((Test-Path $postponedFile) -and (Get-Item $postponedFile).LastWriteTime -gt (Get-Date).AddDays(-3)) { return }
+    $bytes = Get-Download (Get-RawUrl $Config 'release/update.json') 256KB
+    if ($null -eq $bytes) { return }
+
+    $staging = Join-Path $AppDir 'Src.new'
+    try {
+        $release = Read-Release $bytes (Get-Content -LiteralPath $keyFile -Raw)
+        Assert-Release $release $Config
+        $installedVersion = Get-ProgramVersion $src
+        if ($release.version -le $installedVersion) { return }
+        # Also when the new settings came in a version that this computer skipped.
+        $newSettings = $release.settingsVersion -gt $installedVersion
+        # Downloaded and checked first, so the user is asked only about what can be installed.
+        Save-Release $Config $release $staging
+        $answer = Read-UpdateAnswer $release.version $release.notes -NewSettings:$newSettings
+        Write-Log "Version $($release.version) was offered. The answer: $answer."
+        if ($answer -eq 'Later') { Set-Content -LiteralPath $postponedFile -Value (Get-Date -Format s) }
+        if ($answer -ne 'Update') { return }
+        Install-Release $AppDir $staging
+        Write-Log "Updated to version $($release.version)."
+        # Not waited for: saving the settings runs this task again.
+        if ($newSettings) { Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$src\install.ps1`" -ChangeSettings" }
+    }
+    catch { Write-Log "The program was not updated: $_" }
+    finally { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 New-Item -ItemType Directory -Force -Path $LogDir, $CacheDir, $ImagesDir | Out-Null
 Get-ChildItem $LogDir -Filter 'daily_run_*.log' | Sort-Object Name -Descending | Select-Object -Skip 30 | Remove-Item
 
+$exitCode = 0
+$config = $null
 try {
     $config = Update-Config
     Send-Installation $config
@@ -158,5 +195,9 @@ try {
 }
 catch {
     Write-Log "Failed: $_"
-    exit 1
+    $exitCode = 1
 }
+# Last, so that the wallpaper does not wait for the answer; also after a failure, which the
+# new version may fix.
+if ($config) { Update-Program $config }
+exit $exitCode

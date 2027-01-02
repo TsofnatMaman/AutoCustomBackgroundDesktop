@@ -28,6 +28,7 @@ public static class E2EMouse {
 
 $RepoRoot = Split-Path $PSScriptRoot
 Import-Module "$RepoRoot\Src\Modules\Crypto.psm1"
+Import-Module "$PSScriptRoot\SignedRelease.psm1"
 $AccessKey = 'e2e-access-key-2468'
 $AppDir = Join-Path $env:APPDATA '.wallpaper_rotation'
 $Sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
@@ -296,7 +297,7 @@ Write-Host "`n== 2. The uninstall window"
 $process = Start-Exe uninstall
 $window = $null
 try {
-    $window = Find-Window $UninstallTitle $process
+    $window = Find-Window $UninstallTitle   # of the installed uninstall.ps1, which the EXE runs
     Wait-Control $window 'הסרה' | Out-Null
     Save-Screenshot $window '5-uninstall-confirm'
     Invoke-Control $window 'הסרה'
@@ -468,6 +469,8 @@ Copy-Item $AppDir -Destination $OtherAppDir -Recurse
 Copy-Item $AppEntry -Destination $OtherAppEntry
 Set-ScheduledTask -TaskName $TaskName -Action (New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$OtherAppDir\Src\run_hidden.vbs`"") | Out-Null
 Set-Content "$AppDir\old.txt", "$OtherAppDir\old.txt" ''
+# Another time than config.json's, which installing again keeps.
+Set-ScheduledTask -TaskName $TaskName -Trigger (New-ScheduledTaskTrigger -Daily -At '06:45') | Out-Null
 $wallpaper = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper
 
 $process = Start-Exe install "-Source $package"
@@ -504,9 +507,69 @@ Test-That 'install.exe exited with 0' { $exitCode -eq 0 }
 Test-That 'both versions were uninstalled first' { [regex]::Matches((Get-Log $UninstallLog), 'Uninstalled\.').Count -eq 2 -and (Get-Log $UninstallLog) -notmatch 'Failed:' }
 Test-That 'the other version is gone' { -not (Test-Path $OtherAppDir) -and -not (Test-Path $OtherAppEntry) }
 Test-That 'nothing of the earlier installation is left' { -not (Test-Path "$AppDir\old.txt") }
+Test-That 'the chosen time is kept' { ([datetime]((Get-ScheduledTask -TaskName $TaskName).Triggers | Where-Object DaysInterval).StartBoundary).ToString('HH:mm') -eq '06:45' }
 Test-That 'the task runs the new installation' { (Get-ScheduledTask -TaskName $TaskName).Actions.Arguments -eq "`"$AppDir\Src\run_hidden.vbs`"" }
 Test-Installed $false
 Test-That 'uninstall.exe -Silent exited with 0' { (Wait-Exit (Start-Exe uninstall '-Silent')) -eq 0 }
+Test-NothingLeft
+
+# ---------------------------------------------------------------------------------------
+Write-Host "`n== 9. The daily run offers a signed new version, and installs it"
+Reset-Machine
+$exitCode = Wait-Exit (Start-Exe install "-Silent -Source $package")
+Test-That 'install.exe -Silent exited with 0' { $exitCode -eq 0 }
+$window = $null
+try {
+    # The next version is what is installed, with a file more, signed with a key of this test.
+    $key = New-SigningKey
+    [IO.File]::WriteAllText("$AppDir\Src\update-key.xml", $key.Public)
+    $nextVersion = [int](Get-Content "$AppDir\Src\version.txt") + 1
+    $next = Join-Path $env:TEMP "e2e_next_$([guid]::NewGuid())"
+    New-Item -ItemType Directory -Path $next | Out-Null
+    Copy-Item "$AppDir\Src" -Destination $next -Recurse
+    Remove-Item "$next\Src\e2e_remote" -Recurse -Force
+    Remove-Item "$next\Src\config.json"
+    Set-Content "$next\Src\version.txt" $nextVersion
+    Set-Content "$next\Src\new.txt" ''
+    # Its uninstaller removes something that uninstall.exe does not know of.
+    $extra = Join-Path $env:APPDATA 'e2e_extra.txt'
+    Set-Content $extra ''
+    $script = [IO.File]::ReadAllText("$next\Src\uninstall.ps1")
+    [IO.File]::WriteAllText("$next\Src\uninstall.ps1", ($script -replace 'exit \$ExitCode\s*$', "Remove-Item -LiteralPath '$extra'`r`nexit `$ExitCode"), [Text.UTF8Encoding]::new($true))
+    $settings = Get-Content "$AppDir\settings.json" -Raw
+    $github = (Get-Content "$AppDir\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json).github
+    $remote = "$AppDir\Src\e2e_remote"
+    New-Item -ItemType Directory -Path "$remote\release" | Out-Null
+    [IO.File]::WriteAllBytes("$remote\release\update.json", (New-SignedRelease $next $nextVersion $key.Private "$($github.username)/$($github.repository)" $github.branch -SettingsVersion $nextVersion))
+    Move-Item "$next\Src" -Destination "$remote\Src"
+
+    Start-ScheduledTask -TaskName $TaskName
+    $window = Find-Window 'עדכון תוכנה - זרקור של השראה'
+    Wait-Control $window 'עדכון' | Out-Null
+    Save-Screenshot $window '17-update'
+    Invoke-Control $window 'עדכון'
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-ScheduledTask -TaskName $TaskName).State -eq 'Running' -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+    # This version has new settings, so their page opens by itself.
+    $window = Find-Window 'הגדרות זרקור של השראה'
+    Wait-Control $window 'שמירה' | Out-Null
+    Enter-Text $window '07:15'
+    Save-Screenshot $window '18-update-settings'
+    Invoke-Control $window 'שמירה'
+    Wait-Control $window 'סיום' 300 | Out-Null
+    Save-Screenshot $window '19-update-settings-done'
+    Invoke-Control $window 'סיום'
+}
+catch { Write-Host "  $_" }
+Get-ChildItem "$AppDir\logs" -Filter *.log | Sort-Object Name | ForEach-Object { Show-Log $_.FullName }
+Test-That 'the run that updated the program succeeded' { (Get-ScheduledTaskInfo -TaskName $TaskName).LastTaskResult -eq 0 }
+Test-That 'the new version is installed' { (Test-Path "$AppDir\Src\new.txt") -and [int](Get-Content "$AppDir\Src\version.txt") -eq $nextVersion }
+Test-That 'Settings shows the new version' { (Get-ItemProperty $AppEntry).DisplayVersion -eq "$nextVersion" }
+Test-That 'config.json and the choices are kept' { (Test-Path "$AppDir\Src\config.json") -and (Get-Content "$AppDir\settings.json" -Raw) -eq $settings }
+Test-That 'the time that was typed after the update is set' { ([datetime]((Get-ScheduledTask -TaskName $TaskName).Triggers | Where-Object DaysInterval).StartBoundary).ToString('HH:mm') -eq '07:15' }
+Test-That 'no other copy of the program is left' { -not (Test-Path "$AppDir\Src.new") -and -not (Test-Path "$AppDir\Src.old") }
+Test-That 'the updated app can be uninstalled' { (Wait-Exit (Start-Exe uninstall '-Silent')) -eq 0 }
+Test-That 'uninstall.exe used the uninstaller of the new version' { $extra -and -not (Test-Path $extra) }
 Test-NothingLeft
 
 Write-Host ''

@@ -10,10 +10,16 @@
 #                         address if config.json has a registration form, and installs.
 #   install.exe -Silent   installs with the time and places in the repository's config.json.
 #
+# The installed copy of this script, with -ChangeSettings, shows only the page of the settings
+# and saves them: it downloads and removes nothing. daily_run.ps1 opens it after an update that
+# has new settings.
+#
 # The user has one version of the app at a time (countdown or rotation), of one branch. If
-# one is installed, the wizard asks whether to replace it, and -Silent replaces it.
+# one is installed, the wizard asks whether to replace it, and -Silent replaces it. Installing
+# this version again keeps the time, the places and the access key of the installed one.
 param(
     [switch]$Silent,
+    [switch]$ChangeSettings,
     # A ZIP of the repository to install from instead of GitHub (for tests); by default
     # the branch below on GitHub, of which only the needed files are downloaded.
     [string]$Source
@@ -145,19 +151,17 @@ function Import-PackageCrypto {
 function Initialize-Installation {
     # Checks the user, lists the repository's files and reads its config.json.
     $script:User = Get-InstallUser
+    if ($ChangeSettings) {
+        Write-Log "Changing the settings of $($User.Account)."
+        $script:Config = Get-Content -LiteralPath (Join-Path $AppDir 'Src\config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        Initialize-Choices
+        return
+    }
     Write-Log "Installing for $($User.Account) from $(if ($Source) { $Source } else { "$githubUsername/$githubRepoName ($githubBranchName)" })."
 
     Open-Package
     $script:Config = Read-PackageConfig
-    $script:TaskName = "$($Config.system.taskName)-$($User.Sid)"
-    if (-not ($Config.wallpaper.time -as [datetime])) { throw 'config.json has no valid wallpaper.time.' }
-    $script:Choices = @{
-        Time       = $Config.wallpaper.time
-        Desktop    = $Config.wallpaper.targets.desktop -ne $false
-        LockScreen = $Config.wallpaper.targets.lockScreen -eq $true
-        Email      = $null
-        Key        = $null
-    }
+    Initialize-Choices
     # The registration form is its owner's: a fork's installer does not send addresses to it.
     $script:AsksEmail = $Config.registration -and $Config.registration.owner -eq $Config.github.username
 
@@ -174,6 +178,44 @@ function Initialize-Installation {
         }
     }
     catch { Write-Log "The access key cannot be checked here: $_" }
+    $script:AsksKey = $EncryptedImage -and -not (Test-InstalledKey)
+}
+
+function Initialize-Choices {
+    # What the wizard starts from: the values in config.json, or the installed ones.
+    $script:TaskName = "$($Config.system.taskName)-$($User.Sid)"
+    if (-not ($Config.wallpaper.time -as [datetime])) { throw 'config.json has no valid wallpaper.time.' }
+    $script:Choices = @{
+        Time       = $Config.wallpaper.time
+        Desktop    = $Config.wallpaper.targets.desktop -ne $false
+        LockScreen = $Config.wallpaper.targets.lockScreen -eq $true
+        Email      = $null
+        Key        = $null
+        KeyFile    = $null   # the installed key.dat, kept unless another key is typed
+    }
+    Import-InstalledChoices
+}
+
+function Import-InstalledChoices {
+    # Starts from the choices of this version if it is installed, instead of config.json's.
+    if (-not (Test-Path -LiteralPath $AppDir)) { return }
+    try {
+        $keyFile = Join-Path $AppDir 'key.dat'
+        if (Test-Path -LiteralPath $keyFile) { $Choices.KeyFile = [IO.File]::ReadAllBytes($keyFile) }
+        $daily = (Get-ScheduledTask -TaskName $TaskName).Triggers | Where-Object DaysInterval | Select-Object -First 1
+        if ($daily) { $Choices.Time = ([datetime]$daily.StartBoundary).ToString('HH:mm') }
+        $targets = (Get-Content -LiteralPath (Join-Path $AppDir 'settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json).targets
+        $Choices.Desktop = $targets.desktop -eq $true
+        $Choices.LockScreen = $targets.lockScreen -eq $true
+    }
+    catch { Write-Log "Not all of the installed choices could be read: $_" }
+}
+
+function Test-InstalledKey {
+    # Whether the installed access key opens the encrypted picture, so it need not be asked for.
+    if (-not $Choices.KeyFile) { return $false }
+    try { Unprotect-WpeBytes $EncryptedImage (Read-WpeKey (Join-Path $AppDir 'key.dat')) | Out-Null; return $true }
+    catch { Write-Log "The installed access key does not open the pictures: $_"; return $false }
 }
 
 function Get-InstalledVersions {
@@ -222,6 +264,7 @@ function Save-Settings([string]$AppDir, [bool]$Desktop, [bool]$LockScreen) {
     if ($Choices.Email) { Set-Content -LiteralPath (Join-Path $AppDir 'email.txt') -Value $Choices.Email -Encoding UTF8 }
     # The access key, stored for this Windows user only.
     if ($Choices.Key) { Save-WpeKey (Join-Path $AppDir 'key.dat') $Choices.Key }
+    elseif ($Choices.KeyFile) { [IO.File]::WriteAllBytes((Join-Path $AppDir 'key.dat'), $Choices.KeyFile) }
 }
 
 function Register-App([string]$AppDir) {
@@ -233,6 +276,7 @@ function Register-App([string]$AppDir) {
     $values = @{
         DisplayName     = 'זרקור של השראה'
         DisplayIcon     = "$AppDir\Src\icons\install.ico"
+        DisplayVersion  = "$([int](Get-Content -LiteralPath (Join-Path $AppDir 'Src\version.txt') -Raw))"
         Publisher       = $githubUsername
         InstallDate     = Get-Date -Format 'yyyyMMdd'
         InstallLocation = $AppDir
@@ -280,15 +324,12 @@ function Invoke-FirstRun([string]$TaskName) {
 function Get-InstallSteps {
     # The steps of this installation: a version is removed only if one is installed.
     return @(
-        @{ Name = 'הורדת הקבצים'; Action = { Save-Package } }
-        if (Get-InstalledVersions) { @{ Name = 'הסרת ההתקנה הקודמת'; Action = { Uninstall-Versions } } }
-        @{
-            Name   = 'העתקת הקבצים וההגדרות'
-            Action = {
-                Move-Item -LiteralPath $StagingDir -Destination $AppDir
-                Save-Settings $AppDir $Choices.Desktop $Choices.LockScreen
-            }
+        if (-not $ChangeSettings) {
+            @{ Name = 'הורדת הקבצים'; Action = { Save-Package } }
+            if (Get-InstalledVersions) { @{ Name = 'הסרת ההתקנה הקודמת'; Action = { Uninstall-Versions } } }
+            @{ Name = 'העתקת הקבצים'; Action = { Move-Item -LiteralPath $StagingDir -Destination $AppDir } }
         }
+        @{ Name = 'שמירת ההגדרות'; Action = { Save-Settings $AppDir $Choices.Desktop $Choices.LockScreen } }
         @{ Name = 'הוספה לרשימת האפליקציות'; Action = { Register-App $AppDir } }
         @{ Name = 'רישום העדכון היומי'; Action = { Register-Task $TaskName $AppDir $Choices.Time $User.Account } }
         @{
@@ -304,10 +345,10 @@ function Get-InstallSteps {
 function Install-App {
     # Returns whether the installation succeeded.
     Write-Log "Time $($Choices.Time), desktop $($Choices.Desktop), lock screen $($Choices.LockScreen)."
-    try { $installed = Invoke-Steps (Get-InstallSteps) 'מתקין...' }
+    try { $installed = Invoke-Steps (Get-InstallSteps) $Texts.Working }
     finally { Remove-Item -LiteralPath $StagingDir -Recurse -Force -ErrorAction SilentlyContinue }
     if ($installed) {
-        Write-Log 'Installed.'
+        Write-Log $(if ($ChangeSettings) { 'The settings were saved.' } else { 'Installed.' })
         $script:ExitCode = 0
     }
     return $installed
@@ -315,7 +356,12 @@ function Install-App {
 
 # --- The wizard's pages -------------------------------------------------------------
 
-$Title = 'התקנת זרקור של השראה'
+$Texts = if ($ChangeSettings) {
+    @{ Title = 'הגדרות זרקור של השראה'; Start = 'שמירה'; Working = 'שומרים...'; Done = 'ההגדרות נשמרו'; Failed = 'ההגדרות לא נשמרו' }
+}
+else {
+    @{ Title = 'התקנת זרקור של השראה'; Start = 'התקנה'; Working = 'מתקין...'; Done = 'ההתקנה הסתיימה'; Failed = 'ההתקנה נכשלה' }
+}
 
 function Start-Wizard {
     $Window.Busy = $true
@@ -328,14 +374,17 @@ function Start-Wizard {
         return
     }
     $Window.Busy = $false
-    $script:Pages = @(
-        if (Get-InstalledVersions) { 'Show-Replace' }
-        'Show-Welcome'
-        'Show-Settings'
-        if ($AsksEmail) { 'Show-Email' }
-        if ($EncryptedImage) { 'Show-Key' }
-        'Start-Install'
-    )
+    $script:Pages = if ($ChangeSettings) { 'Show-Settings', 'Start-Install' }
+    else {
+        @(
+            if (Get-InstalledVersions) { 'Show-Replace' }
+            'Show-Welcome'
+            'Show-Settings'
+            if ($AsksEmail) { 'Show-Email' }
+            if ($AsksKey) { 'Show-Key' }
+            'Start-Install'
+        )
+    }
     $script:PageIndex = 0
     Move-Page 0
 }
@@ -347,7 +396,7 @@ function Move-Page([int]$By) {
 
 function Get-NextText {
     # The main button's text: the last page before the installation starts it.
-    if ($Pages[$PageIndex + 1] -eq 'Start-Install') { 'התקנה' } else { 'הבא' }
+    if ($Pages[$PageIndex + 1] -eq 'Start-Install') { $Texts.Start } else { 'הבא' }
 }
 
 function Write-Scene($Screen, $Graphics) {
@@ -393,12 +442,14 @@ function New-WallpaperPreview {
 
 function Show-Replace {
     $names = @(Get-InstalledVersions | ForEach-Object { $Versions[$_] }) -join ', '
+    $kept = if (Test-Path -LiteralPath $AppDir) { 'השעה, מקומות התצוגה וקוד הגישה של זרקור של השראה יישמרו, ואפשר לשנות אותם בהמשך.' }
+    else { 'ההגדרות וקוד הגישה שלה יימחקו.' }
     Show-Page 'כבר מותקנת גרסה במחשב' 'להחליף אותה?' @(
         (New-Card @(
             (New-Label 'מותקן עכשיו:' 9.5 Gray)
             (New-Label $names 13 -Bold)
         ))
-        (New-Label 'אפשר להתקין רק גרסה אחת בכל פעם. אם תחליפו, הגרסה הקיימת תוסר במהלך ההתקנה, כולל ההגדרות וקוד הגישה שלה.' 11)
+        (New-Label "אפשר להתקין רק גרסה אחת בכל פעם. אם תחליפו, הגרסה הקיימת תוסר במהלך ההתקנה. $kept" 11)
         (New-Label 'אם תבטלו, הכול יישאר כמו שהוא.' 11)
     )
     Set-Buttons 'החלפה' { Move-Page 1 } 'ביטול' { $Window.Form.Close() }
@@ -434,7 +485,9 @@ function Show-Settings {
             $LockBox
         ))
     )
-    Set-Buttons (Get-NextText) { Save-Choices; Move-Page 1 } 'הקודם' { Move-Page -1 }
+    $save = { Save-Choices; Move-Page 1 }
+    if ($ChangeSettings) { Set-Buttons (Get-NextText) $save 'ביטול' { $Window.Form.Close() } }
+    else { Set-Buttons (Get-NextText) $save 'הקודם' { Move-Page -1 } }
     & $requireOne
 }
 
@@ -512,7 +565,7 @@ function Show-Done {
     }
 
     $places = @(if ($Choices.Desktop) { 'שולחן העבודה' }; if ($Choices.LockScreen) { 'מסך הנעילה' }) -join ' ועל '
-    Show-Page 'ההתקנה הסתיימה' 'הכול מוכן' @(
+    Show-Page $Texts.Done 'הכול מוכן' @(
         (New-Label "הרקע מוחלף על $places בכל יום בשעה $($Choices.Time). כך הוא נראה עכשיו:" 11)
         $picture
     )
@@ -526,7 +579,7 @@ function Show-Failure([string]$Message) {
         Text = $LogFile; ReadOnly = $true; BorderStyle = 'None'; Width = 580
         BackColor = Get-Color Bg; ForeColor = Get-Color Gray; RightToLeft = 'No'
     }
-    Show-Page 'ההתקנה נכשלה' '' @(
+    Show-Page $Texts.Failed '' @(
         (New-Card @((New-Label $Message 11 Red)) Error)
         (New-Label 'פרטים נוספים ביומן ההתקנה:' 9 Gray)
         $path
@@ -542,7 +595,7 @@ try {
         Install-App | Out-Null
     }
     else {
-        $Window = New-SetupWindow $Title
+        $Window = New-SetupWindow $Texts.Title "$PSScriptRoot\icons\install.ico"
         $Window.Form.add_Shown({ Start-Wizard })
         [Windows.Forms.Application]::Run($Window.Form)
         if ($ExitCode -ne 0) { Write-Log 'The installer was closed.' }

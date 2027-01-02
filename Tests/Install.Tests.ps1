@@ -4,7 +4,6 @@
 BeforeAll {
     Import-Module "$PSScriptRoot/WindowDriver.psm1"
     Import-Module "$PSScriptRoot/FakeWeb.psm1"
-    Import-Module "$PSScriptRoot/../Src/Modules/Crypto.psm1" -Force
     . "$PSScriptRoot/../Src/SetupWindow.ps1"
     Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -34,7 +33,7 @@ BeforeAll {
             'Src/config.json' = [Text.Encoding]::UTF8.GetBytes([char]0xFEFF + ($config | ConvertTo-Json -Depth 4))
             'README.md'       = [byte[]](1, 2, 3)
         }
-        foreach ($name in 'daily_run.ps1', 'run_hidden.vbs', 'uninstall.ps1', 'Modules/Crypto.psm1') { $files["Src/$name"] = [IO.File]::ReadAllBytes("$src\$name") }
+        foreach ($name in 'daily_run.ps1', 'run_hidden.vbs', 'uninstall.ps1', 'version.txt', 'Modules/Crypto.psm1') { $files["Src/$name"] = [IO.File]::ReadAllBytes("$src\$name") }
         $files
     }
 
@@ -56,8 +55,8 @@ BeforeAll {
         "$root\package.zip"
     }
 
-    function Invoke-Install([switch]$Silent, [string]$Source) {
-        & "$src\install.ps1" -Silent:$Silent -Source $Source | Out-Null
+    function Invoke-Install([switch]$Silent, [switch]$ChangeSettings, [string]$Source) {
+        & "$src\install.ps1" -Silent:$Silent -ChangeSettings:$ChangeSettings -Source $Source | Out-Null
         $LASTEXITCODE
     }
 
@@ -66,6 +65,8 @@ BeforeAll {
 
 Describe 'install.ps1' {
     BeforeEach {
+        # Each time: install.ps1 loads the same commands as a module, which AfterEach removes.
+        Import-Module "$PSScriptRoot/../Src/Modules/Crypto.psm1" -Force -Global
         $originalEnvironment = @{ APPDATA = $env:APPDATA; TEMP = $env:TEMP }
         $root = Join-Path $TestDrive ([guid]::NewGuid())
         $env:APPDATA = Join-Path $root 'Roaming'
@@ -116,7 +117,7 @@ Describe 'install.ps1' {
 
             Invoke-Install -Silent -Source $source | Should -Be 0
             Get-ChildItem $app -Recurse -File | ForEach-Object { $_.FullName.Substring($app.Length + 1) } | Sort-Object |
-                Should -Be 'settings.json', 'Src\config.json', 'Src\daily_run.ps1', 'Src\Modules\Crypto.psm1', 'Src\run_hidden.vbs', 'Src\uninstall.ps1'
+                Should -Be 'settings.json', 'Src\config.json', 'Src\daily_run.ps1', 'Src\Modules\Crypto.psm1', 'Src\run_hidden.vbs', 'Src\uninstall.ps1', 'Src\version.txt'
             Get-FileHash "$app\Src\daily_run.ps1" | ForEach-Object Hash | Should -Be (Get-FileHash "$src\daily_run.ps1").Hash
             $targets = (Get-Content "$app\settings.json" -Raw | ConvertFrom-Json).targets
             $targets.desktop | Should -BeTrue
@@ -124,6 +125,7 @@ Describe 'install.ps1' {
             Should -Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter { "$TaskName" -eq "Test-$desktopSid" -and @($Trigger).Count -eq 2 }
             $settings = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\.wallpaper_rotation'
             $entry["$settings|DisplayName"] | Should -Be 'זרקור של השראה'
+            $entry["$settings|DisplayVersion"] | Should -Be (Get-Content "$src\version.txt")
             $entry["$settings|EstimatedSize"] | Should -BeGreaterThan 0
             $entry["$settings|UninstallString"] | Should -Be "wscript.exe `"$app\Src\run_hidden.vbs`" uninstall.ps1"
             Get-InstallLog | Should -Match 'Installed\.'
@@ -135,7 +137,7 @@ Describe 'install.ps1' {
             foreach ($folder in $app, $countdown) { New-Item -ItemType Directory -Path $folder | Out-Null; Set-Content "$folder\old.txt" '' }
 
             Invoke-Install -Silent | Should -Be 0
-            Get-InstallLog | Should -Match 'Step 2/6: הסרת ההתקנה הקודמת'
+            Get-InstallLog | Should -Match 'Step 2/7: הסרת ההתקנה הקודמת'
             Should -Invoke Start-Process -Times 2 -Exactly -ParameterFilter { "$ArgumentList" -like "*-File `"$app.new\Src\uninstall.ps1`" -Silent" }
             Test-Path $countdown | Should -BeFalse
             Test-Path "$app\old.txt" | Should -BeFalse
@@ -210,6 +212,84 @@ Describe 'install.ps1' {
             Set-Repository $files -Lost $Picture
             Invoke-Install -Silent | Should -Be 0
             (Get-InstallLog) -match 'cannot be checked' | Should -Be $Checked
+        }
+    }
+
+    Context 'installing again' {
+        BeforeEach {
+            # Installed with other choices than config.json's: 04:15, on the desktop.
+            New-Item -ItemType Directory -Path $app | Out-Null
+            Set-Content "$app\settings.json" '{ "targets": { "desktop": false, "lockScreen": true } }'
+            Save-WpeKey "$app\key.dat" $key
+            Mock Get-ScheduledTask { [pscustomobject]@{ State = 'Ready'; Triggers = @(
+                        [pscustomobject]@{ StartBoundary = $null }
+                        [pscustomobject]@{ DaysInterval = 1; StartBoundary = '2026-01-01T06:45:00' }) } }
+            Mock Wait-Moment { } -ParameterFilter { $Milliseconds -gt 1000 }
+            $files = New-Files
+            $files['backgrounds/1.jpg.enc'] = Protect-WpeBytes ([byte[]](1, 2, 3)) $key
+            Set-Repository $files
+        }
+
+        It 'keeps the time, the places and the access key' {
+            Invoke-Install -Silent | Should -Be 0
+            Get-InstallLog | Should -Match 'Time 06:45, desktop False, lock screen True'
+            (Get-Content "$app\settings.json" -Raw | ConvertFrom-Json).targets.lockScreen | Should -BeTrue
+            Read-WpeKey "$app\key.dat" | Should -Be $key
+        }
+
+        It 'shows them in the wizard, and does not ask for the key again' {
+            $settings = {
+                param($form)
+                if (-not (Find-Control $form 'הקודם')) { return }   # the page is not ready yet
+                (Find-TextBox $form).Text | Should -Be '06:45'
+                $true
+            }
+            Invoke-WithWindow { Invoke-Install } 'החלפה', 'הבא', $settings, 'התקנה', 'סיום' | Should -Be 0
+            Read-WpeKey "$app\key.dat" | Should -Be $key
+        }
+
+        It 'asks for the key when the installed one does not open the pictures' {
+            Save-WpeKey "$app\key.dat" 'an old key'
+            $typeKey = { param($form) if ((Find-Control $form 'התמונות מוצפנות') -and (Find-Control $form 'הקודם')) { (Find-TextBox $form).Text = $key; $true } }
+            Invoke-WithWindow { Invoke-Install } 'החלפה', 'הבא', 'הבא', $typeKey, 'התקנה', 'סיום' | Should -Be 0
+            Read-WpeKey "$app\key.dat" | Should -Be $key
+        }
+
+        It 'changes only the settings with -ChangeSettings' {
+            Copy-Item $src -Destination $app -Recurse
+            [IO.File]::WriteAllBytes("$app\Src\config.json", $files['Src/config.json'])
+            Set-WebFile @{}   # nothing is downloaded
+            $change = {
+                param($form)
+                if (-not (Find-Control $form 'ביטול')) { return }   # the page is not ready yet
+                (Find-TextBox $form).Text | Should -Be '06:45'
+                (Find-TextBox $form).Text = '07:15'
+                $true
+            }
+            Invoke-WithWindow { Invoke-Install -ChangeSettings } $change, 'רקע שולחן העבודה', 'שמירה', { param($form) [bool](Find-Control $form 'ההגדרות נשמרו') }, 'סיום' | Should -Be 0
+            $targets = (Get-Content "$app\settings.json" -Raw | ConvertFrom-Json).targets
+            $targets.desktop | Should -BeTrue
+            $targets.lockScreen | Should -BeTrue
+            Read-WpeKey "$app\key.dat" | Should -Be $key
+            Get-InstallLog | Should -Match 'Time 07:15'
+            Should -Invoke Start-Process -Times 0 -Because 'nothing is uninstalled'
+            Should -Invoke Register-ScheduledTask -Times 1 -Exactly
+        }
+
+        It 'keeps the settings when -ChangeSettings is cancelled' {
+            Copy-Item $src -Destination $app -Recurse
+            [IO.File]::WriteAllBytes("$app\Src\config.json", $files['Src/config.json'])
+            $before = Get-Content "$app\settings.json" -Raw
+            Invoke-WithWindow { Invoke-Install -ChangeSettings } 'ביטול' | Should -Be 1
+            Get-Content "$app\settings.json" -Raw | Should -Be $before
+            Should -Invoke Register-ScheduledTask -Times 0
+        }
+
+        It 'installs also when the choices cannot be read' {
+            Set-Content "$app\settings.json" 'not json'
+            Invoke-Install -Silent | Should -Be 0
+            Get-InstallLog | Should -Match 'Not all of the installed choices could be read'
+            Read-WpeKey "$app\key.dat" | Should -Be $key
         }
     }
 
