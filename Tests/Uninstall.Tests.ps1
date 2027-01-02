@@ -164,6 +164,33 @@ Describe 'uninstall.ps1' {
         Get-UninstallLog | Should -Match 'rejected'
     }
 
+    Context 'as uninstall.exe' {
+        BeforeEach {
+            Mock Get-Process { [pscustomobject]@{ ProcessName = 'uninstall' } }
+            Mock Start-Process { [pscustomobject]@{ ExitCode = 7 } }
+            $app = New-App
+            foreach ($name in 'uninstall.ps1', 'SetupWindow.ps1') { Set-Content "$app\Src\$name" 'exit 0' }
+        }
+
+        It 'runs the uninstaller of the installed version, silently: <Silent>' -TestCases @(@{ Silent = $true }, @{ Silent = $false }) {
+            $ending = if ($Silent) { 'uninstall.ps1" -Silent' } else { 'uninstall.ps1"' }
+            Invoke-Uninstall -Silent:$Silent | Should -Be 7
+            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { "$ArgumentList".EndsWith("-File `"$app\Src\$ending") }
+            Test-Path $app | Should -BeTrue -Because 'the other uninstaller removes it'
+        }
+
+        It 'removes the app itself when the installed <File> is <Case>' -TestCases @(
+            @{ File = 'uninstall.ps1'; Case = 'missing'; Prepare = { Remove-Item "$app\Src\uninstall.ps1" } }
+            @{ File = 'uninstall.ps1'; Case = 'damaged'; Prepare = { Set-Content "$app\Src\uninstall.ps1" 'if (' } }
+            @{ File = 'SetupWindow.ps1'; Case = 'missing'; Prepare = { Remove-Item "$app\Src\SetupWindow.ps1" } }
+        ) {
+            . $Prepare
+            Invoke-Uninstall -Silent | Should -Be 0
+            Should -Invoke Start-Process -Times 0
+            Test-Path $app | Should -BeFalse
+        }
+    }
+
     It 'does nothing when the app is not installed' {
         Invoke-Uninstall -Silent | Should -Be 0
         Get-UninstallLog | Should -Match 'Not installed'

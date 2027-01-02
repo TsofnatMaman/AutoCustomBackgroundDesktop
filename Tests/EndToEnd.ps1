@@ -297,7 +297,7 @@ Write-Host "`n== 2. The uninstall window"
 $process = Start-Exe uninstall
 $window = $null
 try {
-    $window = Find-Window $UninstallTitle $process
+    $window = Find-Window $UninstallTitle   # of the installed uninstall.ps1, which the EXE runs
     Wait-Control $window 'הסרה' | Out-Null
     Save-Screenshot $window '5-uninstall-confirm'
     Invoke-Control $window 'הסרה'
@@ -531,6 +531,11 @@ try {
     Remove-Item "$next\Src\config.json"
     Set-Content "$next\Src\version.txt" $nextVersion
     Set-Content "$next\Src\new.txt" ''
+    # Its uninstaller removes something that uninstall.exe does not know of.
+    $extra = Join-Path $env:APPDATA 'e2e_extra.txt'
+    Set-Content $extra ''
+    $script = [IO.File]::ReadAllText("$next\Src\uninstall.ps1")
+    [IO.File]::WriteAllText("$next\Src\uninstall.ps1", ($script -replace 'exit \$ExitCode\s*$', "Remove-Item -LiteralPath '$extra'`r`nexit `$ExitCode"), [Text.UTF8Encoding]::new($true))
     $settings = Get-Content "$AppDir\settings.json" -Raw
     $github = (Get-Content "$AppDir\Src\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json).github
     $remote = "$AppDir\Src\e2e_remote"
@@ -554,6 +559,7 @@ Test-That 'Settings shows the new version' { (Get-ItemProperty $AppEntry).Displa
 Test-That 'config.json and the choices are kept' { (Test-Path "$AppDir\Src\config.json") -and (Get-Content "$AppDir\settings.json" -Raw) -eq $settings }
 Test-That 'no other copy of the program is left' { -not (Test-Path "$AppDir\Src.new") -and -not (Test-Path "$AppDir\Src.old") }
 Test-That 'the updated app can be uninstalled' { (Wait-Exit (Start-Exe uninstall '-Silent')) -eq 0 }
+Test-That 'uninstall.exe used the uninstaller of the new version' { $extra -and -not (Test-Path $extra) }
 Test-NothingLeft
 
 Write-Host ''

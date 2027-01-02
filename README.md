@@ -209,7 +209,7 @@ A fork makes its own key in the same way, and each branch publishes its own vers
 
 ## Uninstalling
 
-Open Windows **Settings > Apps > Installed apps**, find **זרקור של השראה** and click **Uninstall**, as for any other app, or run `release/uninstall.exe` as the same Windows user. After one confirmation it shows its steps as it clears the desktop wallpaper if it is the app's picture, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_rotation` and the entry in Settings. If the task cannot be removed, the folder and the entry are kept so that you can run it again. `uninstall.exe -Silent` does the same without a window.
+Open Windows **Settings > Apps > Installed apps**, find **זרקור של השראה** and click **Uninstall**, as for any other app, or run `release/uninstall.exe` as the same Windows user. After one confirmation it shows its steps as it clears the desktop wallpaper if it is the app's picture, restores the lock screen if the app changed it, removes the scheduled task and deletes `%APPDATA%\.wallpaper_rotation` and the entry in Settings. If the task cannot be removed, the folder and the entry are kept so that you can run it again. `uninstall.exe -Silent` does the same without a window. `uninstall.exe` runs the uninstaller of the installed version, so an EXE that was downloaded long ago removes a newer version completely; its own code is used only when that one is missing or damaged.
 
 ## How it works
 

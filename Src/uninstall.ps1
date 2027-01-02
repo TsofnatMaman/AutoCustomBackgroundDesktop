@@ -5,8 +5,10 @@
 #   uninstall.exe           asks for confirmation, then shows the steps as they run.
 #   uninstall.exe -Silent   removes the app without a window.
 #
-# The installed copy of this script is what Settings runs. It can delete its own folder:
-# PowerShell has already read the file.
+# The installed copy of this script is what Settings runs, and uninstall.exe too: an EXE can be
+# older than the installed version, which knows best what it has to remove. The code in the EXE
+# is for when that copy is missing or damaged. The copy can delete its own folder: PowerShell has
+# already read the file.
 param([switch]$Silent)
 
 $ErrorActionPreference = 'Stop'
@@ -54,6 +56,14 @@ function Send-Removal {
         Remove-Item -LiteralPath $RegisteredFlag
     }
     catch { Write-Log "The removal was not registered: $_" }
+}
+
+function Test-Script([string]$Path) {
+    # Whether a script is there and whole enough to run.
+    if (-not (Test-Path -LiteralPath $Path)) { return $false }
+    $errors = $null
+    [Management.Automation.Language.Parser]::ParseFile($Path, [ref]$null, [ref]$errors) | Out-Null
+    return -not $errors
 }
 
 $UninstallSteps = @(
@@ -140,6 +150,15 @@ $installed = Test-Path $AppDir
 if (-not $installed) {
     Write-Log "Not installed for $Account."
     $ExitCode = 0
+}
+
+# This is uninstall.exe when PowerShell is not the program that runs.
+$fromExe = (Get-Process -Id $PID).ProcessName -notin 'powershell', 'powershell_ise', 'pwsh'
+$installedScript = Join-Path $AppDir 'Src\uninstall.ps1'
+if ($fromExe -and (Test-Script $installedScript) -and (Test-Script (Join-Path $AppDir 'Src\SetupWindow.ps1'))) {
+    Write-Log 'Running the uninstaller of the installed version.'
+    $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$installedScript`"$(if ($Silent) { ' -Silent' })"
+    exit (Start-Process powershell.exe -WindowStyle Hidden -Wait -PassThru -ArgumentList $arguments).ExitCode
 }
 
 if ($Silent) {
