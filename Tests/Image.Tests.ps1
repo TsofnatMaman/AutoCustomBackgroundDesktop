@@ -42,6 +42,26 @@ Describe 'Export-WallpaperImage' {
         Get-Content $output | Should -Be 'old'
     }
 
+    function Get-NonWhiteBounds($Bitmap) {
+        # The bounding box of every pixel that isn't pure white, or $null if there is none.
+        # Used instead of a hard-coded pixel so the test doesn't depend on exact font metrics.
+        $white = [Drawing.Color]::FromArgb(255, 255, 255, 255)
+        $minX = $minY = [int]::MaxValue
+        $maxX = $maxY = -1
+        for ($y = 0; $y -lt $Bitmap.Height; $y++) {
+            for ($x = 0; $x -lt $Bitmap.Width; $x++) {
+                if ($Bitmap.GetPixel($x, $y) -ne $white) {
+                    if ($x -lt $minX) { $minX = $x }
+                    if ($x -gt $maxX) { $maxX = $x }
+                    if ($y -lt $minY) { $minY = $y }
+                    if ($y -gt $maxY) { $maxY = $y }
+                }
+            }
+        }
+        if ($maxX -lt 0) { return $null }
+        [pscustomobject]@{ MinX = $minX; MaxX = $maxX; MinY = $minY; MaxY = $maxY }
+    }
+
     It 'draws a small label in the bottom-left corner with a DateLabel, and none without one' {
         $base = Join-Path $TestDrive 'plain.png'
         $withLabel = Join-Path $TestDrive 'with-label.png'
@@ -53,7 +73,6 @@ Describe 'Export-WallpaperImage' {
         $bitmap.Save($base, [Drawing.Imaging.ImageFormat]::Png)
         $bitmap.Dispose()
         $bytes = [IO.File]::ReadAllBytes($base)
-        $white = [Drawing.Color]::FromArgb(255, 255, 255, 255)
 
         Export-WallpaperImage $bytes $withLabel 'כ״ב בכסלו תשפ״ז'
         Export-WallpaperImage $bytes $withoutLabel
@@ -61,10 +80,12 @@ Describe 'Export-WallpaperImage' {
         $labelled = [Drawing.Bitmap]::new($withLabel)
         $plain = [Drawing.Bitmap]::new($withoutLabel)
         try {
-            $labelled.GetPixel(20, 170) | Should -Not -Be $white            # inside the corner label
-            $labelled.GetPixel(280, 170) | Should -Be $white                # not a bar across the whole width
-            $labelled.GetPixel(20, 198) | Should -Be $white                 # clear of the very bottom edge
-            $plain.GetPixel(20, 170) | Should -Be $white
+            $bounds = Get-NonWhiteBounds $labelled
+            $bounds | Should -Not -BeNullOrEmpty                # something was drawn
+            $bounds.MinX | Should -BeLessThan ($labelled.Width * 0.4)    # anchored to the left...
+            $bounds.MaxX | Should -BeLessThan ($labelled.Width * 0.6)    # ...not a bar across the whole width
+            $bounds.MaxY | Should -BeLessThan ($labelled.Height - 1)     # clear of the very bottom edge
+            Get-NonWhiteBounds $plain | Should -BeNullOrEmpty
         }
         finally { $labelled.Dispose(); $plain.Dispose() }
     }
