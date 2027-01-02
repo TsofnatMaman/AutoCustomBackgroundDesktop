@@ -4,7 +4,6 @@
 BeforeAll {
     Import-Module "$PSScriptRoot/WindowDriver.psm1"
     Import-Module "$PSScriptRoot/FakeWeb.psm1"
-    Import-Module "$PSScriptRoot/../Src/Modules/Crypto.psm1" -Force
     . "$PSScriptRoot/../Src/SetupWindow.ps1"
     Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -66,6 +65,8 @@ BeforeAll {
 
 Describe 'install.ps1' {
     BeforeEach {
+        # Each time: install.ps1 loads the same commands as a module, which AfterEach removes.
+        Import-Module "$PSScriptRoot/../Src/Modules/Crypto.psm1" -Force -Global
         $originalEnvironment = @{ APPDATA = $env:APPDATA; TEMP = $env:TEMP }
         $root = Join-Path $TestDrive ([guid]::NewGuid())
         $env:APPDATA = Join-Path $root 'Roaming'
