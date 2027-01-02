@@ -11,7 +11,8 @@
 #   install.exe -Silent   installs with the time and places in the repository's config.json.
 #
 # The user has one version of the app at a time (countdown or rotation), of one branch. If
-# one is installed, the wizard asks whether to replace it, and -Silent replaces it.
+# one is installed, the wizard asks whether to replace it, and -Silent replaces it. Installing
+# this version again keeps the time, the places and the access key of the installed one.
 param(
     [switch]$Silent,
     # A ZIP of the repository to install from instead of GitHub (for tests); by default
@@ -157,7 +158,9 @@ function Initialize-Installation {
         LockScreen = $Config.wallpaper.targets.lockScreen -eq $true
         Email      = $null
         Key        = $null
+        KeyFile    = $null   # the installed key.dat, kept unless another key is typed
     }
+    Import-InstalledChoices
     # The registration form is its owner's: a fork's installer does not send addresses to it.
     $script:AsksEmail = $Config.registration -and $Config.registration.owner -eq $Config.github.username
 
@@ -174,6 +177,29 @@ function Initialize-Installation {
         }
     }
     catch { Write-Log "The access key cannot be checked here: $_" }
+    $script:AsksKey = $EncryptedImage -and -not (Test-InstalledKey)
+}
+
+function Import-InstalledChoices {
+    # Starts from the choices of this version if it is installed, instead of config.json's.
+    if (-not (Test-Path -LiteralPath $AppDir)) { return }
+    try {
+        $keyFile = Join-Path $AppDir 'key.dat'
+        if (Test-Path -LiteralPath $keyFile) { $Choices.KeyFile = [IO.File]::ReadAllBytes($keyFile) }
+        $daily = (Get-ScheduledTask -TaskName $TaskName).Triggers | Where-Object DaysInterval | Select-Object -First 1
+        if ($daily) { $Choices.Time = ([datetime]$daily.StartBoundary).ToString('HH:mm') }
+        $targets = (Get-Content -LiteralPath (Join-Path $AppDir 'settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json).targets
+        $Choices.Desktop = $targets.desktop -eq $true
+        $Choices.LockScreen = $targets.lockScreen -eq $true
+    }
+    catch { Write-Log "Not all of the installed choices could be read: $_" }
+}
+
+function Test-InstalledKey {
+    # Whether the installed access key opens the encrypted picture, so it need not be asked for.
+    if (-not $Choices.KeyFile) { return $false }
+    try { Unprotect-WpeBytes $EncryptedImage (Read-WpeKey (Join-Path $AppDir 'key.dat')) | Out-Null; return $true }
+    catch { Write-Log "The installed access key does not open the pictures: $_"; return $false }
 }
 
 function Get-InstalledVersions {
@@ -222,6 +248,7 @@ function Save-Settings([string]$AppDir, [bool]$Desktop, [bool]$LockScreen) {
     if ($Choices.Email) { Set-Content -LiteralPath (Join-Path $AppDir 'email.txt') -Value $Choices.Email -Encoding UTF8 }
     # The access key, stored for this Windows user only.
     if ($Choices.Key) { Save-WpeKey (Join-Path $AppDir 'key.dat') $Choices.Key }
+    elseif ($Choices.KeyFile) { [IO.File]::WriteAllBytes((Join-Path $AppDir 'key.dat'), $Choices.KeyFile) }
 }
 
 function Register-App([string]$AppDir) {
@@ -334,7 +361,7 @@ function Start-Wizard {
         'Show-Welcome'
         'Show-Settings'
         if ($AsksEmail) { 'Show-Email' }
-        if ($EncryptedImage) { 'Show-Key' }
+        if ($AsksKey) { 'Show-Key' }
         'Start-Install'
     )
     $script:PageIndex = 0
@@ -394,12 +421,14 @@ function New-WallpaperPreview {
 
 function Show-Replace {
     $names = @(Get-InstalledVersions | ForEach-Object { $Versions[$_] }) -join ', '
+    $kept = if (Test-Path -LiteralPath $AppDir) { 'השעה, מקומות התצוגה וקוד הגישה של זרקור של השראה יישמרו, ואפשר לשנות אותם בהמשך.' }
+    else { 'ההגדרות וקוד הגישה שלה יימחקו.' }
     Show-Page 'כבר מותקנת גרסה במחשב' 'להחליף אותה?' @(
         (New-Card @(
             (New-Label 'מותקן עכשיו:' 9.5 Gray)
             (New-Label $names 13 -Bold)
         ))
-        (New-Label 'אפשר להתקין רק גרסה אחת בכל פעם. אם תחליפו, הגרסה הקיימת תוסר במהלך ההתקנה, כולל ההגדרות וקוד הגישה שלה.' 11)
+        (New-Label "אפשר להתקין רק גרסה אחת בכל פעם. אם תחליפו, הגרסה הקיימת תוסר במהלך ההתקנה. $kept" 11)
         (New-Label 'אם תבטלו, הכול יישאר כמו שהוא.' 11)
     )
     Set-Buttons 'החלפה' { Move-Page 1 } 'ביטול' { $Window.Form.Close() }

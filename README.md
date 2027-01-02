@@ -56,6 +56,8 @@ The installer is a short wizard: it lets the user change the daily time and choo
 
 Later changes to the pictures or to `schedule` in the repository are picked up on the next run, without reinstalling. Wait about 5 minutes after a change before checking it on a computer: a run before that may still get the previous version from GitHub, and then the change appears on the run after it.
 
+Installing again over an existing installation keeps its time, places and access key; the wizard shows them, and they can be changed there. Only the e-mail address, which is not kept on the computer, is asked for again.
+
 ## Which picture is shown
 
 The pictures are sorted by name in natural order (`2` before `10`, case ignored), and the picture of a day is the one at position *days since 2000-01-01 modulo the number of pictures*. So:
@@ -182,12 +184,12 @@ If `Src/config.json` has `registration`, the installer requires an e-mail addres
 
 ## Updating the program
 
-The pictures and `config.json` are refreshed on every run. The program itself, the rest of `Src`, changes on an installed computer only when you publish a **signed version** and the user agrees to install it: the daily run shows a window with what is new, and **Later** puts it off for 3 days. The choices, the access key and `config.json` are kept.
+The pictures and `config.json` are refreshed on every run. The program itself, the rest of `Src`, changes on an installed computer only when you publish a **signed version** and the user agrees to install it: the daily run shows a window with what is new, and **Later** puts it off for 3 days. The choices, the access key and `config.json` are kept. Adding a picture or editing `config.json` needs no version, no approval and no installation.
 
 Once, on your own computer:
 
 1. Run `.\scripts\new_signing_key.ps1` and choose a passphrase. The private key is kept encrypted in `.wallpaper_signing` in your user folder. Keep a copy of that file and of the passphrase in another safe place, and never commit or send them.
-2. Commit and push `Src/update-key.xml`, the public key. What is installed **from then on** accepts your updates; earlier installations have to be installed again once.
+2. Commit and push `Src/update-key.xml`, the public key. What is installed **from then on** accepts your updates; earlier installations have to be installed again once, which keeps their choices.
 
 For each version, on the branch that the app is installed from, after pulling it and testing it:
 

@@ -214,6 +214,54 @@ Describe 'install.ps1' {
         }
     }
 
+    Context 'installing again' {
+        BeforeEach {
+            # Installed with other choices than config.json's: 04:15, on the desktop.
+            New-Item -ItemType Directory -Path $app | Out-Null
+            Set-Content "$app\settings.json" '{ "targets": { "desktop": false, "lockScreen": true } }'
+            Save-WpeKey "$app\key.dat" $key
+            Mock Get-ScheduledTask { [pscustomobject]@{ State = 'Ready'; Triggers = @(
+                        [pscustomobject]@{ StartBoundary = $null }
+                        [pscustomobject]@{ DaysInterval = 1; StartBoundary = '2026-01-01T06:45:00' }) } }
+            Mock Wait-Moment { } -ParameterFilter { $Milliseconds -gt 1000 }
+            $files = New-Files
+            $files['backgrounds/1.jpg.enc'] = Protect-WpeBytes ([byte[]](1, 2, 3)) $key
+            Set-Repository $files
+        }
+
+        It 'keeps the time, the places and the access key' {
+            Invoke-Install -Silent | Should -Be 0
+            Get-InstallLog | Should -Match 'Time 06:45, desktop False, lock screen True'
+            (Get-Content "$app\settings.json" -Raw | ConvertFrom-Json).targets.lockScreen | Should -BeTrue
+            Read-WpeKey "$app\key.dat" | Should -Be $key
+        }
+
+        It 'shows them in the wizard, and does not ask for the key again' {
+            $settings = {
+                param($form)
+                if (-not (Find-Control $form 'הקודם')) { return }   # the page is not ready yet
+                (Find-TextBox $form).Text | Should -Be '06:45'
+                $true
+            }
+            Invoke-WithWindow { Invoke-Install } 'החלפה', 'הבא', $settings, 'התקנה', 'סיום' | Should -Be 0
+            Read-WpeKey "$app\key.dat" | Should -Be $key
+        }
+
+        It 'asks for the key when the installed one does not open the pictures' {
+            Save-WpeKey "$app\key.dat" 'an old key'
+            $typeKey = { param($form) if (Find-Control $form 'התמונות מוצפנות') { (Find-TextBox $form).Text = $key; $true } }
+            Invoke-WithWindow { Invoke-Install } 'החלפה', 'הבא', 'הבא', $typeKey, 'התקנה', 'סיום' | Should -Be 0
+            Read-WpeKey "$app\key.dat" | Should -Be $key
+        }
+
+        It 'installs also when the choices cannot be read' {
+            Set-Content "$app\settings.json" 'not json'
+            Invoke-Install -Silent | Should -Be 0
+            Get-InstallLog | Should -Match 'Not all of the installed choices could be read'
+            Read-WpeKey "$app\key.dat" | Should -Be $key
+        }
+    }
+
     Context 'the wizard' {
         It 'installs with the choices made in it' {
             New-Item -ItemType Directory -Path "$env:TEMP\wallpaper_rotation_images" | Out-Null

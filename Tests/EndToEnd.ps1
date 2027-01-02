@@ -469,6 +469,8 @@ Copy-Item $AppDir -Destination $OtherAppDir -Recurse
 Copy-Item $AppEntry -Destination $OtherAppEntry
 Set-ScheduledTask -TaskName $TaskName -Action (New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$OtherAppDir\Src\run_hidden.vbs`"") | Out-Null
 Set-Content "$AppDir\old.txt", "$OtherAppDir\old.txt" ''
+# Another time than config.json's, which installing again keeps.
+Set-ScheduledTask -TaskName $TaskName -Trigger (New-ScheduledTaskTrigger -Daily -At '06:45') | Out-Null
 $wallpaper = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper
 
 $process = Start-Exe install "-Source $package"
@@ -505,6 +507,7 @@ Test-That 'install.exe exited with 0' { $exitCode -eq 0 }
 Test-That 'both versions were uninstalled first' { [regex]::Matches((Get-Log $UninstallLog), 'Uninstalled\.').Count -eq 2 -and (Get-Log $UninstallLog) -notmatch 'Failed:' }
 Test-That 'the other version is gone' { -not (Test-Path $OtherAppDir) -and -not (Test-Path $OtherAppEntry) }
 Test-That 'nothing of the earlier installation is left' { -not (Test-Path "$AppDir\old.txt") }
+Test-That 'the chosen time is kept' { ([datetime]((Get-ScheduledTask -TaskName $TaskName).Triggers | Where-Object DaysInterval).StartBoundary).ToString('HH:mm') -eq '06:45' }
 Test-That 'the task runs the new installation' { (Get-ScheduledTask -TaskName $TaskName).Actions.Arguments -eq "`"$AppDir\Src\run_hidden.vbs`"" }
 Test-Installed $false
 Test-That 'uninstall.exe -Silent exited with 0' { (Wait-Exit (Start-Exe uninstall '-Silent')) -eq 0 }
