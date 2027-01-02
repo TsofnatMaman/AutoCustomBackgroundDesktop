@@ -250,7 +250,7 @@ Describe 'install.ps1' {
 
         It 'asks for the key when the installed one does not open the pictures' {
             Save-WpeKey "$app\key.dat" 'an old key'
-            $typeKey = { param($form) if (Find-Control $form 'התמונות מוצפנות') { (Find-TextBox $form).Text = $key; $true } }
+            $typeKey = { param($form) if ((Find-Control $form 'התמונות מוצפנות') -and (Find-Control $form 'הקודם')) { (Find-TextBox $form).Text = $key; $true } }
             Invoke-WithWindow { Invoke-Install } 'החלפה', 'הבא', 'הבא', $typeKey, 'התקנה', 'סיום' | Should -Be 0
             Read-WpeKey "$app\key.dat" | Should -Be $key
         }
